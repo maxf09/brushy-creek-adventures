@@ -23,7 +23,7 @@ import { loadProgress } from './progress.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
 import { showFieldCard, developPrint } from './fieldcard.js';
-import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame } from './sports.js';
+import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame, cancelSports } from './sports.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
@@ -371,7 +371,7 @@ export function currentAction() {
   const act = nearAct();
   if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
     const ex = THINGS[act.k], n = (SPOT[act.k] ? 1 : 0) + (ex ? ex.list.length : 0), i = (thingIx['@' + act.k] || 0) % n;
-    if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
+    if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], ...(act.k === 'hoop' || act.k === 'disc' ? { cue: 'sport', icon: act.k === 'hoop' ? '🏀' : '🥏' } : {}), fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
     const index = i - (SPOT[act.k] ? 1 : 0);
     const q = { kind: act.k, i: index, t: ex.list[index] };
     return { label: q.t[0], icon: q.t[1], fn: () => {
@@ -561,6 +561,7 @@ function blow(p) {
   G.sfx('pop');
 }
 export function teleport(x, z) {
+  cancelSports();
   G.me.runTime = 0;
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
   if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }

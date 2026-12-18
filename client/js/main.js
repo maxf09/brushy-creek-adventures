@@ -422,9 +422,14 @@ function refreshAction() {
   const cue = action.cue || 'nearby', icon = action.icon || '⭐';
   // Timed actions (Reel in!, Throw!, Hit!) light up without changing their name.
   button.classList.toggle('hot', !!action.hot);
-  if (button.textContent === action.label && button.dataset.action === cue && button.dataset.icon === icon) return;
+  const changed = button.textContent !== action.label || button.dataset.action !== cue || button.dataset.icon !== icon;
+  const statusChanged = (button.dataset.sportStatus || '') !== (action.status || '');
+  if (!changed && !statusChanged) return;
+  if (action.status) button.dataset.sportStatus = action.status;
+  else delete button.dataset.sportStatus;
+  button.setAttribute('aria-label', action.status ? action.label + ' ' + action.status : action.label);
+  if (!changed) return;
   button.textContent = action.label;
-  button.setAttribute('aria-label', action.label);
   button.dataset.action = cue;
   button.dataset.icon = icon;
   button.toggleAttribute('data-passenger', !!action.passenger);
@@ -485,7 +490,7 @@ function loop() {
   joyEl.classList.toggle('sprinting', me.runTime === RUN_DELAY && me.speed > 7);
   // HUD
   if (playing) {
-    if (frame % 8 === 0) refreshAction();
+    if (frame % 8 === 0 || action?.status) refreshAction();
     const gear = isDriver(me.veh?.type) ? (me.reversing ? 'BACK' : me.speed > 0 ? 'GO' : 'STOP') : '';
     if (knob.textContent !== gear) knob.textContent = gear;
     const label = G.jumpLabel || 'Jump', button = $('jump');
