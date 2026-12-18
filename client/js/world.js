@@ -202,7 +202,13 @@ export async function initWorld(scene, progress = () => {}) {
     else if (pt.s === 'tennis' || pt.s === 'pickleball' || /volleyball/.test(pt.s)) addProp({ t: 'net', x, z, r: -ang + Math.PI / 2, w: wide * 2, hi: /volley/.test(pt.s) });
     else if (pt.s === 'skateboard') { addProp({ t: 'ramp', x, z, r: -ang }); for (let i = 0; i < 4; i++) W.seeds.boards.push([x + i * 1.2 - 2, z + half * .5]); } }
   for (const sh of M.shelters) { const [x, z] = centroid(sh.p); addProp({ t: 'shelter', x, z, p: sh.p }); addProp({ t: 'table', x, z, r: 0 }); }
-  for (const b of M.buildings) if (b.n && /Pavilion/.test(b.n)) addProp({ t: 'table', x: b.cx + 12, z: b.cz, r: 0 });
+  // Named pavilions are buildings on this map. Leave room beside the table
+  // for the standing activities, outside the smaller “Sit” target.
+  for (const b of M.buildings) if (b.n && /Pavilion/.test(b.n)) {
+    const x = b.cx + 12, z = b.cz;
+    addProp({ t: 'table', x, z, r: 0 });
+    W.spots.push({ k: 'shelter', x, z, r: 4 });
+  }
   M.parking.forEach((lot, li) => { const p = lot.p, n = p.length / 2 - 1, [a, b, c, d] = bbox(p), [x, z] = centroid(p.slice(0, n * 2)); if (!inBounds(x, z)) return; let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
     const cnt = Math.min(6, Math.abs(area(p)) / 110), Q = rng(li * 31 + 7); for (let i = 0; i < cnt; i++) { const px = a + Q() * (c - a), pz = b + Q() * (d - b); if (pip(p, px, pz)) W.seeds.cars.push([px, pz, -ang + Math.PI / 2 + (Q() < .5 ? Math.PI : 0)]); }
     (li % 4 === 0 ? W.seeds.carts : W.seeds.wheels).push([a + (c - a) * .15, b + (d - b) * .15]); });

@@ -61,7 +61,7 @@ export const THINGS = {
     ['Say the pledge', '🇺🇸', 0, 'Hand on your heart.']] },
   monument: { where: 'at a welcome sign', list: [
     ['Read the sign', '🪧', 0, 'Welcome! You read every word.']] },
-  shelter: { where: 'under a park pavilion', list: [
+  shelter: { where: 'beside a pavilion picnic table', list: [
     ['Throw a birthday party', '🎂', 7, 'Happy birthday to… everybody!'],
     ['Play charades', '🎭', 5, 'Is it a kangaroo? It is a kangaroo.'],
     ['Tell a story', '📚', 6, 'Once upon a time, in Brushy Creek…']] },
@@ -192,4 +192,11 @@ export const THINGS = {
 // Things from the backpack (see ITEMS in game.js). They count towards the total too.
 export const TOOLS = ['Draw with chalk', 'Take a photo', 'Water the plants', 'Look closely', 'Play a tune', 'Jump rope', 'Throw the plane', 'Do a yo-yo trick'];
 export const ALL = Object.entries(THINGS).flatMap(([k, g]) => g.list.map(t => ({ k, t })));
-export const TOTAL = ALL.length + TOOLS.length;
+// The same activity can appear at several spots. Saves count its label once.
+// Keep ALL in its original order because online players exchange those indexes.
+export const HINTS = [...new Map([
+  ...ALL.map(({ k, t }) => [t[0], THINGS[k].where]),
+  ...TOOLS.map(label => [label, 'in your backpack']),
+])];
+export const TOTAL = HINTS.length;
+export const thingsDone = journal => HINTS.filter(([label]) => journal['✅ ' + label]).length;

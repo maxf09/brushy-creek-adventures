@@ -1,7 +1,7 @@
 // Game logic: the local player, friends, rideable things, balls, backpack items and ambient life.
 import * as THREE from 'three';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
-import { THINGS, TOOLS, ALL, TOTAL } from './things.js';
+import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { route } from './roads.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
@@ -79,7 +79,7 @@ function nearEnt() { const me = G.me; let best = null, bd = 2.8; for (const e of
 function nearSpot() { const me = G.me; let best = null, bd = 2.2; for (const s of W.sitSpots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < bd && !s.taken) { bd = d; best = s; } } return best; }
 // ---------- the big list of small things to do (see things.js) ----------
 const thingIx = {}, marks = [];
-export const thingsDone = () => Object.keys(G.journal).filter(k => k.startsWith('✅')).length;
+export const thingsDone = () => countThings(G.journal);
 function thingFor(kind) { const g = THINGS[kind]; if (!g) return null; const i = (thingIx[kind] || 0) % g.list.length; return { kind, i, t: g.list[i] }; }
 function ticked(label, msg, quiet) { const k = '✅ ' + label, first = !G.journal[k]; note(k); if (first) G.toast(`${msg} (${thingsDone()} of ${TOTAL} things done)`); else if (!quiet) G.toast(msg); return first; }
 function doThing(q, quiet) {
