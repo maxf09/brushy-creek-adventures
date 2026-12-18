@@ -6,6 +6,7 @@ import { route } from './roads.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
+import { loadProgress } from './progress.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!' },
@@ -32,8 +33,9 @@ const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'S
 const YOYO = ['Sleeper', 'Walk the Dog', 'Rock the Baby', 'Around the World', 'Elevator'];
 const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
 
+const progress = loadProgress();
 export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
-  toast: () => {}, sfx: () => {}, onPlayers: () => {}, journal: JSON.parse(localStorage.getItem('bca_journal') || '{}') };
+  toast: () => {}, sfx: () => {}, onPlayers: () => {}, progress, journal: progress.journal };
 let scene, sendAcc = 0, entAcc = 0;
 const balls = [], ducks = [], cars = [], walkers = [], bigEnts = [], kites = new Map(), bubbles = [];
 let nearEnts = [];
@@ -64,7 +66,7 @@ export function initGame(sc) {
   // the ring of ripples round a swimmer, and the diving gear waiting at the end of the fishing dock
   ripple = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; scene.add(ripple);
   { const d = W.dock, lam = c => new THREE.MeshLambertMaterial({ color: c }), part = (g, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(g, lam(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; diveBag.add(m); return m; }, ball = new THREE.SphereGeometry(.5, 14, 10);
-    G.gear = localStorage.getItem('bca_gear') === '1'; G.me.depth = 0; diveBag = new THREE.Group(); G.gearAt = { x: d.x + d.inx * 14.3 - d.inz * .6, z: d.z + d.inz * 14.3 + d.inx * .6 }; diveBag.position.set(G.gearAt.x, .95, G.gearAt.z);
+    G.gear = progress.gear; G.me.depth = 0; diveBag = new THREE.Group(); G.gearAt = { x: d.x + d.inx * 14.3 - d.inz * .6, z: d.z + d.inz * 14.3 + d.inx * .6 }; diveBag.position.set(G.gearAt.x, .95, G.gearAt.z);
     part(ball, 0xe2392f, 0, 0, 0, .8, .5, .5); part(ball, 0xffffff, 0, 0, 0, .82, .12, .52); part(ball, 0x1f4f8f, 0, .3, .05, .5, .22, .3); part(ball, 0xa8e6ff, 0, .3, .13, .44, .17, .2); part(new THREE.CylinderGeometry(.03, .03, .45, 8), 0xffd23f, .22, .45, 0, 1, 1, 1);
     for (const sd of [-1, 1]) part(ball, 0xffd23f, sd * .2, -.28, .22, .2, .06, .55);
     const tag = textSprite('Diving gear', '#ffffff', '#1f4f8f', 40); tag.scale.multiplyScalar(.55); tag.position.y = 1.05; diveBag.add(tag); scene.add(diveBag); }
@@ -79,7 +81,7 @@ function detachVeh(p) { if (p.vehModel) { p.model.remove(p.vehModel); p.vehModel
 function setHand(p, item) { if (p.handItem === item) return; p.handItem = item; if (p.hand) { p.model.userData.arms[1].remove(p.hand); p.hand = null; } const m = item === 2 ? makeRod() : item === 3 ? makeShovel() : item === 6 ? makeNet() : null; if (m) { m.position.set(0, -.4, .05); p.model.userData.arms[1].add(m); p.hand = m; } }
 function note(name) {
   G.journal[name] = (G.journal[name] || 0) + 1;
-  localStorage.setItem('bca_journal', JSON.stringify(G.journal));
+  progress.saveJournal();
   if (G.journal[name] === 1) G.onDiscovery?.();
 }
 
@@ -191,7 +193,7 @@ export function currentAction() {
   }
   if (me.item >= 8) return { label: TOOLS[me.item - 8], fn: () => useTool(me.item - 8) };
   if (me.item === 6) return { label: 'Catch a bug', fn: bugs };
-  if (me.item === 7) return { label: 'Look for birds', fn: birds };
+  if (me.item === 7) return G.in ? { label: 'Find birds outside', fn: () => G.toast('Go outside to look for birds. Try the lake!') } : { label: 'Look for birds', fn: birds };
   if (me.item === 2) { const w = nearest(me.x + Math.sin(me.h) * 4, me.z + Math.cos(me.h) * 4, c => c === 2, 7); if (w) return { label: 'Cast line', fn: () => cast(w) }; return { label: 'Find water', fn: () => G.toast('Walk up to the lake or creek to fish.') }; }
   if (me.item === 3) return { label: 'Dig', fn: dig };
   if (me.item === 4) return { label: 'Feed ducks', fn: feed };
@@ -298,7 +300,7 @@ function updateSummon(dt) {
 // ---------- swimming and diving ----------
 const GEAR_HINT = 'To dive under you need diving gear: look for the red bag at the end of the fishing dock in Brushy Creek Lake Park.';
 let ripple = null, diveBag = null;
-function takeGear() { const me = G.me; G.gear = true; localStorage.setItem('bca_gear', '1'); G.sfx('win'); bubble(me, '🤿'); me.emote = { anim: 7, until: G.t + 1.5 }; G.toast('You found the diving gear: a mask, a snorkel and flippers! Swim out into the lake and tap Dive.'); }
+function takeGear() { const me = G.me; G.gear = true; progress.saveGear(); G.sfx('win'); bubble(me, '🤿'); me.emote = { anim: 7, until: G.t + 1.5 }; G.toast('You found the diving gear: a mask, a snorkel and flippers! Swim out into the lake and tap Dive.'); }
 function toggleDive() {
   const me = G.me; if (me.dive) { me.dive = false; G.sfx('plop'); return; }
   if (!G.gear) { bubble(me, '🤿'); return G.toast(GEAR_HINT); }
