@@ -17,8 +17,8 @@ Pick how your explorer looks, type a name, then choose **Play alone** or **Play 
 
 | | Tablet | Keyboard |
 |---|---|---|
-| Move | Left thumb stick | WASD or arrow keys |
-| Look around | Drag anywhere on the screen | Drag with the mouse |
+| Move | Drag the left stick or hold an arrow | WASD or arrow keys |
+| Look around | Drag outside the stick | Drag with the mouse |
 | Zoom | Pinch | Mouse wheel |
 | Action (ride, sit, cast, dig…) | Big orange button | E |
 | Jump | Jump button | Space |
@@ -33,6 +33,7 @@ Things to try:
 - Cybercab rides are smooth: the cab finds its way at once, pulls away gently, slows for bends and pulls over at the kerb. Far trips fade to a little map of the route and back again near the end (or choose to drive the whole way).
 - Swim in the lake and the creek: you float on top with your head and backpack showing. Find the diving gear (a red bag at the end of the fishing dock in Brushy Creek Lake Park) and the Jump button becomes Dive: under the water there are fish, water weeds, rocks, the odd treasure chest and six things to do.
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
+- Tap **Backpack → Treasures** for six illustrated keepsakes. Tap a mystery shape to see a clue and grab the right tool. Try the binoculars first, then tap **Look for birds**. Your first valid bird search, bug hunt and dig always find something. Past discoveries in your scrapbook count too.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
@@ -43,7 +44,7 @@ Things to try:
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
-- Work through the list of 204 small things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts them and suggests what to try next.
+- Work through the list of 199 different things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts each activity once, even if you can do it in several places, and suggests what to try next.
 - New in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.

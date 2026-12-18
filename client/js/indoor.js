@@ -40,7 +40,7 @@ function shell(K, floor, wall) {
   K.box(0, -.12, d / 2, w, .12, d, floor);
   const side = (x, z, len, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, H), wm); m.position.set(x, H / 2, z); m.rotation.y = ry; g.add(m); };
   side(0, 0, w, 0); side(0, d, w, Math.PI); side(-w / 2, d / 2, d, Math.PI / 2); side(w / 2, d / 2, d, -Math.PI / 2);
-  K.box(0, 0, d - .9, 2.8, .03, 1.5, 0x3d8b5f); K.sign('Way out', 0, 2.5, d - .25);
+  K.box(0, 0, d - .9, 2.8, .03, 1.5, 0x3d8b5f); K.exitSign = K.sign('Way out', 0, 2.5, d - .25);
 }
 function shelf(K, x, z, len, seed) {                     // a supermarket shelf running from back to front, stocked on both sides
   K.block(x, z, 1.1, 1.9, len, 0xdad6cc);

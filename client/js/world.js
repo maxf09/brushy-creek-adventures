@@ -124,8 +124,11 @@ export async function initWorld(scene, progress = () => {}) {
       void main(){ vec2 p = wp.xz;
         float a = sin(p.x * .11 + sin(p.y * .07 + uT * .5) * 2.0 + uT * .35) * sin(p.y * .13 + sin(p.x * .06 - uT * .4) * 2.0);
         float b = sin(p.x * .55 + sin(p.y * .4 + uT) * 1.6 - uT * .9) * sin(p.y * .6 + sin(p.x * .35 - uT * .8) * 1.6);
-        vec3 col = mix(vec3(0.20, 0.62, 0.90), vec3(0.33, 0.76, 0.96), a * .5 + .5) * vC;
-        col += smoothstep(.86, .93, b) * .35;
+        // Clear turquoise nearby, with more sky reflected along the horizon.
+        float sky = 1.0 - smoothstep(.0, .55, abs(normalize(cameraPosition - wp).y));
+        vec3 col = mix(vec3(.025, .51, .54), vec3(.085, .43, .81), sky);
+        col = (col + vec3(.07, .14, .125) * (a * .5 + .5)) * vC;
+        col += smoothstep(.84, .95, b) * .45;
         gl_FragColor = vec4(col, 1.0);
 #include <colorspace_fragment>
 #include <fog_fragment>
@@ -202,7 +205,13 @@ export async function initWorld(scene, progress = () => {}) {
     else if (pt.s === 'tennis' || pt.s === 'pickleball' || /volleyball/.test(pt.s)) addProp({ t: 'net', x, z, r: -ang + Math.PI / 2, w: wide * 2, hi: /volley/.test(pt.s) });
     else if (pt.s === 'skateboard') { addProp({ t: 'ramp', x, z, r: -ang }); for (let i = 0; i < 4; i++) W.seeds.boards.push([x + i * 1.2 - 2, z + half * .5]); } }
   for (const sh of M.shelters) { const [x, z] = centroid(sh.p); addProp({ t: 'shelter', x, z, p: sh.p }); addProp({ t: 'table', x, z, r: 0 }); }
-  for (const b of M.buildings) if (b.n && /Pavilion/.test(b.n)) addProp({ t: 'table', x: b.cx + 12, z: b.cz, r: 0 });
+  // Named pavilions are buildings on this map. Leave room beside the table
+  // for the standing activities, outside the smaller “Sit” target.
+  for (const b of M.buildings) if (b.n && /Pavilion/.test(b.n)) {
+    const x = b.cx + 12, z = b.cz;
+    addProp({ t: 'table', x, z, r: 0 });
+    W.spots.push({ k: 'shelter', x, z, r: 4 });
+  }
   M.parking.forEach((lot, li) => { const p = lot.p, n = p.length / 2 - 1, [a, b, c, d] = bbox(p), [x, z] = centroid(p.slice(0, n * 2)); if (!inBounds(x, z)) return; let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
     const cnt = Math.min(6, Math.abs(area(p)) / 110), Q = rng(li * 31 + 7); for (let i = 0; i < cnt; i++) { const px = a + Q() * (c - a), pz = b + Q() * (d - b); if (pip(p, px, pz)) W.seeds.cars.push([px, pz, -ang + Math.PI / 2 + (Q() < .5 ? Math.PI : 0)]); }
     (li % 4 === 0 ? W.seeds.carts : W.seeds.wheels).push([a + (c - a) * .15, b + (d - b) * .15]); });
@@ -308,7 +317,9 @@ function buildMinimap(M) {
   for (const o of M.parks) poly(o.p, '#c3ee8f'); for (const o of M.woods) poly(o.p, '#7cc45a'); for (const o of M.pitches) poly(o.p, '#8fd06a'); for (const o of M.playgrounds) poly(o.p, '#e8c088');
   for (const s of M.streams) line(s.p, '#52b6ee', Math.max(1.5, SW[s.k] * MS)); for (const o of M.water) poly(o.p, '#52b6ee'); for (const o of M.pools) poly(o.p, '#6fe0ee');
   for (const b of M.buildings) poly(b.p, b.kind ? KIND[b.kind].map : '#e9dcc6');
-  for (const r of M.roads) if (r.w) line(r.p, isPath(r.k) ? '#f3e2b0' : '#ffffff', Math.max(1.2, r.w * MS));
+  for (const r of M.roads) if (r.w) line(r.p, isPath(r.k) ? '#b78953' : '#ffffff', Math.max(1.5, r.w * MS));
+  const d = W.dock;
+  line([d.x, d.z, d.x + d.inx * 16, d.z + d.inz * 16], '#78502c', 3);
   W.minimap = { canvas: mm, MS, X, Z };
 }
 
