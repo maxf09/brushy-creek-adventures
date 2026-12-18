@@ -124,8 +124,11 @@ export async function initWorld(scene, progress = () => {}) {
       void main(){ vec2 p = wp.xz;
         float a = sin(p.x * .11 + sin(p.y * .07 + uT * .5) * 2.0 + uT * .35) * sin(p.y * .13 + sin(p.x * .06 - uT * .4) * 2.0);
         float b = sin(p.x * .55 + sin(p.y * .4 + uT) * 1.6 - uT * .9) * sin(p.y * .6 + sin(p.x * .35 - uT * .8) * 1.6);
-        vec3 col = mix(vec3(0.20, 0.62, 0.90), vec3(0.33, 0.76, 0.96), a * .5 + .5) * vC;
-        col += smoothstep(.86, .93, b) * .35;
+        // Clear turquoise nearby, with more sky reflected along the horizon.
+        float sky = 1.0 - smoothstep(.0, .55, abs(normalize(cameraPosition - wp).y));
+        vec3 col = mix(vec3(.025, .51, .54), vec3(.085, .43, .81), sky);
+        col = (col + vec3(.07, .14, .125) * (a * .5 + .5)) * vC;
+        col += smoothstep(.84, .95, b) * .45;
         gl_FragColor = vec4(col, 1.0);
 #include <colorspace_fragment>
 #include <fog_fragment>
@@ -308,7 +311,9 @@ function buildMinimap(M) {
   for (const o of M.parks) poly(o.p, '#c3ee8f'); for (const o of M.woods) poly(o.p, '#7cc45a'); for (const o of M.pitches) poly(o.p, '#8fd06a'); for (const o of M.playgrounds) poly(o.p, '#e8c088');
   for (const s of M.streams) line(s.p, '#52b6ee', Math.max(1.5, SW[s.k] * MS)); for (const o of M.water) poly(o.p, '#52b6ee'); for (const o of M.pools) poly(o.p, '#6fe0ee');
   for (const b of M.buildings) poly(b.p, b.kind ? KIND[b.kind].map : '#e9dcc6');
-  for (const r of M.roads) if (r.w) line(r.p, isPath(r.k) ? '#f3e2b0' : '#ffffff', Math.max(1.2, r.w * MS));
+  for (const r of M.roads) if (r.w) line(r.p, isPath(r.k) ? '#b78953' : '#ffffff', Math.max(1.5, r.w * MS));
+  const d = W.dock;
+  line([d.x, d.z, d.x + d.inx * 16, d.z + d.inz * 16], '#78502c', 3);
   W.minimap = { canvas: mm, MS, X, Z };
 }
 
