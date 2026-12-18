@@ -10,7 +10,7 @@ import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
-import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
+import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES, note } from './game.js';
 import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdQuiz } from './birds.js';
@@ -20,6 +20,7 @@ import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
 import { initSums } from './sums.js';
+import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
 import { initAtlas } from './atlas.js';
 
@@ -415,6 +416,7 @@ matchMedia('(orientation: portrait)').addEventListener('change', resetControls);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 4.5, 18); e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 G.solveSum = initSums(resetControls, G.sfx);
+initFossils(G, note, () => $('items').children[3].click(), resetControls);
 let camDist = 8.5, action = null;
 function refreshAction() {
   action = currentAction();
