@@ -9,8 +9,10 @@ import { launchPlane, putAwayPlane, updatePlane } from './glider.js';
 import { route } from './roads.js';
 import { duckSnacks, fishingRig } from './shore.js';
 import { destinationCode, destinationName } from './destinations.js';
-import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
+import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, gardenTool } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
+import { showFind } from './finds.js';
+import { poseGarden, startBloom, POUR, SWEEP } from './garden.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { loadProgress } from './progress.js';
@@ -87,11 +89,20 @@ export function initGame(sc) {
 }
 export function setLook(look) {
   const me = G.me; me.look = look; if (me.model) scene.remove(me.model);
-  me.model = makeKid(look); scene.add(me.model); me.vehModel = null; me.hand = null; if (me.veh) attachVeh(me, me.veh);
+  me.model = makeKid(look); scene.add(me.model); me.vehModel = null; me.hand = null; me.handItem = null; setHand(me, me.item); if (me.veh) attachVeh(me, me.veh);
 }
 function attachVeh(p, ent) { detachVeh(p); if (!ent) return; const m = makeVehicle(ent.type, ent.n); m.position.y = -VEH[ent.type].seat; m.position.x = VEH[ent.type].off || 0; p.model.add(m); p.vehModel = m; p.vehType = ent.type; }
 function detachVeh(p) { if (p.vehModel) { p.model.remove(p.vehModel); p.vehModel = null; p.vehType = null; } }
-function setHand(p, item) { if (p.handItem === item) return; p.handItem = item; if (p.hand) { p.model.userData.arms[1].remove(p.hand); p.hand = null; } const m = item === 2 ? makeRod() : item === 3 ? makeShovel() : item === 6 ? makeNet() : null; if (m) { m.position.set(0, -.4, .05); p.model.userData.arms[1].add(m); p.hand = m; } }
+function setHand(p, item) {
+  if (p.handItem === item) return;
+  p.handItem = item;
+  p.hand?.removeFromParent();
+  p.hand = item === 2 ? makeRod() : gardenTool(item);
+  if (p.hand) {
+    p.hand.position.set(0, -.4, .05);
+    p.model.userData.arms[1].add(p.hand);
+  }
+}
 export function note(name) {
   G.journal[name] = (G.journal[name] || 0) + 1;
   progress.saveJournal();
@@ -161,7 +172,7 @@ function useTool(i) {
 
     case 1: { const p = whereAmI(me.x, me.z), f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:50;pointer-events:none;transition:opacity .5s'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); note('Photo of ' + p); ticked(TOOLS[1], `Click! A photo of ${p} for your scrapbook.`); G.sfx('pop'); break; }
 
-    case 2: blow(me); emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false); ticked(TOOLS[2], 'A little plant popped up!', true); G.sfx('plop'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
+    case 2: waterPlants(); break;
 
     case 3: me.busy = 1.2; me.emote = { fromTool: true, anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found ${it}!`); G.sfx('win'); }; break;
 
@@ -241,7 +252,32 @@ function updateShot(dt) {
   if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
   if (q.t > 2.4) { removeThrow(q.m); shot = null; }
 }
-function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { fromTool: true, anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
+function waterPlants() {
+  const me = G.me;
+  if (me.bloom) return;
+  if (me.wasSwim) return G.toast('Try watering on land!');
+  me.emote = { fromTool: true, anim: POUR, until: G.t + 1.2 };
+  emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false);
+  startBloom(me, marks.at(-1), G.t);
+  ticked(TOOLS[2], 'Watch your plant grow!', true);
+  G.sfx('plop');
+}
+function bugs() {
+  const me = G.me;
+  if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.');
+  if (me.busy > 0) return;
+  me.busy = 1;
+  me.emote = { fromTool: true, anim: SWEEP, until: G.t + 1 };
+  me.then = () => {
+    if (!firstTry('bug') && Math.random() >= .65) return G.toast('It flew away. Try again!');
+    const i = Math.floor(Math.random() * Math.random() * BUGS.length);
+    G.toast(`You caught a ${BUGS[i]}! You let it go again.`);
+    showFind(me, BUGS[i], G.t, true);
+    note(BUGS[i]);
+    G.sfx('win');
+    G.net?.send({ t: 'fx', k: 4, d: i });
+  };
+}
 
 function birds() {
   const me = G.me; me.busy = 1.4; bubble(me, '🔭');
@@ -396,8 +432,25 @@ function reel() {
   f.until = G.t + 2.5 + Math.random() * 4;
 }
 
-function dig() { const me = G.me, c = cell(me.x, me.z); if (c !== 0) return G.toast('Find some grass, sand or wood chips to dig in.'); me.busy = 1.3; me.digging = true; G.sfx('dig'); }
-function digDone() { const me = G.me; me.digging = false; if (firstTry('dig') || Math.random() < .55) { const i = Math.floor(Math.random() * FINDS.length); G.toast(`You dug up ${FINDS[i]}!`); note(FINDS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 2, d: i }); } else G.toast('Just dirt this time. Try another spot.'); }
+function dig() {
+  const me = G.me;
+  if (cell(me.x, me.z) !== 0) return G.toast('Find some grass, sand or wood chips to dig in.');
+  if (me.busy > 0) return;
+  me.busy = 1.3;
+  me.digging = true;
+  G.sfx('dig');
+}
+function digDone() {
+  const me = G.me;
+  me.digging = false;
+  if (!firstTry('dig') && Math.random() >= .55) return G.toast('Just dirt this time. Try another spot.');
+  const i = Math.floor(Math.random() * FINDS.length);
+  G.toast(`You dug up ${FINDS[i]}!`);
+  showFind(me, FINDS[i], G.t, false);
+  note(FINDS[i]);
+  G.sfx('win');
+  G.net?.send({ t: 'fx', k: 2, d: i });
+}
 
 // Keep small props clear of the backpack in the rear view, without ever
 // moving a valid landing point onto a bank or the dock.
@@ -650,6 +703,7 @@ function updateMe(dt) {
   else if (!me.anim && me.loopUntil > G.t) me.anim = LOOP;
   // kick balls
   for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
+  poseGarden(me, G.t);
   // share my state 10x a second
   share(dt);
 }
@@ -664,6 +718,7 @@ function updateOthers(dt) {
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
     updatePlane(o, scene, dt, reducePlaneMotion?.matches, cell);
     if (o.bub && G.t > o.bubUntil) { removeDrawing(o.bub); o.bub = null; }
+    poseGarden(o, G.t);
   }
   const me = G.me; if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }
 }
