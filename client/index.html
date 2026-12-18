@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Brushy Creek Adventures</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="builder.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
 </script>
@@ -143,6 +144,15 @@
   <div class="packActions">
     <button id="callCab">🚕 Call a Cybercab</button>
     <button id="birdQuiz" aria-haspopup="dialog">🪶 Bird quiz</button>
+    <button id="creekBuilder" aria-haspopup="dialog">
+      <svg viewBox="0 0 40 36" width="35" aria-hidden="true">
+        <path fill="#ac5824" d="M3 11 20 2l17 9v14l-17 9-17-9z"/>
+        <path fill="#f29b44" d="M3 11l17 9v14L3 25z"/>
+        <path fill="#3d9139" d="M3 10l17-9 17 9v6l-17 9-17-9z"/>
+        <path fill="#a8db56" d="M3 10l17-9 17 9-17 9z"/>
+        <path fill="#6cb833" d="M3 10l17 9v6L3 16z"/>
+      </svg>Creek Builder
+    </button>
   </div>
   <div id="items" class="grid"></div><h2>Scrapbook</h2><div id="journal" class="chips"></div>
 </div>
@@ -156,6 +166,25 @@
       <button id="tryClue"></button>
     </div>
   </div>
+</dialog>
+<dialog id="buildBook" aria-labelledby="buildTitle">
+  <header>
+    <h2 id="buildTitle">Creek Builder</h2>
+    <span id="buildStars" role="img"></span>
+    <button id="closeBuild" aria-label="Back to backpack">✕</button>
+  </header>
+  <div class="buildGoal">
+    <div role="status"><strong id="buildTask"></strong><p id="buildHint"></p></div>
+    <button id="nextBuild" aria-label="Next building idea">Next →</button>
+  </div>
+  <svg id="buildBoard" viewBox="0 0 520 422" role="group" aria-label="Build a block on a square. Use arrows to move and Enter to build."></svg>
+  <div id="buildTools" role="group" aria-label="Building tools"></div>
+  <div class="buildActions">
+    <button id="undoBuild">↶ Undo</button>
+    <button id="viewBuild">Top view</button>
+    <button id="clearBuild">Clear</button>
+  </div>
+  <p id="buildOffline" hidden>This creek lasts until you leave this page.</p>
 </dialog>
 <dialog id="birdBook" aria-labelledby="birdTitle" aria-describedby="birdQuestion">
   <div class="packHead">
