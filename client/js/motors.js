@@ -97,11 +97,6 @@ function trim(a, len, cab, truck) {
     box(a, s * x, truck ? .65 : .53, 0, .07, .04, len * .37, 0, silver);
     box(a, s * .62, truck ? .72 : .52, back + .04, .3, .08, .09, 0, red);
   }
-  if (cab) {
-    box(a, 0, 1.89, -.23, 1.06, .3, .34, 0, ink);
-    for (let i = -3; i <= 3; i++) for (const s of [-1, 1])
-      box(a, i * .13, 1.89 + (i % 2 ? .058 : -.058), -.23 + s * .18, .13, .12, .03, 0, gold);
-  }
 }
 
 export function fitMotor(g, kind, length) {

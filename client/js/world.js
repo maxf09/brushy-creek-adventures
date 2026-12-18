@@ -81,7 +81,7 @@ export async function initWorld(scene, progress = () => {}) {
   // --- street-name signs: find where two differently named streets meet (before smoothing moves the points)
   { const nodes = new Map();
     for (const r of M.roads) { if (!r.n || isPath(r.k) || r.k === 'service') continue; for (let i = 0; i < r.p.length; i += 2) { const k = r.p[i] + ',' + r.p[i + 1]; let o = nodes.get(k); if (!o) nodes.set(k, o = { x: r.p[i], z: r.p[i + 1], names: [], dirs: [], w: 0 }); if (!o.names.includes(r.n)) { o.names.push(r.n); const j = i + 2 < r.p.length ? i : i - 2; o.dirs.push(Math.atan2(r.p[j + 3] - r.p[j + 1], r.p[j + 2] - r.p[j])); } o.w = Math.max(o.w, RW[r.k] || 7); } }
-    for (const o of nodes.values()) if (o.names.length >= 2 && inBounds(o.x, o.z)) { const a = (o.dirs[0] + o.dirs[1]) / 2 + Math.PI / 4, d = o.w / 2 + 2.6; addProp({ t: 'sign', x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d, names: o.names.slice(0, 2), dirs: o.dirs.slice(0, 2) }); } }
+    for (const o of nodes.values()) if (o.names.length >= 2 && inBounds(o.x, o.z)) { const a = (o.dirs[0] + o.dirs[1]) / 2 + Math.PI / 4, d = o.w / 2 + 2.6; addProp({ t: 'sign', cx: o.x, cz: o.z, x: o.x + Math.cos(a) * d, z: o.z + Math.sin(a) * d, names: o.names.slice(0, 2), dirs: o.dirs.slice(0, 2) }); } }
 
   for (const r of M.roads) { r.w = (!isPath(r.k) && r.l ? Math.min(22, r.l * 3.5) : RW[r.k]) || 0; r.p = chaikin(r.p, false, isPath(r.k) || r.k === 'service' ? 1 : 2); }
   for (const s of M.streams) s.p = chaikin(s.p, false); for (const w of M.water) w.p = chaikin(w.p, true);
@@ -240,6 +240,7 @@ export async function initWorld(scene, progress = () => {}) {
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
     const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4 };
+    if ((pr.t === 'sign' || pr.t === 'stop') && cell(pr.x, pr.z) === 3) offRoad(pr);
     if (pr.t === 'goal' || pr.t === 'net') W.courts.push(pr);                     // real games live in sports.js
     if (TH[pr.t]) W.spots.push({ k: pr.t === 'stop' ? 'stopsign' : pr.t, x: pr.x, z: pr.z, r: TH[pr.t] });
     if (pr.t === 'hoop') W.spots.push({ k: 'hoop', x: pr.x + sn * 3.6, z: pr.z + cs * 3.6, tx: pr.x + sn * .95, tz: pr.z + cs * .95, ty: 2.8 });
@@ -291,6 +292,8 @@ export function whereAmI(x, z) {
 }
 // height of the walk-under roof above this spot (store walkways, school entrances, petrol stations), or 0
 export function coverAt(x, z) { for (const c of W.covers) if (x > c.b[0] && x < c.b[2] && z > c.b[1] && z < c.b[3] && pip(c.p, x, z)) return c.y; return 0; }
+// A street sign that landed on the road moves to the nearest corner of grass or pavement beside its junction.
+function offRoad(pr) { const cx = pr.cx ?? pr.x, cz = pr.cz ?? pr.z; for (let d = 2; d <= 18; d += 1) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8 + .39, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (cell(x, z) === 0 && cell(x + .9, z) !== 3 && cell(x - .9, z) !== 3 && cell(x, z + .9) !== 3 && cell(x, z - .9) !== 3) { pr.x = x; pr.z = z; return; } } }
 export function zoneAt(x, z) { for (const o of W.zones) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.k; return ''; }
 export function parkAt(x, z) { for (const o of W.namedParks) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n; return ''; }
 export function nearest(x, z, want, maxR = 10) {            // nearest cell matching want(code)
