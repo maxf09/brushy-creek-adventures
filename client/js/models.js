@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Acc, C, appendExtrude, blob } from './geo.js';
 import { poseStringToy } from './stringtoys.js';
+import { makeSmallRide } from './smallrides.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const SKIN = [0xf5c49c, 0xe0a878, 0xb9794c, 0x8a5633, 0xffd9b8];
@@ -252,28 +253,9 @@ function bigTruck(type) {
 }
 export function makeVehicle(type, n = 0) {
   if (type === 'bus' || type === 'firetruck') return bigTruck(type);
-  const g = new THREE.Group(), c = lam(VCOL[n % VCOL.length]), dark = lam(0x25252b), metal = lam(0x9aa0a8);
-  if (type === 'bike') {
-    for (const s of [-1, 1]) add(tor(.34, .06), dark, 0, .4, s * .55, g).rotation.y = Math.PI / 2;
-    add(bx(.07, .07, 1.0), c, 0, .62, 0, g).rotation.x = .25; add(bx(.07, .55, .07), c, 0, .78, -.2, g); add(bx(.07, .6, .07), c, 0, .8, .5, g).rotation.x = -.25;
-    add(bx(.5, .06, .06), dark, 0, 1.1, .44, g); add(bx(.16, .06, .26), dark, 0, 1.06, -.2, g); add(sph(.06, 8, 6), lam(0xffe27a), 0, 1.0, .55, g);
-  } else if (type === 'scooter') {
-    for (const s of [-1, 1]) add(cylg(.13, .13, .08, 12), dark, 0, .13, s * .42, g).rotation.z = Math.PI / 2;
-    add(bx(.2, .05, .8), c, 0, .14, 0, g); add(bx(.05, 1.0, .05), metal, 0, .62, .4, g); add(bx(.44, .05, .05), dark, 0, 1.12, .4, g);
-  } else if (type === 'board') {
-    add(rbox(.28, .05, .95, .02), c, 0, .14, 0, g); for (const s of [-1, 1]) for (const t of [-1, 1]) add(cylg(.05, .05, .05, 8), lam(0xffffff), t * .11, .06, s * .3, g).rotation.z = Math.PI / 2;
-  } else if (type === 'cart') {
-    add(rbox(1.3, .5, 2.3, .15), c, 0, .62, 0, g); add(rbox(1.1, .3, .7, .1), lam(0xf4f1e6), 0, .98, -.35, g); add(rbox(1.1, .7, .15, .06), lam(0xf4f1e6), 0, 1.3, -.72, g);
-    for (const s of [-1, 1]) for (const t of [-1, 1]) { add(cylg(.3, .3, .22, 12), dark, s * .65, .32, t * .75, g).rotation.z = Math.PI / 2; add(cylg(.03, .03, 1.3, 6), metal, s * .6, 1.5, t * .78 - .05, g); }
-    add(rbox(1.45, .08, 2.0, .04), lam(0xf4f1e6), 0, 2.16, -.05, g); add(tor(.16, .03), dark, 0, 1.2, .35, g).rotation.x = -1; add(sph(.08, 8, 6), lam(0xffe27a), .45, .7, 1.16, g); add(sph(.08, 8, 6), lam(0xffe27a), -.45, .7, 1.16, g);
-  } else if (type === 'trolley') {                       // pushed from behind, so it sits in front of the rider
-    const wire = lam(0xc8ccd2); add(bx(.62, .06, 1.0), wire, 0, .5, 1.0, g); for (const s of [-1, 1]) add(bx(.05, .5, 1.0), wire, s * .31, .78, 1.0, g); add(bx(.62, .5, .05), wire, 0, .78, 1.5, g); add(bx(.62, .5, .05), wire, 0, .78, .5, g);
-    add(bx(.66, .06, .06), c, 0, 1.08, .44, g); add(bx(.5, .05, .9), metal, 0, .2, 1.0, g); for (const s of [-1, 1]) for (const t of [-1, 1]) add(cylg(.08, .08, .05, 8), dark, s * .26, .08, 1.0 + t * .4, g).rotation.z = Math.PI / 2;
-  } else if (type === 'kayak') {
-    add(sph(1, 20, 12), c, 0, .2, 0, g).scale.set(.48, .3, 2.2); add(sph(1, 14, 8), dark, 0, .37, 0, g).scale.set(.3, .1, .65);
-    const pd = new THREE.Group(); add(cylg(.025, .025, 2.3, 6), dark, 0, 0, 0, pd).rotation.z = Math.PI / 2; for (const s of [-1, 1]) add(sph(.2, 10, 8), lam(0xffffff), s * 1.15, 0, 0, pd).scale.set(1.3, .7, .12); pd.position.set(0, .78, .35); g.add(pd); g.userData.paddle = pd;
-  }
-  if (type === 'car' || type === 'cab') tesla(g, type, n);
+  if (type !== 'car' && type !== 'cab') return makeSmallRide(type, VCOL[n % VCOL.length]);
+  const g = new THREE.Group();
+  tesla(g, type, n);
   g.userData.type = type; return g;
 }
 // ---------- other things ----------
