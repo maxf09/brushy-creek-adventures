@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg">
+// Static artwork only. Local references let every card paint on its first frame.
+export const birdArt = `<svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <defs>
-    <g id="eye">
+    <g id="bca-bird-eye">
       <circle r="7" fill="#fffdf1" stroke="none"/>
       <circle r="5.5" fill="#14273c" stroke="none"/>
       <circle cx="-1.8" cy="-2" r="2" fill="white" stroke="none"/>
     </g>
-    <g id="pond">
+    <g id="bca-bird-pond">
       <rect width="160" height="150" fill="#c6efff"/>
       <circle cx="128" cy="28" r="18" fill="#ffdc69"/>
       <path fill="white" d="M0 18q14-11 19 2 12-6 15 5h-34ZM107 39q4-12 14-6 12-15 23-2 12-3 16 8Z"/>
@@ -17,7 +18,7 @@
       <path fill="#228373" d="M0 150v-28l8 14q-3-22 3-39l4 39 12-15-7 29Zm160 0v-48l-7 29-10-17 4 26-14-8 8 18Z"/>
       <path fill="#8ed657" d="M0 150v-16l10 11 10-12-4 17Zm160 0v-21l-8 14-11-5 6 12Z"/>
     </g>
-    <g id="grove">
+    <g id="bca-bird-grove">
       <rect width="160" height="150" fill="#daf4be"/>
       <path fill="#fff0a2" d="M0 0h160v54Q84 96 0 47Z"/>
       <circle cx="33" cy="38" r="19" fill="#fffcd9"/>
@@ -29,18 +30,18 @@
       <circle cx="134" cy="54" r="6" fill="#fffedd"/>
       <circle cx="123" cy="64" r="3" fill="#fffedd"/>
     </g>
-    <g id="branch" stroke-linejoin="round">
+    <g id="bca-bird-branch" stroke-linejoin="round">
       <path fill="#b66a3c" stroke="#503c36" stroke-width="3" d="m-3 113 34-1-14-12 7-3 23 13 86-6 31-12v14l-33 10-85 6-49 6Z"/>
       <path fill="none" stroke="#f2b669" stroke-width="3" stroke-linecap="round" d="m3 117 31-1m19-1 57-4"/>
       <path fill="#268051" d="M26 104Q5 103 4 83q22 1 22 21Zm1-1q-7-19 10-25 6 15-10 25Z"/>
     </g>
-    <g id="feet" fill="none" stroke="#633b30" stroke-width="4" stroke-linecap="round">
+    <g id="bca-bird-feet" fill="none" stroke="#633b30" stroke-width="4" stroke-linecap="round">
       <path d="m67 98-3 12m-5 4q4-7 9-1m16-16-4 12m-5 3q4-7 9-1"/>
     </g>
   </defs>
 
-  <symbol id="mallard" viewBox="0 0 160 150">
-    <use href="#pond"/>
+  <symbol id="bca-bird-mallard" viewBox="0 0 160 150">
+    <use href="#bca-bird-pond"/>
     <g stroke="#20344c" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
       <path fill="#1b384b" d="m110 86 31-12-8 18-22 13Z"/>
       <path fill="#c9d5d9" d="M37 67q18-7 43 1l55 17q-4 38-61 37-43 0-49-27-2-16 12-28Z"/>
@@ -50,7 +51,7 @@
       <path stroke="none" fill="#22b984" d="M25 43q1-27 27-24 11 2 15 15-15-15-42 9Z"/>
       <path fill="#ffbd32" d="M27 43Q17 51 8 51q-3 13 22 9l9-5Z"/>
       <path fill="none" stroke="#92511b" stroke-width="2" d="m10 56 16-2"/>
-      <use href="#eye" x="43" y="40"/>
+      <use href="#bca-bird-eye" x="43" y="40"/>
       <path fill="#f4f1db" d="M68 78Q92 57 130 88q-14 15-46 12-17-4-16-22Z"/>
       <path fill="#425bbd" d="M79 85q17-5 45 6-13 7-32 6Z"/>
       <path fill="#899fa9" d="M68 78Q92 57 130 88l-25 1-9-5 2 7q-21 4-30-13Z"/>
@@ -58,8 +59,8 @@
     </g>
   </symbol>
 
-  <symbol id="heron" viewBox="0 0 160 150">
-    <use href="#pond"/>
+  <symbol id="bca-bird-heron" viewBox="0 0 160 150">
+    <use href="#bca-bird-pond"/>
     <g stroke="#1c3650" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
       <path fill="none" stroke="#6f4c3b" stroke-width="5" d="m84 87-2 23 4 14m19-36-8 17 8 16"/>
       <path fill="#fff8e7" d="M44 28Q53 5 77 18q21 10 6 29L68 63q-8 13 15 9 34-6 55 29l-41-1Q55 111 47 81q-6-18 12-32l7-9q-18 1-22-12Z"/>
@@ -76,11 +77,11 @@
     </g>
   </symbol>
 
-  <symbol id="kingfisher" viewBox="0 0 160 150">
-    <use href="#pond"/>
+  <symbol id="bca-bird-kingfisher" viewBox="0 0 160 150">
+    <use href="#bca-bird-pond"/>
     <path fill="#bf774a" stroke="#573f35" stroke-linejoin="round" stroke-width="3" d="M52 150v-39l13-4 13 4 9-4 6 5v38"/>
     <path fill="none" stroke="#8f4b34" stroke-width="4" stroke-linecap="round" d="M60 118v21m9-11v23m14-36v18"/>
-    <use href="#feet"/>
+    <use href="#bca-bird-feet"/>
     <g stroke="#18314d" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
       <path fill="#497098" d="m101 73 34 43-15 7-33-33Z"/>
       <path fill="#fffcf3" d="M48 51q2 9-3 23-7 25 29 29 25 3 38-16L91 47Z"/>
@@ -88,17 +89,17 @@
       <path fill="#41729e" d="M44 46Q40 27 58 22L53 9l17 9 2-12 11 11 12-8-1 13 17-3-7 15 12 3-16 11 1 9-15-4Q74 72 55 58Z"/>
       <path fill="#7ec1da" stroke="none" d="M48 38q5-16 20-15l-4-5 10 5 1-8 8 9 7-6-3 10Q65 23 48 38Z"/>
       <path fill="#26374b" d="m47 38-41 9 45 3Z"/>
-      <use href="#eye" x="62" y="39"/>
+      <use href="#bca-bird-eye" x="62" y="39"/>
       <path fill="white" stroke="none" d="m75 44 14-4-6 9-10 1Z"/>
       <path fill="#527fb0" d="M85 62q20-5 28 15l15 27-18-6 3 6Q79 88 85 62Z"/>
       <path stroke="#f6fcff" fill="none" d="m96 68 5 4m-6 3 4 4m7 1 4 5"/>
     </g>
   </symbol>
 
-  <symbol id="cardinal" viewBox="0 0 160 150">
-    <use href="#grove"/>
-    <use href="#branch"/>
-    <use href="#feet"/>
+  <symbol id="bca-bird-cardinal" viewBox="0 0 160 150">
+    <use href="#bca-bird-grove"/>
+    <use href="#bca-bird-branch"/>
+    <use href="#bca-bird-feet"/>
     <g stroke="#472c39" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
       <path fill="#b82b3d" d="m102 75 44 54-18 9-44-47Z"/>
       <path fill="none" stroke="#f54a41" d="m106 93 26 35"/>
@@ -107,17 +108,17 @@
       <path fill="#262d40" d="M32 44q11-13 23-5l8 13-9 4-2 13-12-9Z"/>
       <path fill="#ff9c28" d="m35 39-19 13 20 8 7-10Z"/>
       <path fill="none" stroke="#bd461c" stroke-width="2" d="m20 52 17-1"/>
-      <use href="#eye" x="51" y="44"/>
+      <use href="#bca-bird-eye" x="51" y="44"/>
       <path fill="#c3243e" d="M70 58q15-17 37 8l16 33-18-5 2 6q-40-14-37-42Z"/>
       <path fill="#f94944" d="M70 58q16-17 37 8l9 16-21-12 4 9q-19-1-29-21Z"/>
       <path fill="none" stroke="#ff8260" d="m77 57 9-1"/>
     </g>
   </symbol>
 
-  <symbol id="jay" viewBox="0 0 160 150">
-    <use href="#grove"/>
-    <use href="#branch"/>
-    <use href="#feet"/>
+  <symbol id="bca-bird-jay" viewBox="0 0 160 150">
+    <use href="#bca-bird-grove"/>
+    <use href="#bca-bird-branch"/>
+    <use href="#bca-bird-feet"/>
     <g stroke="#1d314b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
       <path fill="#449bea" d="m95 71 56 53-16 14-58-48Z"/>
       <path fill="#fffdf3" d="m128 131 15-15 8 8-16 14Z"/>
@@ -126,7 +127,7 @@
       <path fill="#3c97ed" d="M33 46q-1-18 20-23l39-10-10 11 10 2-10 6 5 17-16-9q-26-9-38 6Z"/>
       <path fill="#26364a" d="M35 43 11 52l25 1 11-7Z"/>
       <path fill="none" stroke-width="6" d="M66 38q11 26-29 30m35-23 8 6"/>
-      <use href="#eye" x="51" y="44"/>
+      <use href="#bca-bird-eye" x="51" y="44"/>
       <path fill="#4196e2" d="M71 61q13-17 37 10l15 30-15-5 2 5Q71 91 71 61Z"/>
       <path fill="#f8fcff" d="m77 78 18-18 9 7-17 18Z"/>
       <path fill="none" d="m96 85 12-13m-4 17 9-9"/>
@@ -134,10 +135,10 @@
     </g>
   </symbol>
 
-  <symbol id="owl" viewBox="0 0 160 150">
-    <use href="#grove"/>
-    <use href="#branch"/>
-    <use href="#feet"/>
+  <symbol id="bca-bird-owl" viewBox="0 0 160 150">
+    <use href="#bca-bird-grove"/>
+    <use href="#bca-bird-branch"/>
+    <use href="#bca-bird-feet"/>
     <g stroke="#513534" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
       <path fill="#ce7c3e" d="m93 89 9 39-21 2-11-29Z"/>
       <path fill="#fffae9" d="M48 46q-20 48 27 56 40 2 37-55Z"/>
@@ -155,4 +156,4 @@
       <path fill="none" stroke="#c1804a" d="m61 77 2 2 2-2m8 9 2 2 2-2m7-7 2 2 2-2m-4 11h1m-19 0h1"/>
     </g>
   </symbol>
-</svg>
+</svg>`;

@@ -1,3 +1,5 @@
+import { birdArt } from './birdart.js';
+
 // Each trio shares a habitat and a background. The field mark in a question
 // should be visible on only one card, even without being able to see colour.
 const creek = [
@@ -48,6 +50,8 @@ export function initBirdQuiz(resetControls, sound) {
   const $ = id => document.getElementById(id);
   const book = $('birdBook'), question = $('birdQuestion'), choices = $('birdChoices');
   const tip = $('birdTip'), action = $('birdAction');
+  book.insertAdjacentHTML('afterbegin', birdArt);
+
   // Keep a round when the book closes. Only actual sightings belong in the scrapbook.
   let deck, index = 0;
 
@@ -92,7 +96,7 @@ export function initBirdQuiz(resetControls, sound) {
     choices.replaceChildren();
     for (const bird of birds) {
       const card = $('birdCard').content.firstElementChild.cloneNode(true);
-      card.querySelector('use').setAttribute('href', `birds.svg#${bird.id}`);
+      card.querySelector('use').setAttribute('href', `#bca-bird-${bird.id}`);
       card.querySelector('span').textContent = bird.name;
       card.setAttribute('aria-label', `${bird.name}. ${bird.description}.`);
       card.onclick = () => pick(card, bird);

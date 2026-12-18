@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { birdArt } from '../client/js/birdart.js';
 import { birdDeck } from '../client/js/birds.js';
 import { DISCOVERIES } from '../client/js/game.js';
 
 test('each pictured bird is an actual binocular find and gets exactly one turn', () => {
-  const art = readFileSync(new URL('../client/birds.svg', import.meta.url), 'utf8');
-  const ids = [...art.matchAll(/<symbol id="([^"]+)"/g)].map(m => m[1]);
+  const ids = [...birdArt.matchAll(/<symbol id="bca-bird-([^"]+)"/g)].map(m => m[1]);
   const deck = birdDeck();
   assert.equal(deck.length, ids.length);
   assert.deepEqual(new Set(deck.map(r => r.answer.id)), new Set(ids));
@@ -17,6 +16,15 @@ test('each pictured bird is an actual binocular find and gets exactly one turn',
     assert.equal(choices.length, 3);
     assert.equal(new Set(choices.map(b => b.id)).size, 3);
     assert.equal(choices.filter(b => b === answer).length, 1);
+  }
+});
+
+test('all bird artwork references resolve within a single, namespaced sprite', () => {
+  const ids = [...birdArt.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.every(id => id.startsWith('bca-bird-')));
+  for (const [, href] of birdArt.matchAll(/href="([^"]+)"/g)) {
+    assert.ok(href.startsWith('#') && ids.includes(href.slice(1)), href);
   }
 });
 
