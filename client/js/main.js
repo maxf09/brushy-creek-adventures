@@ -4,6 +4,7 @@ import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './wo
 import { TOTAL, ALL, THINGS } from './things.js';
 import { initCab } from './cab.js';
 import { prepRoutes } from './roads.js';
+import { initDive, updateDive } from './dive.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, EMOTES, ITEMS } from './game.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
@@ -185,10 +186,12 @@ function loop() {
     if (mag > .2 && G.t - lastDrag > 1.5 && !ptrs.size) { const dy = angDiff(me.h + Math.PI, cam.yaw); if (Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.veh ? 2 : 1.1)); }
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const want = cam.dist + (me.veh ? (me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
-    camera.position.set(px, Math.max(.6, py), pz); camera.lookAt(me.x, me.y + 1.7, me.z); }
+    const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
+    camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz); camera.lookAt(me.x, me.y + (dv ? .6 : 1.7), me.z); }
+  updateDive(G.t, me, camera);
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
-  if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); }
+  if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
   if (playing && frame % 30 === 0) { const p = whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
   if (playing && frame % 3 === 0) { const mm = W.minimap, R = 210 * mm.MS; mctx.drawImage(mm.canvas, mm.X(me.x) - R, mm.Z(me.z) - R, R * 2, R * 2, 0, 0, 300, 300);
@@ -205,7 +208,7 @@ function loop() {
   try {
     await initWorld(scene, msg => { $('loadmsg').textContent = msg; });
     $('loadmsg').textContent = 'Teaching the cabs the streets…'; await new Promise(r => setTimeout(r, 30)); prepRoutes(W.M);
-    initGame(scene); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
+    initGame(scene); initDive(scene, sky); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
     $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
     initCab({ W, places: PLACES, getPin: () => pin });
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld };

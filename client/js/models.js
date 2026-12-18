@@ -37,6 +37,8 @@ export function makeKid(look = {}, grown = false) {
   add(geo('hair', () => new THREE.SphereGeometry(.35, 24, 18, 0, 6.2832, 0, 1.85)), hair, 0, .04, -.03, head).rotation.x = -.3;
   for (const s of [-1, 1]) { add(sph(.045, 10, 8), lam(0x2a2019), s * .12, 0, .3, head).scale.z = .5; add(sph(.055, 10, 8), lam(0xf7a391), s * .2, -.09, .25, head).scale.set(1, .6, .4); }
   add(geo('smile', () => new THREE.TorusGeometry(.07, .014, 6, 12, Math.PI)), lam(0x8a3a2a), 0, -.1, .305, head).rotation.z = Math.PI;
+  { const mk = new THREE.Group(); mk.visible = false; head.add(mk); u.mask = mk;         // diving mask and snorkel: shown in the water once you have the gear
+    add(sph(.1, 12, 8), lam(0x1f4f8f), 0, .01, .29, mk).scale.set(2.5, 1.05, .7); add(sph(.085, 12, 8), lam(0xa8e6ff), 0, .01, .33, mk).scale.set(2.5, .85, .5); add(cylg(.03, .03, .5, 8), lam(0xffd23f), .35, .22, .06, mk); add(sph(.045, 8, 6), lam(0xff7a2f), .35, .47, .06, mk); }
   const hat = (look.hat || 0) % HATS.length;
   if (hat === 1) { add(geo('capd', () => new THREE.SphereGeometry(.36, 20, 12, 0, 6.2832, 0, 1.3)), shirt, 0, .06, 0, head); add(cylg(.2, .2, .03, 14), shirt, 0, .13, .32, head).scale.set(1.2, 1, 1); }
   else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
@@ -44,13 +46,16 @@ export function makeKid(look = {}, grown = false) {
   add(cap(.16, .16), lam(0xff7a2f), 0, .87, -.27, g).scale.z = .75;                    // backpack
   return root;
 }
-// anim: 0 walk/idle, 2 swim, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
+// anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
 export function poseKid(k, anim, t, speed = 0) {
   const u = k.userData, g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
   g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
   const amt = Math.min(1, speed / 4), ph = t * 9;
   switch (anim) {
-    case 2: g.rotation.x = 1.15; g.position.y = -.75; a0.rotation.x = -2.6 + Math.sin(t * 5) * 1; a1.rotation.x = -2.6 - Math.sin(t * 5) * 1; l0.rotation.x = Math.sin(t * 8) * .4; l1.rotation.x = -Math.sin(t * 8) * .4; u.head.rotation.x = -.9; break;
+    // swimming: flat on the water with head, back and backpack showing, arms pulling one after the other, legs kicking
+    case 2: g.rotation.x = 1.28; g.position.y = -.2 + Math.sin(t * 2.4) * .035; g.rotation.z = Math.sin(t * 5) * .1; a0.rotation.x = -2.5 + Math.sin(t * 5) * 1.1; a1.rotation.x = -2.5 - Math.sin(t * 5) * 1.1; l0.rotation.x = Math.sin(t * 9) * .45; l1.rotation.x = -Math.sin(t * 9) * .45; u.head.rotation.x = -1; break;
+    // diving: level under the water, arms sweeping out and back, slow frog kicks
+    case 18: { const s = Math.sin(t * 3) * .5 + .5; g.rotation.x = 1.5; g.position.y = .15; g.rotation.z = Math.sin(t * 1.5) * .07; a0.rotation.set(-3 + s * 1.3, 0, -.2 - s * 1); a1.rotation.set(-3 + s * 1.3, 0, .2 + s * 1); l0.rotation.x = Math.sin(t * 5) * .35; l1.rotation.x = -Math.sin(t * 5) * .35; l0.rotation.z = -s * .25; l1.rotation.z = s * .25; u.head.rotation.x = -1.15; break; }
     case 3: case 9: l0.rotation.x = l1.rotation.x = -1.45; g.position.y = -.28; if (anim === 9) { a0.rotation.x = a1.rotation.x = -1.1; } break;
     case 4: { const s = Math.sin(t * 2.2) * .5; l0.rotation.x = l1.rotation.x = -1.3 - s * .5; g.position.set(0, -.2 + Math.abs(s) * .25, s * 1.1); g.rotation.x = -s * .5; a0.rotation.x = a1.rotation.x = -2.4; break; }
     case 5: g.rotation.y = Math.sin(t * 4) * .6; g.position.y = Math.abs(Math.sin(t * 8)) * .14; a0.rotation.z = -2.2 + Math.sin(t * 8) * .5; a1.rotation.z = 2.2 + Math.sin(t * 8) * .5; l0.rotation.x = Math.sin(t * 8) * .4; l1.rotation.x = -Math.sin(t * 8) * .4; break;

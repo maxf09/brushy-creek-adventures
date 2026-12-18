@@ -129,6 +129,13 @@ export const THINGS = {
     ['Do a handstand', '🙃', 15, 'Feet in the air! Ten out of ten.'],
     ['Blow bubbles underwater', '🫧', 2, 'Blub blub blub.', 'bubbles'],
     ['Splash!', '💦', 14, 'The ducks are not impressed.', 'splash']] },
+  dive: { where: 'diving in the lake with the diving gear', list: [
+    ['Look for treasure', '🪙', 0, 'A shiny old coin in the sand! You leave it for the next diver.'],
+    ['Follow a fish', '🐟', 0, 'A little sunfish lets you swim right beside it.'],
+    ['Touch the bottom', '🖐️', 0, 'Soft, squishy sand. A crawdad scoots away backwards.'],
+    ['Say hello to a turtle', '🐢', 6, 'The turtle blinks slowly. That means hello.'],
+    ['Blow a bubble ring', '🫧', 0, 'A wobbly ring of bubbles floats up to the top.', 'bubbles'],
+    ['Do an underwater somersault', '🤸', 17, 'Round you go. Which way is up?']] },
   pool: { where: 'in a swimming pool', list: [
     ['Cannonball!', '💥', 16, 'Biggest splash of the summer.', 'splash'],
     ['Play Marco Polo', '🙈', 12, 'Marco… Polo!'],

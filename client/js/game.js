@@ -54,6 +54,13 @@ export function initGame(sc) {
   for (let i = 0; i < 8; i++) { const m = makeCar(i); m.visible = false; scene.add(m); cars.push({ m, r: null, d: 0, dir: 1, v: 0, top: 6 + i % 4, off: .24, x: 0, z: 0, h: 0, fx: 0, fz: 1 }); }
   for (let i = 0; i < 7; i++) { const grown = i % 3 !== 0, m = makeKid({ skin: (i * 2) % 5, hair: (i * 3) % 5, shirt: (i * 5 + 1) % 8, pants: (i + 2) % 5, hat: i % 4 === 1 ? 2 : i % 4 === 3 ? 1 : 0 }, grown); m.visible = false; scene.add(m); let dog = null; if (i % 2 === 0) { dog = makeDog(i); dog.visible = false; scene.add(dog); } walkers.push({ model: m, dog, r: null, d: 0, dir: 1, x: 0, z: 0, h: 0, v: 1.2 + (i % 3) * .25, on: false, hi: 0 }); }
   bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: .55 }), 60); bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
+  // the ring of ripples round a swimmer, and the diving gear waiting at the end of the fishing dock
+  ripple = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; scene.add(ripple);
+  { const d = W.dock, lam = c => new THREE.MeshLambertMaterial({ color: c }), part = (g, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(g, lam(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; diveBag.add(m); return m; }, ball = new THREE.SphereGeometry(.5, 14, 10);
+    G.gear = localStorage.getItem('bca_gear') === '1'; G.me.depth = 0; diveBag = new THREE.Group(); G.gearAt = { x: d.x + d.inx * 14.3 - d.inz * .6, z: d.z + d.inz * 14.3 + d.inx * .6 }; diveBag.position.set(G.gearAt.x, .95, G.gearAt.z);
+    part(ball, 0xe2392f, 0, 0, 0, .8, .5, .5); part(ball, 0xffffff, 0, 0, 0, .82, .12, .52); part(ball, 0x1f4f8f, 0, .3, .05, .5, .22, .3); part(ball, 0xa8e6ff, 0, .3, .13, .44, .17, .2); part(new THREE.CylinderGeometry(.03, .03, .45, 8), 0xffd23f, .22, .45, 0, 1, 1, 1);
+    for (const sd of [-1, 1]) part(ball, 0xffd23f, sd * .2, -.28, .22, .2, .06, .55);
+    const tag = textSprite('Diving gear', '#ffffff', '#1f4f8f', 40); tag.scale.multiplyScalar(.55); tag.position.y = 1.05; diveBag.add(tag); scene.add(diveBag); }
   bobber = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshLambertMaterial({ color: 0xff3b30 })); bobber.visible = false; scene.add(bobber);
 }
 export function setLook(look) {
@@ -83,7 +90,7 @@ function doThing(q, quiet) {
 }
 function zoneKind() {
   const me = G.me, c = cell(me.x, me.z), z = zoneAt(me.x, me.z);
-  if (c === 2) return z === 'pool' ? 'pool' : 'swim'; if (c === 5) return 'dock';
+  if (c === 2) return z === 'pool' ? 'pool' : me.dive ? 'dive' : 'swim'; if (c === 5) return 'dock';
   if (z === 'play' || z === 'ball' || z === 'track' || z === 'golf' || z === 'recess') return z;
   if (nearest(me.x, me.z, v => v === 2, 5)) return z === 'pool' ? '' : 'shore';
   return z === 'pool' ? '' : z;
@@ -149,6 +156,7 @@ export function currentAction() {
   if (me.veh) { const s = nearAct(); if (s && (s.k === 'wash' || s.k === 'air')) return { label: SPOT[s.k], fn: () => doSpot(s) }; return { label: VEH[me.veh.type].big ? 'Get out' : 'Hop off', fn: dismount }; }
   if (me.sit) { const q = thingFor(me.sit.tbl ? 'table' : me.sit.k); return q ? { label: q.t[0], fn: () => doThing(q) } : { label: 'Stand up', fn: () => { me.sit = null; } }; }
   if (me.fish) return me.fish.state === 'bite' ? { label: 'Reel in!', hot: true, fn: reel } : { label: 'Stop fishing', fn: stopFishing };
+  if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', hot: true, fn: takeGear };
   const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
   const act = nearAct();
@@ -219,9 +227,20 @@ function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: 
 function dropOther(o) { scene.remove(o.model); const k = kites.get(o); if (k) { scene.remove(k.m, k.line); kites.delete(o); } }
 
 // ---------- per-frame ----------
+// ---------- swimming and diving ----------
+const GEAR_HINT = 'To dive under you need diving gear: look for the red bag at the end of the fishing dock in Brushy Creek Lake Park.';
+let ripple = null, diveBag = null;
+function takeGear() { const me = G.me; G.gear = true; localStorage.setItem('bca_gear', '1'); G.sfx('win'); bubble(me, '🤿'); me.emote = { anim: 7, until: G.t + 1.5 }; G.toast('You found the diving gear: a mask, a snorkel and flippers! Swim out into the lake and tap Dive.'); }
+function toggleDive() {
+  const me = G.me; if (me.dive) { me.dive = false; G.sfx('plop'); return; }
+  if (!G.gear) { bubble(me, '🤿'); return G.toast(GEAR_HINT); }
+  if (zoneAt(me.x, me.z) === 'pool') return G.toast('The pool is too shallow for diving. Try the lake.');
+  for (let a = 0; a < 6.2; a += .785) if (cell(me.x + Math.sin(a) * 5, me.z + Math.cos(a) * 5) !== 2) return G.toast('It is too shallow to dive here. Swim out to deeper water.');
+  me.dive = true; G.sfx('plop'); bubble(me, '🤿'); if (!G.dived) { G.dived = 1; G.toast('Down you go! Tap the big button for things to do. Tap Surface to come back up.'); }
+}
 function canGo(x, z) {
   if (x < B[0] + 4 || x > B[2] - 4 || z < B[1] + 4 || z > B[3] - 4) return false;
-  const c = cell(x, z), v = G.me.veh; if (v) return VEH[v.type].water ? c === 2 : c !== 1 && c !== 2; return c !== 1;
+  const c = cell(x, z), v = G.me.veh; if (v) return VEH[v.type].water ? c === 2 : c !== 1 && c !== 2; if (G.me.dive) return c === 2; return c !== 1;
 }
 // ---------- bumping into things ----------
 // Everything solid is treated as one or more circles on the ground: tree trunks, lamp posts, parked cars, traffic, friends…
@@ -266,8 +285,9 @@ function updateMe(dt) {
   if (me.fish && mag > .3) stopFishing();
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
   const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
+  if (!swimming) { me.dive = false; me.depth = 0; } else me.depth += ((me.dive ? 2.75 : 0) - me.depth) * Math.min(1, dt * 1.7);      // how far under the water you are
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }
-  const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? SWIM : FOOT;
+  const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? (me.dive ? 3.4 : SWIM) : FOOT;
   me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
   const h0 = me.h;
   if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
@@ -283,15 +303,19 @@ function updateMe(dt) {
     if (canGo(me.x, me.z + sz + Math.sign(sz) * pad)) me.z += sz; else me.speed *= .6;
   }
   if (!me.sit && !(spec && spec.auto)) bump();
-  const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 : c === 3 ? .2 : c === 5 ? .67 : .02;
+  const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth : c === 3 ? .2 : c === 5 ? .67 : .02;
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type); if (q) { doThing(q, true); if (!spec.water && !spec.big) me.vy = 4.6; } }
+  if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
+  G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
   me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
   if (me.emote && (G.t > me.emote.until || mag > .2)) me.emote = null;
-  me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
+  me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
   if (me.vehModel && me.vehModel.userData.paddle) me.vehModel.userData.paddle.rotation.z = Math.sin(G.t * 4) * .5 * Math.min(1, me.speed);
-  if (swimming && !me.wasSwim) G.sfx('plop'); me.wasSwim = swimming;
+  if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
+  { const mk = me.model.userData.mask; if (mk) mk.visible = G.gear && swimming; const up = swimming && me.depth < .4; ripple.visible = up; if (up) { const k = (G.t * .9) % 1; ripple.position.set(me.x + Math.sin(me.h) * .5, .185, me.z + Math.cos(me.h) * .5); ripple.scale.setScalar(.7 + k * (1.1 + me.speed * .25)); ripple.material.opacity = .65 * (1 - k); }
+    if (me.depth > 1 && G.t > (me.nextBub || 0)) { me.nextBub = G.t + 2.6; blow(me); } diveBag.rotation.y = G.t * .8; diveBag.position.y = .95 + Math.sin(G.t * 2) * .08; }
   // fishing
   if (me.fish) { const f = me.fish; bobber.visible = true; bobber.position.set(f.x, .2 + Math.sin(G.t * 3) * .03 - (f.state === 'bite' ? .1 + Math.abs(Math.sin(G.t * 14)) * .1 : 0), f.z); if (f.state === 'wait' && G.t > f.until) { f.state = 'bite'; f.until = G.t + 1.8; bubble(me, '❗'); G.sfx('bite'); } else if (f.state === 'bite' && G.t > f.until) { f.state = 'wait'; f.until = G.t + 2 + Math.random() * 4; G.toast('It got away! Keep waiting.'); } }
   // kick balls

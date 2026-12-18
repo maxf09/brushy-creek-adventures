@@ -71,3 +71,5 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 #hop.on { opacity: 1; } #hop > div { text-align: center; color: #f2f4f6; padding: 12px; } #hop canvas { width: min(640px, 86vw); height: auto; border-radius: 20px; border: 4px solid #e9c46a; display: block; }
 #hop p { font-weight: 800; font-size: 20px; margin: 12px 0 4px; } #hop span { opacity: .75; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { #cab, #cab .vw { animation: none; } }
+/* under the water everything is tinted blue, darker towards the edges */
+#vig::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 38%, rgba(60,170,225,.10) 0%, rgba(8,60,120,.50) 100%); opacity: 0; transition: opacity .45s ease; } body.under #vig::after { opacity: 1; }
