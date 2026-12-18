@@ -84,7 +84,7 @@ function doThing(q, quiet) {
 function zoneKind() {
   const me = G.me, c = cell(me.x, me.z), z = zoneAt(me.x, me.z);
   if (c === 2) return z === 'pool' ? 'pool' : 'swim'; if (c === 5) return 'dock';
-  if (z === 'play' || z === 'ball' || z === 'track' || z === 'golf') return z;
+  if (z === 'play' || z === 'ball' || z === 'track' || z === 'golf' || z === 'recess') return z;
   if (nearest(me.x, me.z, v => v === 2, 5)) return z === 'pool' ? '' : 'shore';
   return z === 'pool' ? '' : z;
 }

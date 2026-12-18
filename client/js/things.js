@@ -91,6 +91,33 @@ export const THINGS = {
   sticker: { where: 'at a shop door', list: [
     ['Window shop', '🛍️', 0, 'So many things to look at.'],
     ['Try on sunglasses', '🕶️', 7, 'Very cool. Extremely cool.']] },
+  // ----- Great Oaks Elementary School (see school.js) -----
+  foursquare: { where: 'on the blacktop at Great Oaks Elementary', list: [
+    ['Play four square', '🟨', 16, 'A tricky corner shot! You are king of the square.'],
+    ['Bounce the ball 20 times', '🏐', 16, '…18, 19, 20! A new record.']] },
+  hopscotch: { where: 'on the blacktop at Great Oaks Elementary', list: [
+    ['Play hopscotch', '🦶', 16, 'One foot, two feet, turn around and back again.'],
+    ['Hop it backwards', '🙃', 16, 'Backwards hopscotch. Wobbly, but you made it.']] },
+  tether: { where: 'at the tetherball pole at Great Oaks Elementary', list: [
+    ['Play tetherball', '🏐', 14, 'Round and round… wrapped up tight. You win!']] },
+  sail: { where: 'under a blue shade sail at Great Oaks Elementary', list: [
+    ['Cool off in the shade', '⛱️', 3, 'Much better under the big blue sail.']] },
+  garden: { where: 'in the school garden at Great Oaks Elementary', list: [
+    ['Water the school garden', '💧', 8, 'The tomatoes say thank you.', 'bubbles'],
+    ['Pull a weed', '🌿', 8, 'Roots and all.'],
+    ['Pick a cherry tomato', '🍅', 8, 'Warm from the sun. Delicious.'],
+    ['Check on the pumpkins', '🎃', 8, 'One is already bigger than your head.']] },
+  library: { where: 'at the little library in front of Great Oaks Elementary', list: [
+    ['Borrow a book', '📚', 0, 'You pick a book about Texas bats.'],
+    ['Leave a book for a friend', '📗', 0, 'Somebody is going to love this one.']] },
+  crossing: { where: 'at the crosswalk in front of Great Oaks Elementary', list: [
+    ['Be the crossing guard', '🛑', 6, 'You hold up the sign and everyone crosses safely.'],
+    ['Wave to the car line', '👋', 6, 'The whole pickup line waves back.']] },
+  recess: { where: 'on the field at Great Oaks Elementary', list: [
+    ['Play tag', '🏃', 16, 'You are it! No, wait… now they are it.'],
+    ['Run a lap of the track', '👟', 14, 'Once round the field. Not even out of breath.'],
+    ['Play red light, green light', '🚦', 0, 'Green light… RED LIGHT! You froze just in time.'],
+    ['Play kickball', '⚽', 7, 'A big kick, and you make it all the way home.']] },
   backyard: { where: 'by the backyard pool on Marsala Springs Drive', list: [
     ['Lounge by the pool', '😎', 13, 'Sunglasses on. This is the life.'],
     ['Have a pool party', '🎉', 5, 'Music, snacks and a giant flamingo float.'],

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Acc, C, fill, ribbon, disc, dashes, box, cyl, blob, walls, appendExtrude } from './geo.js';
 import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp } from './util.js';
 import { STREETS, addHomePool, setupStreets, drawHomeProp } from './streets.js';
+import { addSchool, setupSchool, drawSchoolProp } from './school.js';
 import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
 
 export const CH = 256;                                   // chunk size in metres
@@ -35,6 +36,7 @@ const detail = s => {
         c = mix(c, mix(c * (.86 + .26 * h21(vec2(floor(uu), row))), c * 1.1 + .05, mortar * .75), near); c *= mix(.78, 1.0, smoothstep(0.0, 1.5, y)); }
       else if (m == 3.0) { float row = floor(y / .19), uu = (vWP.x + vWP.z * .8) / .5 + mod(row, 2.0) * .5;
         c = mix(c, c * (.84 + .24 * h21(vec2(floor(uu), row))) * mix(.78, 1.06, smoothstep(0.0, .35, fract(y / .19))), near * step(wn.y, .97)); }
+      else if (m == 8.0) { vec2 hn = normalize(wn.xz + vec2(1e-4)); float us = vWP.x * hn.y - vWP.z * hn.x; c *= mix(1.0, mix(.82, 1.05, smoothstep(0.0, .14, fract(us / .75))), near * step(wn.y, .97)); c *= .93 + .1 * n21(vWP.xz * .15); }   // metal roof with standing seams
       else if (m == 7.0) { c *= mix(.8, 1.0, smoothstep(0.0, 1.6, y)); c *= 1.0 + (h21(floor(vWP.xz * 4.0) + floor(y * 4.0)) - .5) * .06 * near; }
       if (c.r > .2 && c.b > .8 && c.g > .5 && c.r < .4 && abs(wn.y) < .5) { float g = fract((y * 1.2 + u * .7) * .3);          // window glass: sky at the top, a streak of shine
         c = mix(c * .62, c * 1.08, smoothstep(0.0, 1.0, fract(y * .3 + .15))); c += smoothstep(.40, .46, g) * smoothstep(.6, .54, g) * .2 * near; }
@@ -72,7 +74,7 @@ export async function initWorld(scene, progress = () => {}) {
   progress('Loading the map…');
   const M = W.M = await (await fetch('data/map.json')).json();
   for (const k of ['roads', 'buildings', 'water', 'streams', 'parks', 'woods', 'grass', 'pitches', 'playgrounds', 'parking', 'pools', 'golf', 'sand', 'shelters', 'piers', 'labels', 'grounds', 'markers']) M[k] = M[k] || [];
-  addHomePool(M);
+  addHomePool(M); addSchool(M);
   for (const k of ['trees', 'benches', 'bins', 'stops', 'discgolf', 'picnic', 'fitness']) M[k] = M[k] || [];
   await tick();
 
@@ -170,7 +172,8 @@ export async function initWorld(scene, progress = () => {}) {
   });
   // streets and homes with their real-life look (see streets.js)
   W.oakIdx = new Map();
-  flat.m = 6; setupStreets(M, { flat, K, ribbon, fill, rasterLine, block: (x, z) => { const k = gi(x, z); if (k >= 0 && !grid[k]) grid[k] = 1; }, addProp, cell, seeds: W.seeds, spots: W.spots, oak: (x, z) => { const k = ckey(x, z); let a = W.oakIdx.get(k); if (!a) W.oakIdx.set(k, a = []); a.push(x, z); } }); flat.m = 0;
+  const env = { flat, K, ribbon, fill, rasterLine, block: (x, z) => { const k = gi(x, z); if (k >= 0 && !grid[k]) grid[k] = 1; }, addProp, cell, seeds: W.seeds, spots: W.spots, oak: (x, z) => { const k = ckey(x, z); let a = W.oakIdx.get(k); if (!a) W.oakIdx.set(k, a = []); a.push(x, z); } };
+  flat.m = 6; setupStreets(M, env); setupSchool(M, { ...env, zones: W.zones, paved: p => rasterPoly(p, 3, 0) }); flat.m = 0;
   await tick();
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: 0x86cb58 })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground);
   const fm = flat.mesh(flatMat); fm.receiveShadow = true; scene.add(fm);
@@ -250,7 +253,7 @@ export async function initWorld(scene, progress = () => {}) {
   W.namedParks = M.parks.filter(p => p.n).map(p => ({ n: p.n, p: p.p, b: bbox(p.p), big: /Greenbelt|Golf/.test(p.n) }));
   W.namedRoads = M.roads.filter(r => r.n && !isPath(r.k)).map(r => ({ n: r.n, p: r.p, b: bbox(r.p) }));
   W.driveRoads = M.roads.filter(r => /residential|tertiary|secondary/.test(r.k) && r.p.length > 12).map(r => ({ p: r.p, w: r.w, L: pathLen(r.p), b: bbox(r.p) })).filter(r => r.L > 90);
-  W.walkRoads = M.roads.filter(r => r.w && r.p.length > 6 && (/footway|path|cycleway|pedestrian/.test(r.k) && !r.b || /residential|living_street/.test(r.k))).map(r => ({ p: r.p, L: pathLen(r.p), b: bbox(r.p), off: isPath(r.k) ? 0 : r.w / 2 + .9 })).filter(r => r.L > 70);
+  W.walkRoads = M.roads.filter(r => r.w && r.p.length > 6 && (/footway|path|cycleway|pedestrian|track/.test(r.k) && !r.b || /residential|living_street/.test(r.k))).map(r => ({ p: r.p, L: pathLen(r.p), b: bbox(r.p), off: isPath(r.k) ? 0 : r.w / 2 + .9 })).filter(r => r.L > 70);
   W.scene = scene; initShared(scene);
   progress('Ready');
   return W;
@@ -381,7 +384,7 @@ export function updateWorld(px, pz, t, force = false) {
 }
 function dropChunk(c) { W.solids.delete(c.cx + ',' + c.cz); W.scene.remove(c.group); c.group.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.tex) o.userData.tex.dispose(); }); }
 
-const SOLID = { lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
+const SOLID = { lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, tether: .15, library: .3, bed: 1.2, barrel: .5, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
 function buildChunk(cx, cz, lod) {
   const key = cx + ',' + cz, group = new THREE.Group(), acc = new Acc(), R = rng(cx * 73856093 ^ cz * 19349663), x0 = cx * CH, z0 = cz * CH;
   const pk = a => a[Math.floor(R() * a.length)];
@@ -490,7 +493,7 @@ function drawProp(a, o, lod, boards) {
     case 'net': { const hw = (o.w || 10) / 2, hgt = o.hi ? 2.3 : 1; for (const s of [-hw, hw]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .06, .06, hgt + .1, C(0x444a52), 6); } box(a, x, o.hi ? 1.9 : .55, z, hw * 2, o.hi ? .9 : .9, .04, r, C(0xf2f2f2)); break; }
     case 'ramp': { const g = C(0xaab0b8); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const [px, pz] = L(s * (4 + i * .6), 0); box(a, px, .2 + i * .18, pz, .7, .4 + i * .36, 5, r, g); } } box(a, x, .25, z, 2.4, .3, .5, r, C(0xff8a3c)); break; }
     case 'shelter': { const p = o.p, n = p.length / 2 - 1, post = C(0x8a6238); for (let i = 0; i < n; i++) cyl(a, p[i * 2], 0, p[i * 2 + 1], .14, .14, 3, post, 6); const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); const g = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 2.2, bevelOffset: -1.6, bevelSegments: 1 }); g.translate(0, 0, 3.4); appendExtrude(a, g, C(0x9a4f3c)); break; }
-    default: drawPlaceProp(a, o, lod, boards) || drawHomeProp(a, o);
+    default: drawPlaceProp(a, o, lod, boards) || drawSchoolProp(a, o) || drawHomeProp(a, o);
   }
 }
 function parkedCar(a, x, z, r, hex) {

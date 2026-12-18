@@ -61,6 +61,7 @@ export function setupPlaces(M, env) {
     for (let i = 0; i < n; i++) { const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 5) continue; const nx = dz / L * b.sgn, nz = -dx / L * b.sgn; let sc = 0;
       for (const t of [.3, .5, .7]) for (let d = 4; d <= 36; d += 4) { const x = ax + dx * t + nx * d, z = az + dz * t + nz * d; if (cell(x, z) === 1 && !b.canopy) { sc -= 2; break; } if (cell(x, z) === 3 || inLot(x, z)) sc += 1; }
       sc = sc > 0 ? sc * Math.sqrt(L) : sc + Math.sqrt(L) * .2; if (sc > bs) { bs = sc; best = i; } }
+    if (b.front0 !== undefined) best = b.front0;
     if (best < 0) { b.kind = ''; continue; }
     const ax = p[best * 2], az = p[best * 2 + 1], dx = p[best * 2 + 2] - ax, dz = p[best * 2 + 3] - az, L = hyp(dx, dz), tx = dx / L, tz = dz / L, nx = tz * b.sgn, nz = -tx * b.sgn;
     const E = b.ent = { x: ax + dx / 2, z: az + dz / 2, nx, nz, tx, tz, L, rot: -Math.atan2(dz, dx), face: Math.atan2(nx, nz) };
@@ -88,7 +89,7 @@ export function setupPlaces(M, env) {
 
 // ---------- drawing one landmark building ----------
 export function landmark(acc, b, lod, boards) {
-  const st = KIND[b.kind], p = b.p, n = b.n_, h = b.h, R = rng(b.seed * 2654435761), wall = C(st.wall), band = C(st.band), white = C(0xffffff), glass = C(0x8fd0f5), frame = C(0x4a5560), E = b.ent;
+  const st = b.style ? { ...KIND[b.kind], ...b.style } : KIND[b.kind], p = b.p, n = b.n_, h = b.h, R = rng(b.seed * 2654435761), wall = C(st.wall), band = C(st.band), white = C(0xffffff), glass = C(0x8fd0f5), frame = C(0x4a5560), E = b.ent;
   const shape = () => { const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); return sh; };
   const sign = (d, y, w, hmax) => { if (!b.n || !E) return; w = Math.min(w, hmax * 5.33); boards.push({ x: E.x + E.nx * d, y, z: E.z + E.nz * d, nx: E.nx, nz: E.nz, w, h: w / 5.33, text: b.n, bg: st.bg, fg: st.fg }); };
   if (b.canopy) {                                             // petrol station roof on posts, with pumps underneath
@@ -100,11 +101,11 @@ export function landmark(acc, b, lod, boards) {
       sign(.12, h - .4, E.L * .7, .62); }
     return;
   }
-  acc.m = /school|fire|civic/.test(b.kind) ? 2 : 7; walls(acc, p, n, 0, .5, C(st.wall).multiplyScalar(.78), b.sgn); walls(acc, p, n, .5, h - .55, wall, b.sgn); acc.m = 0; walls(acc, p, n, h - .55, h, band, b.sgn);
+  acc.m = st.m || (/school|fire|civic/.test(b.kind) ? 2 : 7); walls(acc, p, n, 0, .5, C(st.wall).multiplyScalar(.78), b.sgn); walls(acc, p, n, .5, h - .55, wall, b.sgn); acc.m = 0; walls(acc, p, n, h - .55, h, band, b.sgn);
   const steeple = b.kind === 'church' && !b.annex && (b.k === 'church' || /Church/.test(b.n || ''));
   let rg;
-  if (b.kind === 'church' && b.minD < 45 && !b.annex) { const ins = Math.min(5, b.minD * .36); rg = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: true, bevelThickness: ins * .7, bevelSize: ins + .5, bevelOffset: -ins, bevelSegments: 1 }); rg.translate(0, 0, h); acc.m = 3; appendExtrude(acc, rg, C(0x7a6352)); acc.m = 0; }
-  else { rg = new THREE.ExtrudeGeometry(shape(), { depth: .5, bevelEnabled: true, bevelThickness: .15, bevelSize: .35, bevelOffset: 0, bevelSegments: 1 }); rg.translate(0, 0, h); appendExtrude(acc, rg, C(b.kind === 'school' ? 0xa8adb5 : 0xb9bec6));
+  if (st.hip || b.kind === 'church' && b.minD < 45 && !b.annex) { const ins = st.hip || Math.min(5, b.minD * .36); rg = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: true, bevelThickness: ins * .7, bevelSize: ins + .5, bevelOffset: -ins, bevelSegments: 1 }); rg.translate(0, 0, h); acc.m = st.hip ? 8 : 3; appendExtrude(acc, rg, C(st.roof || 0x7a6352)); acc.m = 0; }
+  else { rg = new THREE.ExtrudeGeometry(shape(), { depth: .5, bevelEnabled: true, bevelThickness: .15, bevelSize: .35, bevelOffset: 0, bevelSegments: 1 }); rg.translate(0, 0, h); appendExtrude(acc, rg, C(st.roof || (b.kind === 'school' ? 0xa8adb5 : 0xb9bec6)));
     for (let k = 0; k < Math.min(6, b.area / 500); k++) { const a = R() * 6.28, r = R() * b.minD * .25; box(acc, b.cx + Math.cos(a) * r, h + 1.1, b.cz + Math.sin(a) * r, 2.4, 1.2, 2, R() * 3, C(0xd0d4d8)); } }
   if (!E) { if (lod) rowsOfWindows(acc, b, -1, white, glass, 1); return; }
   const at = (d, s) => [E.x + E.nx * d + E.tx * s, E.z + E.nz * d + E.tz * s], rot = E.rot, L = E.L;
@@ -127,7 +128,7 @@ export function landmark(acc, b, lod, boards) {
     case 'school': {                                          // covered entrance, rows of classroom windows
       doorway(3.4, 2.7, C(0x2f6fb0)); const [cx, cz] = at(2.6, 0); box(acc, cx, 3.5, cz, 10, .4, 5.4, rot, band); box(acc, cx, 3.8, cz, 10.4, .2, 5.8, rot, C(0x2f6fb0));
       for (const s of [-4.4, 4.4]) for (const d of [.8, 4.8]) { const [x, z] = at(d, s); box(acc, x, 1.75, z, .6, 3.5, .6, rot, wall); }
-      sign(.12, h - 1.35, L * .8, 1.25); if (lod) pots(2.6);
+      sign(.12, h - 1.35, L * .8, 1.25); if (lod) { pots(2.6); for (let q = 8.5; q < L / 2 - 2; q += 3.7) for (const sd of [-1, 1]) pane(sd * q, 2.1, 1.25, 2.55); }
       break; }
     case 'church': {
       doorway(2.6, 3, C(0x8a5a3a)); const [ax, az] = at(.5, 0); box(acc, ax, 3.6, az, 4.2, .3, 1.4, rot, band);

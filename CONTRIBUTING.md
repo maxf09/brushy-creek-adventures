@@ -91,6 +91,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | Add a mini game or button to the Cybercab screen | `client/js/cab.js` |
 | Change how the cab finds its way along the streets | `client/js/roads.js` |
 | Give your own street its real-life colours | `client/js/streets.js` (the `STREETS` list) |
+| `client/js/school.js` | Great Oaks Elementary: the building, grounds and props, measured from one corner. Copy it to do another school. |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |
 | Change the lobby, buttons, menus or map screen | `client/index.html`, `client/style.css`, `client/js/main.js` |

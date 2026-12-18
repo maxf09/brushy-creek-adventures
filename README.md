@@ -29,6 +29,7 @@ Things to try:
 - Ride bikes, scooters, skateboards and golf carts; paddle a kayak on the lake and creek; push a shopping cart at H-E-B.
 - Swim, sit on benches, swing and slide at the playgrounds, kick balls around, shoot hoops, throw at the disc golf baskets.
 - Visit real places: H-E-B, Great Oaks Elementary and the other schools, the fire stations, the Community Center, restaurants and shops. Each has its name on the front and something to do at the door: try a sample, get a treat or a sticker, ring the school bell, honk the fire truck, go through the car wash, pump up your tires.
+- Great Oaks Elementary is laid out like the real one: the U-shaped building with its blue metal roof and courtyard, portable classrooms, the blacktop with four square, hopscotch and tetherball, blue shade sails over the playgrounds and the walking track round the field. There are 18 things to do there, from being the crossing guard to watering the garden.
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
@@ -36,7 +37,7 @@ Things to try:
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
-- Work through the list of 134 small things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts them and suggests what to try next.
+- Work through the list of 152 small things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts them and suggests what to try next.
 - New in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.
