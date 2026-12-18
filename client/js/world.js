@@ -175,7 +175,7 @@ export async function initWorld(scene, progress = () => {}) {
   const env = { flat, K, ribbon, fill, rasterLine, block: (x, z) => { const k = gi(x, z); if (k >= 0 && !grid[k]) grid[k] = 1; }, addProp, cell, seeds: W.seeds, spots: W.spots, oak: (x, z) => { const k = ckey(x, z); let a = W.oakIdx.get(k); if (!a) W.oakIdx.set(k, a = []); a.push(x, z); } };
   flat.m = 6; setupStreets(M, env); setupSchool(M, { ...env, zones: W.zones, paved: p => rasterPoly(p, 3, 0) }); flat.m = 0;
   await tick();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: 0x86cb58 })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: 0x86cb58 })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground); W.ground = ground;
   const fm = flat.mesh(flatMat); fm.receiveShadow = true; scene.add(fm);
   await tick();
 
@@ -218,7 +218,7 @@ export async function initWorld(scene, progress = () => {}) {
 
   for (let i = 0; i < M.fitness.length; i += 2) if (inBounds(M.fitness[i], M.fitness[i + 1]) && cell(M.fitness[i], M.fitness[i + 1]) !== 1) addProp({ t: 'fitness', x: M.fitness[i], z: M.fitness[i + 1], r: (i * 1.7) % 3.1 });
   // real places: stores, schools, fire stations… (see places.js)
-  setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers });
+  setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers, entries: W.entries = [] });
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
     const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, goal: 3.5, net: 3, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4 };
