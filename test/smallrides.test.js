@@ -46,8 +46,8 @@ test('bike pedals and wheels follow distance at different frame rates and stop a
     rider.speed = 0;
     tick(rider, 3, 2);
     close(wheels[0].rotation.x, 7 / .36);
-    const legs = rider.model.userData.cycling.children;
-    close(legs[5].position.y - legs[2].position.y, .252 * Math.cos(crank.rotation.x));
+    const legs = rider.model.userData.rideLegs.children;
+    close(legs[5].position.y - legs[2].position.y, .29 * Math.cos(crank.rotation.x));
   }
   close(a.vehModel.userData.crank.rotation.x, b.vehModel.userData.crank.rotation.x);
 });
@@ -59,11 +59,11 @@ test('wheelie plants the rear axle, lifts the front and restores walking legs on
   tick(p, .47);
   close(start.distanceTo(rear.getWorldPosition(new Vector3())), 0);
   assert.ok(front.getWorldPosition(new Vector3()).y > start.y + .5);
-  assert.ok(u.cycling.visible && u.legs.every(l => !l.visible));
+  assert.ok(u.rideLegs.visible && u.legs.every(l => !l.visible));
   p.model.remove(p.vehModel);
   p.vehType = p.vehModel = null;
   tick(p, .5);
-  assert.ok(!u.cycling.visible && u.legs.every(l => l.visible));
+  assert.ok(!u.rideLegs.visible && u.legs.every(l => l.visible));
 });
 
 test('kickflip and tailwhip rotate just the deck and settle by landing', () => {
@@ -115,4 +115,66 @@ test('golf cart lamps turn off after the trick and wheels roll backwards in reve
   assert.ok(lights.visible && wheels[0].rotation.x < 0);
   tick(p, 1);
   assert.ok(!lights.visible);
+});
+
+function shoePosition(p, i) {
+  const shoe = p.model.userData.rideLegs.children[3 * i + 2];
+  return p.vehModel.worldToLocal(shoe.getWorldPosition(new Vector3()));
+}
+
+test('scooter plants one sole on the grip while the other pushes, lifts and returns', () => {
+  const p = mount('scooter');
+  p.speed = 6;
+  for (let i = 0; i <= 54; i++) {
+    tick(p, i / 60, i ? 1 / 60 : 0);
+    const front = shoePosition(p, 0), rear = shoePosition(p, 1);
+    close(front.x, -.012);
+    close(front.y - .078, .215);
+    close(front.z, .12);
+    assert.ok(rear.x - .13 > .15);
+    if (i <= 5) {
+      close(rear.y - .078, 0);
+      close(rear.z + i / 10, .23);
+    }
+    if (i === 20) assert.ok(rear.y > .3 && rear.z < -.45);
+    if (i === 54) close(rear.z, .23);
+  }
+  p.speed = 0;
+  tick(p, 2, .1);
+  close(shoePosition(p, 1).y, .078);
+});
+
+test('a tailwhip clears both feet, lands on the deck and supports a quiet coasting pose', () => {
+  const p = mount('scooter', 'Tailwhip');
+  p.speed = 6;
+  tick(p, .23, .1);
+  for (const i of [0, 1]) assert.ok(shoePosition(p, i).y > .4);
+  tick(p, .6, .1);
+  close(shoePosition(p, 0).y, .293);
+  for (const time of [1.1, 1.5, 2.2]) {
+    tick(p, time, .1, true);
+    const rear = shoePosition(p, 1);
+    close(rear.y, .293);
+    close(rear.z, -.25);
+  }
+  p.model.remove(p.vehModel);
+  p.vehType = p.vehModel = null;
+  tick(p, 3);
+  assert.ok(!p.model.userData.rideLegs.visible && p.model.userData.legs.every(l => l.visible));
+});
+
+test('bike soles follow opposite, level pedal platforms for a full turn and a wheelie', () => {
+  const p = mount('bike', 'Pop a wheelie');
+  p.speed = 7;
+  for (let i = 0; i < 60; i++) {
+    tick(p, i / 60, 1 / 60);
+    for (const [j, pedal] of p.vehModel.userData.pedals.entries()) {
+      const pos = p.vehModel.worldToLocal(pedal.getWorldPosition(new Vector3()));
+      const shoe = shoePosition(p, j);
+      close(shoe.x, pos.x);
+      close(shoe.y - .078, pos.y + .025);
+      close(shoe.z - .025, pos.z);
+      close(pedal.rotation.x + p.vehModel.userData.crank.rotation.x, 0);
+    }
+  }
 });
