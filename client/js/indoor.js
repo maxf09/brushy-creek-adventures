@@ -146,10 +146,19 @@ export function goIn(e) {
   sky.visible = false; W.ground.visible = false; scene.background = BG; G.sfx('pop'); G.toast(`Welcome to ${e.n}! ` + K.hello());
 }
 export function goOut() {
-  const R = G.in, me = G.me; if (!R) return; const e = R.back;
+  const R = G.in; if (!R) return;
   for (const list of [W.spots, W.sitSpots]) for (let i = list.length - 1; i >= 0; i--) if (list[i].ind) list.splice(i, 1);
   R.K.g.visible = false; sky.visible = true; W.ground.visible = true; scene.background = R.bg; G.in = null;
-  me.x = e.ox; me.z = e.oz; me.y = .2; me.vy = 0; me.h = e.h; me.speed = 0; me.sit = null; G.cam.yaw = e.h + Math.PI; G.cam.pitch = .32; G.forceWorld = true; W.tuftAt = [1e9, 1e9];
+  standAtDoor(R.back);
+}
+
+// Map arrivals and exits share the outdoor landing chosen in setupPlaces.
+export function standAtDoor(e, faceIn = false) {
+  const me = G.me;
+  me.x = e.ox; me.z = e.oz; me.y = .2; me.vy = 0; me.speed = 0; me.sit = null;
+  me.h = faceIn ? e.h + Math.PI : e.h;
+  G.cam.yaw = faceIn ? e.h : e.h + Math.PI;
+  G.cam.pitch = .32; G.forceWorld = true; W.tuftAt = [1e9, 1e9];
 }
 export const enterRoom = e => blink(() => goIn(e));
 export const leaveRoom = () => blink(goOut);
