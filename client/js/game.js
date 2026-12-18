@@ -12,6 +12,8 @@ import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } fro
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { loadProgress } from './progress.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
+import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
+import { showFieldCard, developPrint } from './fieldcard.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
@@ -155,11 +157,11 @@ function useTool(i) {
   switch (i) {
     case 0: emojiMark(pick(['⭐', '🌈', '❤️', '☀️', '🐢', '🌻', '🦋', '😀']), true); me.emote = { fromTool: true, anim: 8, until: G.t + 1 }; me.busy = .8; ticked(TOOLS[0], 'Walk over it to smudge it. Walk back to erase it!', true); G.sfx('blip'); break;
 
-    case 1: { const p = whereAmI(me.x, me.z), f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:50;pointer-events:none;transition:opacity .5s'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); note('Photo of ' + p); ticked(TOOLS[1], `Click! A photo of ${p} for your scrapbook.`); G.sfx('pop'); break; }
+    case 1: takePhoto(); break;
 
     case 2: blow(me); emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false); ticked(TOOLS[2], 'A little plant popped up!', true); G.sfx('plop'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
 
-    case 3: me.busy = 1.2; me.emote = { fromTool: true, anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found ${it}!`); G.sfx('win'); }; break;
+    case 3: investigate(); break;
 
     case 4: { const tune = [['do', 'mi', 'sol', 'mi', 'do'], ['sol', 'la', 'sol', 'mi', 'do'], ['do', 're', 'mi', 'sol', 'la']][Math.floor(Math.random() * 3)]; tune.forEach((n, j) => setTimeout(() => G.sfx(n), j * 230)); bubble(me, '🎵'); me.emote = { fromTool: true, anim: 5, until: G.t + 1.6 }; me.busy = 1.2; ticked(TOOLS[4], 'A happy little tune.', true); G.net && G.net.send({ t: 'e', k: 1 }); break; }
 
@@ -233,13 +235,53 @@ function updateShot(dt) {
 }
 function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { fromTool: true, anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
 
+function takePhoto() {
+  const me = G.me, place = whereAmI(me.x, me.z);
+  if (me.photo || G.shutter || me.busy > 0) return;
+  me.photo = { ready: G.t + .38, place };
+  if (!me.wasSwim) me.emote = { fromTool: true, anim: SNAP, until: G.t + .95 };
+  if (me.bub) { removeDrawing(me.bub); me.bub = null; }
+  note('Photo of ' + place);
+  ticked(TOOLS[1], `Click! You photographed ${place}.`);
+}
+function preparePhoto(me) {
+  const { place } = me.photo;
+  me.photo = null;
+  if (me.item !== 9 || me.bub) return;
+  // Keep names out of the single frame copied from the game's WebGL canvas.
+  const tags = [];
+  for (const o of G.others.values()) {
+    if (o.nameTag.visible) { o.nameTag.visible = false; tags.push(o.nameTag); }
+  }
+  G.shutter = frame => {
+    G.shutter = null;
+    for (const tag of tags) tag.visible = true;
+    showFieldCard(me, G.t, place, frame);
+    G.sfx('pop');
+  };
+}
+function investigate() {
+  const me = G.me;
+  if (me.busy > 0) return;
+  me.busy = 1.2;
+  if (!me.wasSwim) me.emote = { fromTool: true, anim: INSPECT, until: G.t + me.busy };
+  me.then = () => {
+    const it = pick(TINY);
+    showFieldCard(me, G.t, it);
+    note(it); ticked(TOOLS[3], `Up close you found ${it}!`); G.sfx('win');
+  };
+}
 function birds() {
-  const me = G.me; me.busy = 1.4; bubble(me, '🔭');
+  const me = G.me;
+  if (me.busy > 0) return;
+  me.busy = 1.4;
+  if (!me.wasSwim) me.emote = { fromTool: true, anim: SCAN, until: G.t + me.busy };
   me.then = () => {
     const first = firstTry('bird'), wet = !!nearest(me.x, me.z, c => c === 2, 40) && Math.random() < .6;
     const list = wet ? (first ? WET_BIRDS : WATERBIRDS) : BIRDS;
     const i = Math.floor(Math.random() * Math.random() * list.length), sighting = list[i];
     if (!first && Math.random() >= .75) return G.toast('Nothing yet. Keep looking, or try near the water.');
+    showFieldCard(me, G.t, sighting);
     G.toast(`You spotted a ${sighting}!`); note(sighting); G.sfx('win');
     G.net && G.net.send({ t: 'fx', k: 5, d: wet ? 100 + WATERBIRDS.indexOf(sighting) : i });
   };
@@ -342,6 +384,7 @@ export function setItem(i) {
       me.busy = 0;
     }
     if (me.emote?.fromTool || me.emote?.toy) me.emote = null;
+    me.photo = null;
   }
   me.item = i;
   if (me.fish) stopFishing();
@@ -547,6 +590,9 @@ function updateMe(dt) {
   // kick balls
   for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
   // share my state 10x a second
+  poseOptic(me, G.t);
+  developPrint(me.bub, G.t);
+  if (me.photo && G.t >= me.photo.ready) preparePhoto(me);
   share(dt);
 }
 function updateOthers(dt) {
@@ -559,6 +605,7 @@ function updateOthers(dt) {
     if (o.emote && G.t > o.emote.until) o.emote = null;
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
     updatePlane(o, scene, dt, reducePlaneMotion?.matches, cell);
+    poseOptic(o, G.t);
     if (o.bub && G.t > o.bubUntil) { removeDrawing(o.bub); o.bub = null; }
   }
   const me = G.me; if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }
