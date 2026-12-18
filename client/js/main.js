@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
 import { TOTAL, HINTS } from './things.js';
 import { initCab } from './cab.js';
+import { PLACES } from './destinations.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
@@ -177,7 +178,6 @@ for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement
 for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }
 $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hidden = true; };
 $('leave').onclick = () => location.reload();
-const PLACES = ['Brushy Creek Lake Park', 'Champion Park', 'Brushy Creek Community Center', 'Great Oaks Elementary School', 'H-E-B', 'Cedar Valley Middle School', 'Sam Bass Fire Department Station 2', 'Granite for the State Capitol', 'Cat Hollow Park', 'Brushy Creek Sports Park', 'Olson Meadows Park', 'Creekside Park', 'Brushy Creek Community Park'];
 // tap the big map to drop a pin, then "Go to my pin" takes you there
 let pin = null;
 $('bigMap').addEventListener('pointerdown', e => { const cv = $('bigMap'), mm = W.minimap, r = cv.getBoundingClientRect(), k = cv.width / mm.canvas.width * mm.MS, x = (e.clientX - r.left) * cv.width / r.width / k + W.grid.GX, z = (e.clientY - r.top) * cv.height / r.height / k + W.grid.GZ, B = W.BOUNDS;

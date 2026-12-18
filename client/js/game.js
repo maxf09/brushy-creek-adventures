@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { route } from './roads.js';
+import { destinationCode, destinationName } from './destinations.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
@@ -230,6 +231,7 @@ function digDone() { const me = G.me; me.digging = false; if (firstTry('dig') ||
 function feed() { const me = G.me; if (!nearest(me.x, me.z, c => c === 2, 14)) return G.toast('Ducks live on the water. Go closer to the lake or creek.'); feedUntil = G.t + 14; G.toast('Here, ducks!'); G.sfx('blip'); me.emote = { anim: 6, until: G.t + 1.2 }; }
 function blow(p) { for (let i = 0; i < 9; i++) bubbles.push({ x: p.x + Math.sin(p.h) * .5, y: p.y + 1.5, z: p.z + Math.cos(p.h) * .5, vx: Math.sin(p.h) * 1.5 + (Math.random() - .5) * 1.4, vy: .5 + Math.random() * .8, vz: Math.cos(p.h) * 1.5 + (Math.random() - .5) * 1.4, r: .08 + Math.random() * .14, life: 3 + Math.random() * 2 }); G.sfx('pop'); }
 export function teleport(x, z) {
+  if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
   if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
   const open = (px, pz) => { const c = cell(px, pz); if (c !== 0 && c !== 3) return false; for (let a = 0; a < 6.28; a += .785) for (const d of [3, 6, 9]) if (cell(px + Math.cos(a) * d, pz + Math.sin(a) * d) === 1) return false; return true; };
   let p = null; for (let r = 0; r <= 70 && !p; r += 4) for (let a = 0; a < 6.28 && !p; a += r ? 4 / r : 7) if (open(x + Math.cos(a) * r, z + Math.sin(a) * r)) p = [x + Math.cos(a) * r, z + Math.sin(a) * r];
@@ -243,7 +245,7 @@ export function onNet(m) {
     case 'joined': G.me.id = m.id; G.me.name = m.name; G.online = true; for (const o of G.others.values()) dropOther(o); G.others.clear(); for (const p of m.players) addOther(p); for (const [id, e] of Object.entries(m.ents || {})) applyEnt(id, e); { const v = G.me.veh || G.summon && G.summon.e; if (v) { v.holder = m.id; G.net && G.net.send({ t: 'take', id: v.id }); } } G.onPlayers(); break;
     case 'in': addOther(m); G.toast(`${m.name} is here!`); G.sfx('win'); G.onPlayers(); break;
     case 'out': { for (const e of G.ents.values()) if (e.holder === m.id) e.holder = 0; const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
-    case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = typeof s[9] === 'string' ? s[9] : ''; } } break;
+    case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = destinationName(s[9]); } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
     case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && ALL[m.d]) { bubble(o, ALL[m.d].t[1]); if (ALL[m.d].t[2]) o.emote = { anim: ALL[m.d].t[2], until: G.t + 2.2 }; } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
@@ -347,7 +349,7 @@ function bump() {
       if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
   if (hard > 4) thud(hard);
 }
-function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? (n => n.length > 16 ? n.slice(0, 15) + '…' : n)(String(me.auto.name)) : 0] }); } }
+function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? destinationCode(me.auto.name) : 0] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
   if (me.slide) {                                             // climb the ladder, then whoosh down
