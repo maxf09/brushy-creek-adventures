@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { removeDrawing, removeKite, removeThrow } from './effects.js';
+import { launchPlane, putAwayPlane, updatePlane } from './glider.js';
 import { route } from './roads.js';
 import { destinationCode, destinationName } from './destinations.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
@@ -10,6 +11,7 @@ import { hyp, clamp, angDiff, rng, at } from './util.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
 import { loadProgress } from './progress.js';
+import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
@@ -33,12 +35,12 @@ const firstTry = kind => !DISCOVERIES[kind].some(name => G.journal[name]);
 const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], lunch: ['Chicken Taco', 'Mac and Cheese', 'Cheese Quesadilla', 'Turkey Sandwich', 'Bean Burrito', 'Fruit Cup'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
 const SPOT = { lunch: 'Pick a lunch', sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
 const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'Sparkly Pebble', 'Blue Feather', 'Four Ants Carrying a Crumb', 'Seed Pod', 'Tiny Frog'];
-const YOYO = ['Sleeper', 'Walk the Dog', 'Rock the Baby', 'Around the World', 'Elevator'];
 const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
 
 const progress = loadProgress();
 export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
   toast: () => {}, sfx: () => {}, onPlayers: () => {}, progress, journal: progress.journal };
+const reducePlaneMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let scene, sendAcc = 0, entAcc = 0;
 const balls = [], ducks = [], cars = [], walkers = [], bigEnts = [], kites = new Map(), bubbles = [];
 let nearEnts = [];
@@ -156,11 +158,40 @@ function useTool(i) {
     case 2: blow(me); emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false); ticked(TOOLS[2], 'A little plant popped up!', true); G.sfx('plop'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
     case 3: me.busy = 1.2; me.emote = { anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found a ${it}!`); G.sfx('win'); }; break;
     case 4: { const tune = [['do', 'mi', 'sol', 'mi', 'do'], ['sol', 'la', 'sol', 'mi', 'do'], ['do', 're', 'mi', 'sol', 'la']][Math.floor(Math.random() * 3)]; tune.forEach((n, j) => setTimeout(() => G.sfx(n), j * 230)); bubble(me, '🎵'); me.emote = { anim: 5, until: G.t + 1.6 }; me.busy = 1.2; ticked(TOOLS[4], 'A happy little tune.', true); G.net && G.net.send({ t: 'e', k: 1 }); break; }
-    case 5: me.busy = 3; me.emote = { anim: 16, until: G.t + 3 }; bubble(me, '🪢'); me.then = () => { ticked(TOOLS[5], `You jumped ${12 + Math.floor(Math.random() * 40)} times without tripping!`); G.sfx('win'); }; break;
-    case 6: { const d = 8 + Math.random() * 12; if (!shot || shot.t > 1.3) throwAt({ k: 'plane', tx: me.x + Math.sin(me.h) * d, tz: me.z + Math.cos(me.h) * d, ty: .3, d }); break; }
-    case 7: { const y = YOYO[(thingIx.yoyo = (thingIx.yoyo || 0) + 1) % YOYO.length]; bubble(me, '🪀'); me.emote = { anim: 6, until: G.t + 1.2 }; ticked(TOOLS[7], `Yo-yo trick: ${y}!`); G.sfx('blip'); break; }
+    case 5: case 7: startTrick(i); break;
+    case 6: {
+      if (me.wasSwim) return G.toast('Swim to shore to fly your plane.');
+      // Jump and Throw can land in the same frame, before the physics step.
+      const jump = G.input.jump || me.vy !== 0;
+      if (launchPlane(me, jump)) {
+        G.sfx('pop');
+        G.net?.send({ t: 'fx', k: 8, d: jump ? 1 : 0 });
+      }
+      break;
+    }
   }
 }
+
+function startTrick(tool) {
+  const me = G.me;
+  if (me.emote?.toy || me.digging) return;
+  if (cell(me.x, me.z) === 2) return G.toast('Try that on land!');
+  const skip = tool === 5;
+  const trick = TRICKS[thingIx.yoyo || 0];
+  me.emote = { anim: skip ? SKIP : trick.anim, until: G.t + (skip ? SKIP_TIME : TRICK_TIME), toy: tool };
+  if (!skip) G.toast(trick.name + '!');
+  G.sfx(skip ? 'jump' : 'blip');
+}
+
+function finishTrick(tool) {
+  if (tool === 5) ticked(TOOLS[tool], `You jumped ${SKIPS} times!`);
+  else {
+    thingIx.yoyo = ((thingIx.yoyo || 0) + 1) % TRICKS.length;
+    ticked(TOOLS[tool], 'You caught the yo-yo!', true);
+  }
+  G.sfx('win');
+}
+
 function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
 function doSpot(s) {
   const me = G.me, list = TREATS[s.k];
@@ -178,16 +209,21 @@ function doSpot(s) {
 }
 function throwAt(s) {
   const me = G.me, d = hyp(s.tx - me.x, s.tz - me.z); me.h = Math.atan2(s.tx - me.x, s.tz - me.z); me.emote = { anim: 7, until: G.t + .7 };
-  const hit = s.k === 'plane' || Math.random() < (s.k === 'hoop' ? .55 : clamp(1.05 - d * .08, .25, .9)), off = hit ? 0 : .5 + Math.random() * .6, a = Math.random() * 6.28;
+  const hit = Math.random() < (s.k === 'hoop' ? .55 : clamp(1.05 - d * .08, .25, .9)), off = hit ? 0 : .5 + Math.random() * .6, a = Math.random() * 6.28;
   if (shot) removeThrow(shot.m);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshLambertMaterial({ color: s.k === 'hoop' ? 0xff8a2c : s.k === 'plane' ? 0xffffff : 0xffd23f })); if (s.k === 'disc') m.scale.set(1, .22, 1); if (s.k === 'plane') { m.scale.set(.5, .12, 1.4); m.rotation.y = me.h; } scene.add(m);
-  shot = { m, s, t: 0, hit, from: [me.x, me.y + 1.7, me.z], to: [s.tx + Math.cos(a) * off, s.ty, s.tz + Math.sin(a) * off], arc: s.k === 'hoop' ? 2.2 : s.k === 'plane' ? 1.2 : .9 + d * .05, dur: s.k === 'hoop' ? .9 : s.k === 'plane' ? 1.6 : .5 + d * .07 }; G.sfx('kick');
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshLambertMaterial({ color: s.k === 'hoop' ? 0xff8a2c : 0xffd23f })); if (s.k === 'disc') m.scale.set(1, .22, 1); scene.add(m);
+  shot = { m, s, t: 0, hit, from: [me.x, me.y + 1.7, me.z], to: [s.tx + Math.cos(a) * off, s.ty, s.tz + Math.sin(a) * off], arc: s.k === 'hoop' ? 2.2 : .9 + d * .05, dur: s.k === 'hoop' ? .9 : .5 + d * .07 }; G.sfx('kick');
 }
 function updateShot(dt) {
+  const landed = updatePlane(G.me, scene, dt, reducePlaneMotion?.matches, cell);
+  if (landed) {
+    const trick = landed.jump && !reducePlaneMotion?.matches ? 'Barrel roll! ' : '';
+    ticked(TOOLS[6], `${trick}Your plane flew ${landed.distance} metres!`);
+    G.sfx('blip');
+  }
   if (!shot) return; const q = shot, was = q.t; q.t += dt / q.dur; const t = Math.min(1, q.t);
   if (q.t <= 1.6) q.m.position.set(q.from[0] + (q.to[0] - q.from[0]) * t, q.t > 1 ? Math.max(.2, q.to[1] - (q.t - 1) * 4) : q.from[1] + (q.to[1] - q.from[1]) * t + q.arc * 4 * t * (1 - t), q.from[2] + (q.to[2] - q.from[2]) * t);
-  if (was < 1 && q.t >= 1 && q.s.k === 'plane') { ticked(TOOLS[6], `Your plane flew ${Math.round(q.s.d)} metres!`); G.sfx('blip'); }
-  else if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
+  if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
   if (q.t > 2.4) { removeThrow(q.m); shot = null; }
 }
 function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
@@ -289,7 +325,11 @@ function showEmote(p, k) {
   G.sfx('blip');
 }
 function bubble(p, text) { if (p.bub) removeDrawing(p.bub); const s = p.bub = textSprite(text, '#ffffff', '#33413a', 46); s.scale.multiplyScalar(.6); s.position.y = 2.95; p.model.add(s); p.bubUntil = G.t + 3; }
-export function setItem(i) { const me = G.me; me.item = i; stopFishing(); setHand(me, i); }
+export function setItem(i) {
+  const me = G.me;
+  if (me.item !== i && me.emote?.toy) me.emote = null;
+  me.item = i; stopFishing(); setHand(me, i);
+}
 function cast(w) { const me = G.me; me.h = Math.atan2(w[0] - me.x, w[1] - me.z); const dx = w[0] - me.x, dz = w[1] - me.z, l = hyp(dx, dz) || 1; me.fish = { state: 'wait', until: G.t + 2 + Math.random() * 4, x: w[0] + dx / l * 2.5, z: w[1] + dz / l * 2.5 }; if (cell(me.fish.x, me.fish.z) !== 2) { me.fish.x = w[0]; me.fish.z = w[1]; } G.sfx('plop'); }
 function stopFishing() { G.me.fish = null; bobber.visible = false; }
 function reel() { const me = G.me, i = Math.floor(Math.random() * Math.random() * FISH.length), big = i < 7 ? ` (${8 + Math.floor(Math.random() * 40)} cm)` : ''; G.toast(`You caught a ${FISH[i]}${big}! You let it swim away.`); note(FISH[i]); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; G.net && G.net.send({ t: 'fx', k: 1, d: i }); me.fish.state = 'wait'; me.fish.until = G.t + 2.5 + Math.random() * 4; }
@@ -314,7 +354,9 @@ export function onNet(m) {
     case 'out': { for (const e of G.ents.values()) if (e.holder === m.id) e.holder = 0; const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
     case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = destinationName(s[9]); } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
-    case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && ALL[m.d]) { bubble(o, ALL[m.d].t[1]); if (ALL[m.d].t[2]) o.emote = { anim: ALL[m.d].t[2], until: G.t + 2.2 }; } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
+    case 'fx': { const o = G.others.get(m.id); if (!o) break;
+      if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
+      else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && ALL[m.d]) { bubble(o, ALL[m.d].t[1]); if (ALL[m.d].t[2]) o.emote = { anim: ALL[m.d].t[2], until: G.t + 2.2 }; } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
     case 'deny': if (G.summon && G.summon.e.id === m.id) { G.summon.e.holder = -2; G.summon = null; G.toast('A friend took that Cybercab. Call another one.'); }
@@ -326,6 +368,7 @@ function applyEnt(id, s) { const e = G.ents.get(id); if (!e) return; if (typeof 
 function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: makeKid(p.look), x: 0, z: 0, y: 0, h: 0, tx: 0, tz: 0, ty: 0, th: 0, anim: 0, v: 0, item: 0, speed: 0, has: false }; const tag = o.nameTag = textSprite(p.name, '#ffffff', '#3c3489'); tag.scale.multiplyScalar(.5); tag.position.y = 2.35; o.model.add(tag); o.model.visible = false; scene.add(o.model); G.others.set(p.id, o); if (p.s) onNet({ t: 'u', p: { [p.id]: p.s } }); }
 function dropOther(o) {
   scene.remove(o.model);
+  putAwayPlane(o);
   removeDrawing(o.nameTag);
   if (o.bub) removeDrawing(o.bub);
   const k = kites.get(o);
@@ -426,6 +469,7 @@ function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && se
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
   if (me.slide) {                                             // climb the ladder, then whoosh down
+    if (me.emote?.toy) me.emote = null;
     const q = me.slide, s = q.s; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / 1.1, 0, 1);
     if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = 1.95 * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = 1.95 - 1.75 * dn; me.anim = 3; }
     me.h = Math.atan2(s.bx - s.ax, s.bz - s.az); me.speed = q.t < .9 ? 3 : 0; me.vy = 0; inp.jump = false;
@@ -463,7 +507,11 @@ function updateMe(dt) {
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
   G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
   me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
-  if (me.emote && (G.t > me.emote.until || mag > .2)) me.emote = null;
+  if (me.emote?.toy && (me.veh || me.sit || swimming)) me.emote = null;
+  if (me.emote && (G.t > me.emote.until || (mag > .2 && !me.emote.toy))) {
+    if (me.emote.toy) finishTrick(me.emote.toy);
+    me.emote = null;
+  }
   me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
   if (me.vehModel && me.vehModel.userData.blink) me.vehModel.userData.blink.material.color.setHex(me.speed > 1 && (G.t * 3 | 0) % 2 ? 0xffffff : 0xff3b30);
@@ -490,6 +538,7 @@ function updateOthers(dt) {
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
+    updatePlane(o, scene, dt, reducePlaneMotion?.matches, cell);
     if (o.bub && G.t > o.bubUntil) { removeDrawing(o.bub); o.bub = null; }
   }
   const me = G.me; if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }

@@ -1,6 +1,7 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
 import { Acc, C, appendExtrude, blob } from './geo.js';
+import { poseStringToy } from './stringtoys.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const SKIN = [0xf5c49c, 0xe0a878, 0xb9794c, 0x8a5633, 0xffd9b8];
@@ -111,6 +112,7 @@ function poseBody(u, anim, t, amt) {
     case 17: { const a = t * 6; g.rotation.z = a; g.position.set(.9 * Math.sin(a), .9 - .9 * Math.cos(a), 0); a0.rotation.z = -2.8; a1.rotation.z = 2.8; l0.rotation.z = -.5; l1.rotation.z = .5; break; }
     default: l0.rotation.x = Math.sin(ph) * .8 * amt; l1.rotation.x = -Math.sin(ph) * .8 * amt; a0.rotation.x = -Math.sin(ph) * .6 * amt; a1.rotation.x = Math.sin(ph) * .6 * amt; g.position.y = Math.abs(Math.sin(ph)) * .05 * amt; if (!amt) g.position.y = Math.sin(t * 2) * .01;
   }
+  poseStringToy(u, anim, t);
 }
 
 // Add a mitten and wristband only for explorers who use a phrase. The
