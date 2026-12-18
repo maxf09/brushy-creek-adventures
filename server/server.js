@@ -52,9 +52,24 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const cast = (room, m, except) => { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws !== except && p.ws.readyState === 1) p.ws.send(s); };
 
+// Two players may not have the same name at the same time (ignoring capitals and extra spaces).
+const nameKey = n => n.toLowerCase().replace(/\s+/g, ' ').trim();
+function freeName(room, base) {                              // "Maya" → "Maya 2", kept within 12 characters
+  const taken = new Set([...room.players.values()].map(p => nameKey(p.name)));
+  if (!taken.has(nameKey(base))) return base;
+  for (let i = 2; i < 1000; i++) { const tail = ' ' + i, n = base.slice(0, 12 - tail.length).trim() + tail; if (!taken.has(nameKey(n))) return n; }
+  return base;
+}
 function enter(ws, room, msg) {
+  const typed = String(msg.name || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 12);
+  let name = cleanName(msg.name);
+  if (freeName(room, name) !== name) {
+    // A name the player really typed is theirs to change. One we picked for them, or a reconnect, just gets a number.
+    if (name === typed && !msg.re) return send(ws, { t: 'err', m: `Someone online is already called ${name}. Please pick a different name.` });
+    name = freeName(room, name);
+  }
   const id = room.nextId++;
-  const me = { id, ws, name: cleanName(msg.name), look: cleanLook(msg.look), s: null };
+  const me = { id, ws, name, look: cleanLook(msg.look), s: null };
   const others = [...room.players.values()].map(p => ({ id: p.id, name: p.name, look: p.look, s: p.s }));
   room.players.set(id, me); room.emptySince = 0; ws.room = room; ws.pid = id;
   send(ws, { t: 'joined', code: room.code, id, name: me.name, players: others, ents: room.ents });

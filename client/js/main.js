@@ -90,7 +90,7 @@ async function start(wantOnline) {
   G.toast(touch ? 'Left thumb moves. Drag the screen to look around.' : 'Move with WASD or arrow keys. Drag to look around. E = action, Space = jump.');
 }
 let retries = 0;
-function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
+function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1 }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
 
 // ---------- panels ----------
