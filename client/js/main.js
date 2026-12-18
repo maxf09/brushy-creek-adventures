@@ -152,10 +152,32 @@ const PLACES = ['Brushy Creek Lake Park', 'Champion Park', 'Brushy Creek Communi
 let pin = null;
 $('bigMap').addEventListener('pointerdown', e => { const cv = $('bigMap'), mm = W.minimap, r = cv.getBoundingClientRect(), k = cv.width / mm.canvas.width * mm.MS, x = (e.clientX - r.left) * cv.width / r.width / k + W.grid.GX, z = (e.clientY - r.top) * cv.height / r.height / k + W.grid.GZ, B = W.BOUNDS;
   if (x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) { G.toast('That spot is outside the play area.'); return; } pin = { x, z }; G.sfx('pop'); drawBigMap(); });
+// Size pins and labels in displayed pixels, even when the world map shrinks
+// from 1200 pixels to the width of a phone. Keep names inside its edges.
+function paintMap() {
+  const mm = W.minimap, cv = $('bigMap'), c = cv.getContext('2d'), s = cv.width / mm.canvas.width;
+  cv.height = Math.round(mm.canvas.height * s);
+  c.drawImage(mm.canvas, 0, 0, cv.width, cv.height);
+  const unit = cv.width / cv.clientWidth;
+  c.font = `800 ${13 * unit}px system-ui`;
+  c.lineJoin = 'round'; c.textBaseline = 'middle';
+  const dot = (x, z, col, name) => {
+    const px = mm.X(x) * s, pz = mm.Z(z) * s;
+    c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2 * unit;
+    c.beginPath(); c.arc(px, pz, 6 * unit, 0, 2 * Math.PI); c.fill(); c.stroke();
+    const width = c.measureText(name).width;
+    const tx = px + width + 14 * unit > cv.width ? px - width - 10 * unit : px + 10 * unit;
+    const ty = clamp(pz, 12 * unit, cv.height - 12 * unit);
+    c.lineWidth = 4 * unit; c.strokeText(name, tx, ty);
+    c.fillStyle = '#17384a'; c.fillText(name, tx, ty);
+  };
+  for (const o of G.others.values()) if (o.has) dot(o.x, o.z, '#6240b2', o.name);
+  dot(G.me.x, G.me.z, '#e4481b', 'You');
+  if (pin) dot(pin.x, pin.z, '#145ebe', 'Pin');
+}
+addEventListener('resize', () => { if (!$('mapPanel').hidden) paintMap(); });
 function drawBigMap() {
-  const mm = W.minimap, cv = $('bigMap'), c = cv.getContext('2d'), s = cv.width / mm.canvas.width; cv.height = Math.round(mm.canvas.height * s); c.drawImage(mm.canvas, 0, 0, cv.width, cv.height);
-  const dot = (x, z, col, name) => { const px = mm.X(x) * s, pz = mm.Z(z) * s; c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(px, pz, 9, 0, 6.3); c.fill(); c.stroke(); if (name) { c.font = '800 15px system-ui'; c.lineWidth = 4; c.strokeText(name, px + 12, pz + 5); c.fillStyle = '#26331f'; c.fillText(name, px + 12, pz + 5); } };
-  for (const o of G.others.values()) if (o.has) dot(o.x, o.z, '#7d6fe0', o.name); dot(G.me.x, G.me.z, '#ff5a2f', 'You'); if (pin) dot(pin.x, pin.z, '#2f6fe0', 'Pin');
+  paintMap();
   const pl = $('places'); pl.textContent = ''; { const b = document.createElement('button'); b.className = 'pin'; b.textContent = pin ? '📍 Go to my pin' : '📍 Tap the map to drop a pin'; b.disabled = !pin; b.onclick = () => { teleport(pin.x, pin.z); pin = null; $('mapPanel').hidden = true; G.toast('Here you are!'); }; pl.append(b); } for (const n of PLACES) { const l = W.labels.find(v => v.n === n); if (!l) continue; const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const d = W.doors.get(n); teleport(d ? d[0] : l.x, d ? d[1] : l.z); $('mapPanel').hidden = true; G.toast('Welcome to ' + n + '!'); }; pl.append(b); }
   const fl = $('friendList'); fl.textContent = ''; if (!G.others.size) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = online ? 'Nobody else is online right now.' : 'You are playing alone.'; fl.append(p); }
   for (const o of G.others.values()) { const b = document.createElement('button'); b.textContent = o.name; b.onclick = () => { if (o.has) teleport(o.x + 2, o.z + 2); $('mapPanel').hidden = true; }; fl.append(b); }
