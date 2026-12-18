@@ -22,7 +22,7 @@ import { loadProgress } from './progress.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
 import { showFieldCard, developPrint } from './fieldcard.js';
-import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked } from './sports.js';
+import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame } from './sports.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
@@ -225,7 +225,7 @@ function finishTrick(tool) {
   G.sfx('win');
 }
 
-function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
+function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { if (s.real) continue; const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
 function doSpot(s) {
   const me = G.me, list = TREATS[s.k];
   if (list) { if (G.t < (s.next || 0)) return G.toast('Come back in a little while for another one.'); s.next = G.t + 25; const it = list[Math.floor(Math.random() * list.length)]; G.toast(s.k === 'sticker' || s.k === 'lolly' ? `You got a ${it} at ${s.n || 'the shop'}!` : `You got a ${it} at ${s.n || 'the shop'}. Yum!`); note(it); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; return; }
@@ -237,7 +237,7 @@ function doSpot(s) {
     case 'air': me.boost = G.t + 60; G.sfx('pop'); G.toast('Tires pumped up! Your rides go faster for a minute.'); break;
     case 'read': G.toast('Long ago, trains came by here carrying pink granite to build the Texas State Capitol.'); note('History Marker'); break;
     case 'hoop': hoopTap(s); break;
-    case 'disc': if (!shot || shot.t > 1.3) throwAt(s); break;
+    case 'disc': hoopTap(s); break;
     case 'slide': me.slide = { s, t: 0 }; me.sit = null; G.sfx('jump'); break;
   }
 }
@@ -392,7 +392,7 @@ export function currentAction() {
     me.loopUntil = G.t + LOOP_TIME;
     G.sfx('blip');
   } };
-  if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => doThing(q) }; }
+  if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => { if (zoneGame(q.kind, q.i)) thingIx[q.kind] = q.i + 1; else doThing(q); } }; }
   return { label: 'Wave', fn: () => emote(0) };
 }
 function mount(e) {
@@ -565,7 +565,7 @@ export function onNet(m) {
     case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = destinationName(s[9]); } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
     case 'fx': { const o = G.others.get(m.id); if (!o) break;
-      if (m.k >= 20 && m.k <= 24) { sportFx(o, m.k, m.d); break; }
+      if (m.k >= 20 && m.k <= 29) { sportFx(o, m.k, m.d); break; }
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
       else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
         const [name, icon, anim] = ALL[m.d].t;
