@@ -70,7 +70,10 @@
 <div id="packMenu" class="menu" hidden>
   <div class="packHead"><h2>Backpack</h2><button id="pocket" aria-haspopup="dialog">💎 Treasures <span id="tally"></span></button></div>
   <p id="saveHint" role="status" hidden>You can still play! New finds will only last until you leave this page.</p>
-  <button id="callCab" class="callcab">🚕 Call a Cybercab</button>
+  <div class="packActions">
+    <button id="callCab">🚕 Call a Cybercab</button>
+    <button id="birdQuiz" aria-haspopup="dialog">🪶 Bird quiz</button>
+  </div>
   <div id="items" class="grid"></div><h2>Scrapbook</h2><div id="journal" class="chips"></div>
 </div>
 <dialog id="treasures" aria-labelledby="treasureTitle">
@@ -82,6 +85,22 @@
       <div aria-live="polite"><strong id="clueTitle"></strong><p id="clueText"></p></div>
       <button id="tryClue"></button>
     </div>
+  </div>
+</dialog>
+<dialog id="birdBook" aria-labelledby="birdTitle" aria-describedby="birdQuestion">
+  <div class="packHead">
+    <h2 id="birdTitle">Bird detective</h2>
+    <span id="birdRound"></span>
+    <button id="closeBirds" aria-label="Back to backpack">✕</button>
+  </div>
+  <h3 id="birdQuestion" tabindex="-1"></h3>
+  <div id="birdChoices" role="group" aria-labelledby="birdQuestion"></div>
+  <template id="birdCard">
+    <button><svg viewBox="0 0 160 150" aria-hidden="true"><use></use></svg><span></span></button>
+  </template>
+  <div class="birdNotes">
+    <p id="birdTip" role="status"></p>
+    <button id="birdAction"></button>
   </div>
 </dialog>
 <div id="codePanel" class="overlay" hidden><div class="card center"><h2>Who is here</h2><p id="whoMsg" class="muted"></p><div id="who" class="chips"></div><button class="primary" data-close>Close</button></div></div>
