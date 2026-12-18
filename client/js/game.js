@@ -6,6 +6,7 @@ import { route } from './roads.js';
 import { destinationCode, destinationName } from './destinations.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
+import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!' },
@@ -21,8 +22,8 @@ const BUGS = ['Ladybug', 'Grasshopper', 'Monarch Butterfly', 'Roly-Poly', 'Honey
 const BIRDS = ['Mockingbird', 'Northern Cardinal', 'Blue Jay', 'Carolina Chickadee', 'Red-tailed Hawk', 'Roadrunner', 'Scissor-tailed Flycatcher', 'Painted Bunting', 'Barn Owl'];
 const WATERBIRDS = ['Mallard', 'Great Egret', 'Great Blue Heron', 'Turtle on a Log', 'Belted Kingfisher', 'Osprey'];
 // Things you can get at the door of a real place, and the button label for each kind of spot (spots are set out in places.js).
-const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
-const SPOT = { sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
+const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], lunch: ['Chicken Taco', 'Mac and Cheese', 'Cheese Quesadilla', 'Turkey Sandwich', 'Bean Burrito', 'Fruit Cup'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
+const SPOT = { lunch: 'Pick a lunch', sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
 const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'Sparkly Pebble', 'Blue Feather', 'Four Ants Carrying a Crumb', 'Seed Pod', 'Tiny Frog'];
 const YOYO = ['Sleeper', 'Walk the Dog', 'Rock the Baby', 'Around the World', 'Elevator'];
 const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
@@ -160,6 +161,7 @@ export function currentAction() {
   if (me.sit) { const q = thingFor(me.sit.tbl ? 'table' : me.sit.k); return q ? { label: q.t[0], fn: () => doThing(q) } : { label: 'Stand up', fn: () => { me.sit = null; } }; }
   if (me.fish) return me.fish.state === 'bite' ? { label: 'Reel in!', hot: true, fn: reel } : { label: 'Stop fishing', fn: stopFishing };
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', hot: true, fn: takeGear };
+  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, hot: true, fn: () => board(rd) }; }
   const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
@@ -205,7 +207,7 @@ function feed() { const me = G.me; if (!nearest(me.x, me.z, c => c === 2, 14)) r
 function blow(p) { for (let i = 0; i < 9; i++) bubbles.push({ x: p.x + Math.sin(p.h) * .5, y: p.y + 1.5, z: p.z + Math.cos(p.h) * .5, vx: Math.sin(p.h) * 1.5 + (Math.random() - .5) * 1.4, vy: .5 + Math.random() * .8, vz: Math.cos(p.h) * 1.5 + (Math.random() - .5) * 1.4, r: .08 + Math.random() * .14, life: 3 + Math.random() * 2 }); G.sfx('pop'); }
 export function teleport(x, z) {
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
-  const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
+  if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
   const open = (px, pz) => { const c = cell(px, pz); if (c !== 0 && c !== 3) return false; for (let a = 0; a < 6.28; a += .785) for (const d of [3, 6, 9]) if (cell(px + Math.cos(a) * d, pz + Math.sin(a) * d) === 1) return false; return true; };
   let p = null; for (let r = 0; r <= 70 && !p; r += 4) for (let a = 0; a < 6.28 && !p; a += r ? 4 / r : 7) if (open(x + Math.cos(a) * r, z + Math.sin(a) * r)) p = [x + Math.cos(a) * r, z + Math.sin(a) * r];
   p = p || nearest(x, z, c => c === 3, 40) || nearest(x, z, walkable, 40) || [x, z]; me.x = p[0]; me.z = p[1]; me.sit = null; stopFishing(); me.speed = 0; W.tuftAt = [1e9, 1e9];
@@ -259,7 +261,7 @@ export function cabRide() { const r = G.me.ride; return r ? { name: r.o.name, de
 
 // ---------- calling a Cybercab to where you are ----------
 export function summonCab() {
-  const me = G.me; if (me.veh || me.ride) return G.toast('You already have a ride.'); if (G.summon) return G.toast('Your Cybercab is on its way.');
+  const me = G.me; if (G.in) return G.toast('Go outside first, then call a Cybercab.'); if (me.veh || me.ride) return G.toast('You already have a ride.'); if (G.summon) return G.toast('Your Cybercab is on its way.');
   let best = null, bd = 1e9; for (const e of G.ents.values()) if (e.type === 'cab' && !e.holder) { const d = hyp(e.x - me.x, e.z - me.z); if (d < bd) { bd = d; best = e; } }
   if (!best) return G.toast('All the Cybercabs are busy. Try again in a minute.'); if (bd < 14) return G.toast('There is a Cybercab right next to you!');
   const r = route(W.M, best.x, best.z, me.x, me.z); if (!r || r.L < 1 || r.miss > 220) return G.toast('A Cybercab cannot reach you here. Walk closer to a street and call again.');
@@ -288,6 +290,7 @@ function toggleDive() {
   me.dive = true; G.sfx('plop'); bubble(me, '🤿'); if (!G.dived) { G.dived = 1; G.toast('Down you go! Tap the big button for things to do. Tap Surface to come back up.'); }
 }
 function canGo(x, z) {
+  if (G.in) return roomFree(x, z);
   if (x < B[0] + 4 || x > B[2] - 4 || z < B[1] + 4 || z > B[3] - 4) return false;
   const c = cell(x, z), v = G.me.veh; if (v) return VEH[v.type].water ? c === 2 : c !== 1 && c !== 2; if (G.me.dive) return c === 2; return c !== 1;
 }
@@ -444,7 +447,7 @@ function updateWalkers(dt) {
     if (w.dog) { const g = w.dog, u = g.userData, gx = w.x + Math.sin(w.h) * 1.1 + Math.cos(w.h) * .55, gz = w.z + Math.cos(w.h) * 1.1 - Math.sin(w.h) * .55; g.position.x += (gx - g.position.x) * k; g.position.z += (gz - g.position.z) * k; g.position.y = w.model.position.y; g.rotation.y = w.h; u.tail.rotation.y = Math.sin(G.t * 12 + i) * .7; const sw = near ? 0 : Math.sin(G.t * 11 + i) * .6; u.legs.forEach((l, j) => { l.rotation.x = j % 2 ? sw : -sw; }); }
   }
 }
-export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateKites(dt); updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; lookAround(); } }
+export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateIndoor(dt); updateKites(dt); if (!G.in) updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; if (!G.in) lookAround(); } }
 
 // ---------- the self-driving cab ----------
 // The cab follows its route like a careful driver: it pulls away gently, slows for bends, steers round parked cars
@@ -483,4 +486,5 @@ export function cabGo(x, z, name, scenic) { const me = G.me; if (!me.veh || me.v
 export function cabStop() { G.me.auto = null; }
 export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop } : null; }
 export function cabLeave() { if (G.me.ride) alight(); else if (G.me.veh && G.me.veh.type === 'cab') dismount(); }
+export function thing(kind, i) { doThing({ kind, i, t: THINGS[kind].list[i] }); }      // for indoor.js: tick one thing off by hand
 export function cabThing(i) { const t = THINGS.cab.list[i]; bubble(G.me, t[1]); return ticked(t[0], t[3], true); }

@@ -187,6 +187,69 @@ export const THINGS = {
   kayak: { where: 'paddling a kayak (tap Jump)', list: [['Splash your paddle', '💦', 10, 'Splash!', 'splash'], ['Spin the kayak', '🌀', 10, 'A full circle on the spot.']] },
   car: { where: 'driving a car (tap Jump)', list: [['Honk the horn', '📯', 9, 'Beep beep!', 'horn'], ['Do a light show', '✨', 9, 'The headlights dance to the music.'], ['Open the frunk', '🧳', 9, 'A trunk at the front! Room for the picnic.'], ['Turn on camp mode', '⛺', 9, 'Seats back, stars on the big screen.']] },
   cab: { where: 'riding in a Cybercab', list: [['Take a Cybercab ride', '🚕', 3, 'It drove itself the whole way.'], ['Win Pop the Stars', '⭐', 3, 'Star popper!'], ['Win Memory Match', '🃏', 3, 'What a memory!'], ['Win Copy the Tune', '🎹', 3, 'You have a great ear.'], ['Play the cab music', '🎵', 3, 'The cab plays you a little tune.'], ['Change the cab lights', '🌈', 3, 'A new colour glows under the cab.']] },
+  // ----- inside buildings (see indoor.js) -----
+  in_shop: { where: 'inside the grocery store', list: [['Finish a shopping list', '🛒', 7, 'Everything on the list, paid and bagged!']] },
+  in_fruit: { where: 'at the fruit stand in the grocery store', list: [
+    ['Weigh the apples', '⚖️', 0, 'One pound exactly. Good guess!'],
+    ['Smell the peaches', '🍑', 0, 'Mmm, Hill Country peaches.'],
+    ['Pick the biggest watermelon', '🍉', 8, 'Knock, knock… sounds ripe.']] },
+  in_bakery: { where: 'at the bakery in the grocery store', list: [
+    ['Watch the tortillas', '🫓', 0, 'They puff up and roll off the machine, still warm.'],
+    ['Decorate a cupcake', '🧁', 0, 'Blue icing and far too many sprinkles.'],
+    ['Smell the fresh bread', '🍞', 0, 'The whole corner smells like toast.']] },
+  in_flowers: { where: 'at the flowers in the grocery store', list: [
+    ['Pick a bouquet', '💐', 0, 'Sunflowers for the kitchen table.'],
+    ['Smell the roses', '🌹', 8, 'Careful, that one tickles your nose.']] },
+  in_pole: { where: 'inside a fire station', list: [['Slide down the fire pole', '🚒', 0, 'Whoosh! Down in two seconds.']] },
+  in_gear: { where: 'at the gear rack in a fire station', list: [
+    ['Put on the big boots', '🥾', 16, 'Clomp, clomp, clomp.'],
+    ['Try the heavy coat', '🧥', 0, 'The sleeves reach your knees.'],
+    ['Hang the gear back up', '🪝', 0, 'Ready for the next call.']] },
+  in_firebell: { where: 'at the alarm bell in a fire station', list: [['Ring the alarm bell', '🔔', 6, 'Ding ding ding! Only a drill.', 'bell']] },
+  in_bunk: { where: 'at the bunk beds in a fire station', list: [
+    ['Take a quick nap', '😴', 13, 'Firefighters sleep here between calls.'],
+    ['Make the bed', '🛏️', 8, 'Corners tucked in tight.']] },
+  in_firekitchen: { where: 'in a fire station kitchen', list: [
+    ['Stir the chili', '🍲', 0, 'A big pot for the whole crew.'],
+    ['Set the long table', '🍽️', 8, 'A place for everybody.']] },
+  in_board: { where: 'at the whiteboard in a school', list: [
+    ['Draw on the whiteboard', '🖍️', 6, 'A longhorn with a party hat.'],
+    ['Solve a sum', '➕', 0, 'Seven plus eight is fifteen.'],
+    ['Write your name', '✏️', 6, 'In your very best letters.']] },
+  in_library: { where: 'in a school library', list: [
+    ['Read a picture book', '📖', 3, 'The one about the armadillo who learns to swim.'],
+    ['Find a book about bats', '🦇', 0, 'Austin has a million and a half of them!'],
+    ['Whisper very quietly', '🤫', 0, 'Shhh… people are reading.']] },
+  in_gym: { where: 'in a school gym', list: [
+    ['Shoot a basket', '🏀', 16, 'Swish! Nothing but net.'],
+    ['Do jumping jacks', '🤸', 14, 'Ten, eleven, twelve…'],
+    ['Do a cartwheel on the mat', '🤸', 17, 'Legs nearly straight.']] },
+  in_music: { where: 'in a school music corner', list: [['Play the xylophone', '🎵', 0, 'You played a rainbow.']] },
+  in_pingpong: { where: 'at the ping-pong table in a community center', list: [
+    ['Play ping-pong', '🏓', 6, 'Ping, pong, ping, pong… point!'],
+    ['Serve a spinner', '🌀', 6, 'It curved right off the table.']] },
+  in_craft: { where: 'at the craft table in a community center', list: [
+    ['Paint a picture', '🎨', 0, 'The lake at sunset, with ducks.'],
+    ['Fold a paper airplane', '✈️', 6, 'It flies the whole length of the room.'],
+    ['String a bead bracelet', '📿', 0, 'Blue, yellow, blue, yellow.']] },
+  in_court: { where: 'on the court in a community center', list: [
+    ['Shoot hoops', '🏀', 16, 'It rolled around the rim… and in!'],
+    ['Dribble down the court', '⛹️', 16, 'Bounce, bounce, bounce.']] },
+  in_notice: { where: 'at the notice board in a community center', list: [['Read the notice board', '📌', 0, 'Movie night on Friday. Bring a blanket!']] },
+  in_stage: { where: 'at the stage in a community center', list: [
+    ['Sing on the stage', '🎤', 5, 'The whole room claps along.'],
+    ['Take a bow', '🙇', 8, 'Thank you, thank you!']] },
+  in_pizza: { where: 'at the pizza counter in a restaurant', list: [
+    ['Roll the dough', '🫓', 8, 'Round… well, round enough.'],
+    ['Spread the sauce', '🍅', 0, 'Right to the edges.'],
+    ['Sprinkle the cheese', '🧀', 6, 'Extra, obviously.'],
+    ['Bake your pizza', '🍕', 7, 'Out of the oven and bubbling. Yours!']] },
+  in_icecream: { where: 'at the ice cream machine in a restaurant', list: [
+    ['Swirl a cone', '🍦', 0, 'A very tall swirl. Very wobbly.'],
+    ['Add sprinkles', '🌈', 6, 'Every colour there is.']] },
+  in_jukebox: { where: 'at the jukebox in a restaurant', list: [
+    ['Play a song on the jukebox', '🎶', 0, 'Good choice!'],
+    ['Dance to the jukebox', '💃', 5, 'You have got the moves.']] },
   trolley: { where: 'pushing a shopping cart (tap Jump)', list: [['Hop on the back', '🛒', 16, 'Wheee, coasting!'], ['Spin the cart', '🌀', 12, 'One squeaky wheel, as always.']] },
 };
 // Things from the backpack (see ITEMS in game.js). They count towards the total too.
