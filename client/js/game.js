@@ -5,6 +5,8 @@ import { LOOP, LOOP_TIME, launchKite, flyKite } from './kite.js';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { removeDrawing, removeKite, removeThrow } from './effects.js';
+import { poseSmallRide } from './smallrides.js';
+import { poseMotorSeat, updateMotor } from './motors.js';
 import { launchPlane, putAwayPlane, updatePlane } from './glider.js';
 import { route } from './roads.js';
 import { duckSnacks, fishingRig } from './shore.js';
@@ -124,10 +126,11 @@ function ticked(label, msg, quiet) { const k = '✅ ' + label, first = !G.journa
 function doThing(q, quiet) {
   const me = G.me, [label, icon, anim, msg, fx] = q.t; thingIx[q.kind] = q.i + 1; bubble(me, icon);
   if (anim && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
+  if (me.vehModel) me.vehModel.userData.rideTrick = { name: label, start: G.t };
   const first = ticked(label, msg, quiet); G.sfx(fx === 'bell' || fx === 'horn' || fx === 'plop' ? fx : first ? 'win' : 'blip');
   if (fx === 'chalk') emojiMark('☀️', true);
   if (fx === 'sunfish') me.sunfish = true;
-  if (fx === 'splash' || fx === 'bubbles') for (let i = 0; i < 3; i++) { me.h += 2.1; blow(me); }
+  if (me.veh?.type !== 'firetruck' && (fx === 'splash' || fx === 'bubbles')) { const heading = me.h; for (let i = 0; i < 3; i++) { me.h += 2.1; blow(me); } me.h = heading; }
   G.net && G.net.send({ t: 'fx', k: 7, d: ALL.findIndex(a => a.t === q.t) });
 }
 function zoneKind() {
@@ -559,7 +562,12 @@ export function onNet(m) {
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
     case 'fx': { const o = G.others.get(m.id); if (!o) break;
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
-      else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && ALL[m.d]) { bubble(o, ALL[m.d].t[1]); if (ALL[m.d].t[2]) o.emote = { anim: ALL[m.d].t[2], until: G.t + 2.2 }; } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
+      else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
+        const [name, icon, anim] = ALL[m.d].t;
+        bubble(o, icon);
+        if (o.vehModel && o.v) o.vehModel.userData.rideTrick = { name, start: G.t };
+        else if (!o.v && anim) o.emote = { anim, until: G.t + 2.2 };
+      } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
     case 'deny': if (G.summon && G.summon.e.id === m.id) { G.summon.e.holder = -2; G.summon = null; G.toast('A friend took that Cybercab. Call another one.'); }
@@ -599,7 +607,7 @@ function rideAlong(dt) {
   const px = me.x, pz = me.z; seatAt(o, r.type, r.seat, _seat); me.x = _seat.x; me.z = _seat.z; me.h = o.h; me.y = o.y; me.vy = 0; me.speed = o.speed; me.anim = 3; me.dive = false; me.depth = 0;
   if (hyp(me.x - px, me.z - pz) > 120) { G.forceWorld = true; W.tuftAt = [1e9, 1e9]; G.cam.yaw = me.h + Math.PI; }      // the cab skipped ahead on a far trip
   G.input.jump = false; G.jumpLabel = 'Jump'; const ic = r.type === 'cab'; if (ic !== !!G.inCab) { G.inCab = ic; G.onCab && G.onCab(ic); }
-  me.model.position.set(me.x, me.y + VEH[r.type].seat, me.z); me.model.rotation.y = me.h; poseKid(me.model, 3, G.t, 0); ripple.visible = false;
+  me.model.position.set(me.x, me.y + VEH[r.type].seat, me.z); me.model.rotation.y = me.h; poseKid(me.model, 3, G.t, 0); poseMotorSeat(me.model, r.type); ripple.visible = false;
 }
 export function cabRide() { const r = G.me.ride; return r ? { name: r.o.name, dest: r.o.dest || '' } : null; }
 
@@ -711,7 +719,7 @@ function updateMe(dt) {
   if (!me.sit && !(spec && spec.auto)) bump();
   if (me.veh) { me.veh.x = me.x; me.veh.z = me.z; me.veh.h = me.h; }
   const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth : c === 3 ? .2 : c === 5 ? .67 : .02;
-  if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (!spec.water && !spec.big) me.vy = 4.6; } }
+  if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (me.veh.type === 'board' || me.veh.type === 'scooter') me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
   if (me.veh && !spec.auto) {
@@ -726,8 +734,8 @@ function updateMe(dt) {
   }
   me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
-  if (me.vehModel && me.vehModel.userData.blink) me.vehModel.userData.blink.material.color.setHex(me.speed > 1 && (G.t * 3 | 0) % 2 ? 0xffffff : 0xff3b30);
-  if (me.vehModel && me.vehModel.userData.paddle) me.vehModel.userData.paddle.rotation.z = Math.sin(G.t * 4) * .5 * Math.min(1, me.speed);
+  updateMotor(me, G.t, dt);
+  poseSmallRide(me, G.t, dt);
   if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
   { const mk = me.model.userData.mask; if (mk) mk.visible = G.gear && swimming; const up = swimming && me.depth < .4; ripple.visible = up; if (up) { const k = (G.t * .9) % 1; ripple.position.set(me.x + Math.sin(me.h) * .5, .185, me.z + Math.cos(me.h) * .5); ripple.scale.setScalar(.7 + k * (1.1 + me.speed * .25)); ripple.material.opacity = .65 * (1 - k); }
     if (me.depth > 1 && G.t > (me.nextBub || 0)) { me.nextBub = G.t + 2.6; blow(me); } diveBag.rotation.y = G.t * .8; diveBag.position.y = .95 + Math.sin(G.t * 2) * .08; }
@@ -776,6 +784,9 @@ function updateOthers(dt) {
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
+    if (o.ride && !ent && type) poseMotorSeat(o.model, type);
+    updateMotor(o, G.t, dt);
+    poseSmallRide(o, G.t, dt);
     updatePlane(o, scene, dt, reducePlaneMotion?.matches, cell);
     poseOptic(o, G.t);
     if (o.bub && G.t > o.bubUntil) { removeDrawing(o.bub); o.bub = null; }
