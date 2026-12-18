@@ -1,8 +1,13 @@
 // Friendly ready-made names, and the filter that keeps rude words out of typed names.
 // Used by the game (to ask for another name) and by the server (which swaps in a friendly name as a backstop).
 // The filter only knows rude words. It cannot tell whether a name is someone's real name.
-export const NAMES = ['Bluebonnet', 'Armadillo', 'Roadrunner', 'Firefly', 'Pecan', 'Cricket', 'Maverick', 'Sunny', 'Dash', 'Pepper', 'Scout', 'Rocket', 'Ziggy', 'Comet', 'Clover', 'Bandit', 'Pickle', 'Noodle', 'Maple', 'Otter'];
-export const randomName = () => NAMES[Math.floor(Math.random() * NAMES.length)];
+// Ready-made names are two words, like "Sunny Otter". Any first word goes with any second word, as long as
+// the pair fits in 12 characters, which gives well over a thousand different names.
+export const FIRST = ['Sunny', 'Happy', 'Lucky', 'Zippy', 'Jolly', 'Brave', 'Swift', 'Fuzzy', 'Merry', 'Bouncy', 'Sparkly', 'Speedy', 'Clever', 'Gentle', 'Mighty', 'Sleepy', 'Dizzy', 'Jazzy', 'Peppy', 'Breezy', 'Rosy', 'Cozy', 'Bold', 'Wild', 'Tiny', 'Super', 'Turbo', 'Mega', 'Cosmic', 'Golden', 'Silver', 'Purple', 'Blue', 'Red', 'Green', 'Pink', 'Minty', 'Starry', 'Snowy', 'Windy'];
+export const SECOND = ['Otter', 'Fox', 'Owl', 'Deer', 'Duck', 'Frog', 'Bee', 'Bat', 'Hawk', 'Wren', 'Toad', 'Newt', 'Bass', 'Heron', 'Egret', 'Finch', 'Robin', 'Moth', 'Turtle', 'Rabbit', 'Possum', 'Coyote', 'Lizard', 'Gecko', 'Cricket', 'Firefly', 'Pecan', 'Cactus', 'Clover', 'Maple', 'Acorn', 'Comet', 'Rocket', 'Kite', 'Kayak', 'Pebble', 'Pickle', 'Noodle', 'Taco', 'Biscuit', 'Scout', 'Ranger', 'Dasher'];
+export function randomName() {
+  for (;;) { const n = FIRST[Math.floor(Math.random() * FIRST.length)] + ' ' + SECOND[Math.floor(Math.random() * SECOND.length)]; if (n.length <= 12) return n; }
+}
 
 // Blocked wherever they appear inside a name.
 const INSIDE = ['fuck', 'fuk', 'shit', 'bitch', 'cunt', 'nigger', 'nigga', 'faggot', 'whore', 'slut', 'penis', 'vagina', 'porn', 'rape', 'rapist', 'nazi', 'hitler', 'asshole', 'dick', 'bastard', 'pussy', 'wank', 'jizz', 'boob', 'dildo', 'retard', 'twat', 'piss', 'cock', 'poop', 'damn', 'butthead', 'butthole', 'buttface', 'poophead', 'poopy', 'dumbass', 'jackass', 'badass', 'sexy', 'murder', 'suicide', 'kike', 'tranny', 'pedo', 'molest'];

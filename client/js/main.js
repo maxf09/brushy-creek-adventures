@@ -4,7 +4,7 @@ import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS } from './world.js';
 import { G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, EMOTES, ITEMS } from './game.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
-import { NAMES, nameOk } from './names.js';
+import { randomName, nameOk } from './names.js';
 import { hyp, clamp, angDiff } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -70,10 +70,10 @@ function swatches(id, key, list, colors = true) {
     b.onclick = () => { look[key] = i; store('bca_look', look); for (const c of box.children) c.classList.remove('on'); b.classList.add('on'); if (G.me) setLook({ ...look }); }; box.append(b); });
 }
 swatches('lookSkin', 'skin', SKIN); swatches('lookHair', 'hair', HAIR); swatches('lookShirt', 'shirt', SHIRT); swatches('lookPants', 'pants', PANTS); swatches('lookHat', 'hat', HATS, false);
-$('btnRandom').onclick = () => { $('nameIn').value = NAMES[Math.floor(Math.random() * NAMES.length)]; };
+$('btnRandom').onclick = () => { $('nameIn').value = randomName(); $('err').textContent = ''; };
 const net = new Net(m => { if (m.t === 'closed' && playing && online) retry(); onNet(m); });
 async function start(wantOnline) {
-  const name = ($('nameIn').value || '').trim() || NAMES[Math.floor(Math.random() * NAMES.length)]; $('err').textContent = '';
+  const name = ($('nameIn').value || '').trim() || randomName(); $('err').textContent = '';
   if (!nameOk(name)) { $('err').textContent = 'Please pick a different name. Try “Surprise me”!'; return; }
   store('bca_name', name);
   let joined = false;
