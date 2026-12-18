@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { startTune, poseBreathToy, BUBBLE_LIMIT, soapFilm } from './breath.js';
 import { LOOP, LOOP_TIME, launchKite, flyKite } from './kite.js';
-import { FOOT, RUN_DELAY, runTime } from './sprint.js';
+import { FOOT, RUN_DELAY, runTime, runBoost } from './sprint.js';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { removeDrawing, removeKite, removeThrow } from './effects.js';
@@ -713,7 +713,7 @@ function updateMe(dt) {
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
   const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
   me.runTime = runTime(me, inp, G.in, swimming, dt);
-  if (me.runTime === RUN_DELAY) mag *= 2;  // use the usual acceleration and braking
+  if (me.runTime === RUN_DELAY) mag *= runBoost(inp);  // use the usual acceleration and braking
   if (!swimming || !me.dive) me.sunfish = false;
   if (!swimming) { me.dive = false; me.depth = 0; } else me.depth += ((me.dive ? 2.75 : 0) - me.depth) * Math.min(1, dt * 1.7);      // how far under the water you are
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }

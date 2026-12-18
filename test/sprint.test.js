@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FOOT, RUN_DELAY, runTime } from '../client/js/sprint.js';
+import { FOOT, RUN_DELAY, runTime, runBoost, TURN_BOOST } from '../client/js/sprint.js';
 import { makeKid, poseKid } from '../client/js/models.js';
 
 const forward = { x: 0, y: 1 };
@@ -17,11 +17,15 @@ test('holding forward uses elapsed time and caps the boost at every frame rate',
   }
 });
 
-test('a little thumb drift is fine, but turning, easing off or releasing starts a fresh hold', () => {
+test('a turn keeps the run at an eased speed, but easing off, pulling back or releasing starts a fresh hold', () => {
   const me = { speed: FOOT, runTime: RUN_DELAY };
   const hold = (x, y) => runTime(me, { x, y }, false, false, .05);
   assert.equal(hold(.4, .91), RUN_DELAY);
-  for (const [x, y] of [[1, 1], [-.6, .8], [0, .5], [0, -1], [0, 0]]) assert.equal(hold(x, y), 0);
+  for (const [x, y] of [[1, 1], [-.6, .8], [1, 0], [-.9, -.2]]) assert.equal(hold(x, y), RUN_DELAY);
+  assert.equal(runBoost({ x: 0, y: 1 }), 2);
+  for (const [x, y] of [[1, 1], [-.6, .8], [1, 0]]) assert.equal(runBoost({ x, y }), TURN_BOOST);
+  assert.ok(TURN_BOOST > 1 && TURN_BOOST < 2);
+  for (const [x, y] of [[0, .5], [0, -1], [0, 0]]) assert.equal(hold(x, y), 0);
   me.runTime = 0;
   assert.equal(hold(.4, .91), 0);
   assert.equal(hold(-.32, .94), .05);
