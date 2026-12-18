@@ -41,7 +41,7 @@ export function kindOf(b) {
 
 // Runs once when the world loads: picks the front of every landmark and sets out its props and its "things to do".
 export function setupPlaces(M, env) {
-  const { cell, addProp, inBounds, clear, seeds, spots, sitSpots, doors, covers } = env;
+  const { cell, addProp, inBounds, clear, seeds, spots, sitSpots, doors, covers, entries } = env;
   const free = (x, z) => { const c = cell(x, z); return c !== 1 && c !== 2; };
   // buildings inside school grounds belong to that school; the biggest one is the main building
   for (const g of M.grounds || []) { const bb = bbox(g.p); let main = null;
@@ -69,6 +69,9 @@ export function setupPlaces(M, env) {
     const prop = (t, d, s, extra) => { const [x, z] = out(d, s); if (!free(x, z)) return null; const o = { t, x, z, r: E.face, ...extra }; addProp(o); return o; };
     const spot = (k, d, s, extra) => { const [x, z] = out(d, s); spots.push({ k, x, z, n: b.n || '', kind, ...extra }); };
     if (b.n) { const [x, z] = out(9, 0); doors.set(b.n, free(x, z) ? [x, z] : out(4, 0)); }
+    // buildings you can walk into (the rooms are in indoor.js)
+    { const room = kind === 'market' ? 'shop' : kind === 'fire' ? 'fire' : kind === 'food' ? 'cafe' : kind === 'school' && b.main ? 'school' : kind === 'civic' && /Community Center/.test(b.n || '') ? 'center' : '';
+      if (room && b.n && !b.canopy) { const [x, z] = out(2, 0), [ox, oz] = out(4, 0), ok = free(ox, oz); entries.push({ x, z, n: room === 'school' && b.sch || b.n, kind: room, ox: ok ? ox : x, oz: ok ? oz : z, h: E.face }); } }
     // roofs you can walk under: the camera must not climb through them (see coverAt in world.js)
     const cover = (d, w, dep, y) => { const cx = E.x + nx * d, cz = E.z + nz * d, hw = w / 2 + .4, hd = dep / 2 + .4, q = [cx - tx * hw - nx * hd, cz - tz * hw - nz * hd, cx + tx * hw - nx * hd, cz + tz * hw - nz * hd, cx + tx * hw + nx * hd, cz + tz * hw + nz * hd, cx - tx * hw + nx * hd, cz - tz * hw + nz * hd]; covers.push({ p: q, b: bbox(q), y }); };
     if (b.canopy) { covers.push({ p, b: bb, y: b.h - .8 }); spot('air', -Math.min(4, b.minD * .3), 0); continue; }

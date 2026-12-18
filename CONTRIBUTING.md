@@ -93,6 +93,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | Give your own street its real-life colours | `client/js/streets.js` (the `STREETS` list) |
 | `client/js/school.js` | Great Oaks Elementary: the building, grounds and props, measured from one corner. Copy it to do another school. |
 | `client/js/dive.js` | What you see under the water when you dive: the bottom, weeds, rocks and fish. |
+| `client/js/indoor.js` | The rooms inside buildings (grocery store, fire station, school, community center, restaurant) and how you walk in and out |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |
 | Change the lobby, buttons, menus or map screen | `client/index.html`, `client/style.css`, `client/js/main.js` |

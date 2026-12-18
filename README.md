@@ -36,13 +36,14 @@ Things to try:
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
+- Go inside: walk up to the door of the grocery store, a fire station, a school, a community center or a restaurant and tap "Go inside". Fill a shopping list and pay at the checkout, slide down the fire pole, play the xylophone, pick a lunch, shoot hoops, play ping-pong, make a pizza or put a song on the jukebox.
 - Call a Cybercab from the Backpack ("🚕 Call a Cybercab"): a free cab drives to the street nearest you and waits.
 - Drive the school buses parked at the schools and the fire trucks at the fire stations. They are big and slow, and the horn is gentle.
 - Ride together online: walk up to a friend's Cybercab, car, bus or fire truck and tap "Ride with …". A Cybercab takes one friend (whoever got in first picks where it goes); cars, buses and fire trucks take four friends plus the driver.
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
-- Work through the list of 158 small things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts them and suggests what to try next.
+- Work through the list of 204 small things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts them and suggests what to try next.
 - New in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.
