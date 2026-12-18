@@ -1,6 +1,6 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
-import { Acc, C, appendExtrude, blob } from './geo.js';
+import { Acc, C, appendExtrude, blob, cyl } from './geo.js';
 import { poseStringToy } from './stringtoys.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -103,7 +103,8 @@ function poseBody(u, anim, t, amt) {
     case 7: g.position.y = Math.abs(Math.sin(t * 7)) * .3; a0.rotation.z = -2.7; a1.rotation.z = 2.7; break;
     case 8: g.rotation.x = .45; a0.rotation.x = a1.rotation.x = -1.2 + Math.sin(t * 9) * .5; break;
     case 10: l0.rotation.x = l1.rotation.x = -1.5; g.position.y = -.3; a0.rotation.x = -1.2 + Math.sin(t * 4) * .5; a1.rotation.x = -1.2 - Math.sin(t * 4) * .5; break;
-    case 11: a1.rotation.x = -1.3; break;
+    case 11: a1.rotation.set(-1.18, .58, -.16); break;
+    case 30: a1.rotation.set(-1.4, 0, .42); break; // toss seeds
     case 12: g.rotation.y = t * 9; a0.rotation.z = -1.4; a1.rotation.z = 1.4; break;                                   // spin
     case 13: g.rotation.x = -1.5; g.position.set(0, .28, .5); a0.rotation.z = -1.2; a1.rotation.z = 1.2; break;         // lie down
     case 14: { const s = Math.abs(Math.sin(t * 6)); g.position.y = s * .25; a0.rotation.z = -.3 - s * 2.3; a1.rotation.z = .3 + s * 2.3; l0.rotation.z = -s * .45; l1.rotation.z = s * .45; break; }
@@ -283,9 +284,22 @@ export function makeBall(kind) {                       // 0 soccer, 1 basketball
 }
 export function makeCar(n) { const g = new THREE.Group(); tesla(g, n % 4 === 3 ? 'cab' : 'car', n); return g; }
 export function makeDuck(n) {
-  const g = new THREE.Group(), body = lam(n % 3 ? 0xfff6dc : n % 2 ? 0x8a6a48 : 0xffd23f);
-  add(sph(1, 14, 10), body, 0, .2, 0, g).scale.set(.24, .24, .34); add(sph(.15, 12, 10), n % 3 === 1 ? lam(0x1f6a4a) : body, 0, .46, .26, g); add(geo('beak', () => new THREE.ConeGeometry(.06, .16, 8)), lam(0xff8a1c), 0, .44, .44, g).rotation.x = Math.PI / 2;
-  return g;
+  const shape = geo('duck' + n % 3, () => {
+    const a = new Acc(), mallard = n % 3 === 1;
+    const body = C(mallard ? 0xb77d4e : n % 3 ? 0xfffbea : 0xffd027);
+    const white = C(0xfffbea), eye = C(0x102338);
+    blob(a, 0, .21, 0, .29, .235, .38, body, 12);
+    blob(a, 0, .28, -.31, .13, .12, .19, body);
+    blob(a, 0, .49, .24, .21, .21, .21, mallard ? C(0x09705b) : body, 12);
+    blob(a, 0, .455, .445, .135, .055, .12, C(0xff841a), 10);
+    for (const side of [-1, 1]) {
+      blob(a, side * .243, .24, -.04, .085, .135, .22, mallard ? C(0x355779) : C(0xffe091));
+      blob(a, side * .14, .53, .385, .048, .061, .045, eye);
+      blob(a, side * .165, .55, .41, .015, .018, .014, white, 5);
+    }
+    return a.geometry();
+  });
+  return new THREE.Mesh(shape, packMaterial);
 }
 export function makeDog(n = 0) {
   const g = new THREE.Group(), fur = lam([0xc98a4a, 0xf4ecd8, 0x4a3a2e, 0xd9b27a][n % 4]), dark = lam(0x2a2019), u = g.userData = { legs: [] };
@@ -294,14 +308,21 @@ export function makeDog(n = 0) {
   const tail = new THREE.Group(); tail.position.set(0, .52, -.34); add(cap(.035, .22), fur, 0, .1, -.08, tail).rotation.x = -.7; g.add(tail); u.tail = tail; add(tor(.17, .025), lam(0xe2392f), 0, .54, .3, g).rotation.x = 1.2;
   return g;
 }
-export function makeKite(n = 0) {
-  const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, 1.1); s.lineTo(.75, 0); s.lineTo(0, -1.4); s.lineTo(-.75, 0); s.closePath();
-  const m = new THREE.Mesh(geo('kite', () => new THREE.ShapeGeometry(s)), new THREE.MeshLambertMaterial({ color: VCOL[(n + 4) % VCOL.length], side: THREE.DoubleSide })); g.add(m);
-  for (let i = 1; i < 6; i++) { const t = new THREE.Mesh(geo('ktail', () => new THREE.PlaneGeometry(.35, .22)), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffd23f : 0x3fb8ff, side: THREE.DoubleSide })); t.position.set(Math.sin(i) * .15, -1.4 - i * .5, 0); g.add(t); }
-  return g;
+export { makeKite } from './kite.js';
+
+export function makeRod() {
+  const shape = geo('fishingRod', () => {
+    const a = new Acc(), navy = C(0x153451), gold = C(0xffc234), red = C(0xff4831);
+    cyl(a, 0, -.24, 0, .06, .053, .53, navy);
+    cyl(a, 0, .26, 0, .048, .022, 2.14, red);
+    for (const y of [-.22, .22, .85, 1.55, 2.29]) cyl(a, 0, y, 0, .06, .06, .085, gold);
+    blob(a, 0, .25, .09, .09, .15, .15, navy);
+    for (const side of [-1, 1]) blob(a, side * .08, .25, .09, .034, .11, .11, gold);
+    return a.geometry();
+  });
+  const rod = new THREE.Mesh(shape, packMaterial);
+  rod.rotation.x = .95;
+  return rod;
 }
 
-export function makeRod() { const g = new THREE.Group(); add(cylg(.015, .03, 2.4, 6), lam(0x6b4423), 0, 1.2, 0, g); g.rotation.x = .9; return g; }
-
-export function makeNet() { const g = new THREE.Group(); add(cylg(.02, .02, 1.3, 6), lam(0x8a5d3b), 0, .65, 0, g); add(tor(.24, .02), lam(0xffffff), 0, 1.5, 0, g); add(sph(.22, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .45 }), 0, 1.5, -.12, g).scale.set(1, 1, .8); g.rotation.x = .7; return g; }
-export function makeShovel() { const g = new THREE.Group(); add(cylg(.03, .03, 1.1, 6), lam(0x8a5d3b), 0, .55, 0, g); add(bx(.26, .32, .04), lam(0x9aa0a8), 0, -.1, 0, g); return g; }
+export { gardenTool } from './garden.js';
