@@ -17,8 +17,8 @@ Pick how your explorer looks, type a name, then choose **Play alone** or **Play 
 
 | | Tablet | Keyboard |
 |---|---|---|
-| Move | Left thumb stick | WASD or arrow keys |
-| Look around | Drag anywhere on the screen | Drag with the mouse |
+| Move | Drag the left stick or hold an arrow | WASD or arrow keys |
+| Look around | Drag outside the stick | Drag with the mouse |
 | Zoom | Pinch | Mouse wheel |
 | Action (ride, sit, cast, dig…) | Big orange button | E |
 | Jump | Jump button | Space |
