@@ -67,7 +67,7 @@ const DOORS = [0xd9534f, 0x3f7fbf, 0x4a9a5c, 0x8a5a3a, 0xf0a030, 0x7a5ac0, 0x2f6
 const CARS = [0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0, 0x5a6270];
 const GREENS = [0x4fb043, 0x62c04a, 0x3f9d3f, 0x77c956, 0x58b860], DARKS = [0x2f8f4f, 0x2a7d48, 0x3a9a5a];
 
-export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], zones: [], covers: [], doors: new Map(), solids: new Map(), leafT: { value: 0 }, seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [], cars: [], cabs: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
+export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], courts: [], zones: [], covers: [], doors: new Map(), solids: new Map(), leafT: { value: 0 }, seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [], cars: [], cabs: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
 const addProp = (o) => { const k = ckey(o.x, o.z); let a = W.props.get(k); if (!a) W.props.set(k, a = []); a.push(o); };
 
 export async function initWorld(scene, progress = () => {}) {
@@ -211,7 +211,7 @@ export async function initWorld(scene, progress = () => {}) {
     const [x, z] = centroid(p.slice(0, n * 2)), ux = Math.cos(ang), uz = Math.sin(ang); let half = 0, wide = 0; for (let i = 0; i < n; i++) { half = Math.max(half, Math.abs((p[i * 2] - x) * ux + (p[i * 2 + 1] - z) * uz)); wide = Math.max(wide, Math.abs(-(p[i * 2] - x) * uz + (p[i * 2 + 1] - z) * ux)); }
     if (pt.s === 'soccer' || pt.s === 'american_football') { for (const s of [-1, 1]) addProp({ t: 'goal', x: x + ux * (half - .6) * s, z: z + uz * (half - .6) * s, r: -ang + (s > 0 ? Math.PI : 0) }); W.seeds.balls.push([x, z, 0]); }
     else if (pt.s === 'basketball') { for (const s of [-1, 1]) addProp({ t: 'hoop', x: x + ux * (half - .8) * s, z: z + uz * (half - .8) * s, r: -ang + (s > 0 ? Math.PI : 0) }); W.seeds.balls.push([x, z, 1]); }
-    else if (pt.s === 'tennis' || pt.s === 'pickleball' || /volleyball/.test(pt.s)) addProp({ t: 'net', x, z, r: -ang + Math.PI / 2, w: wide * 2, hi: /volley/.test(pt.s) });
+    else if (pt.s === 'tennis' || pt.s === 'pickleball' || /volleyball/.test(pt.s)) addProp({ t: 'net', x, z, r: -ang + Math.PI / 2, w: wide * 2, l: half * 2, hi: /volley/.test(pt.s) });
     else if (pt.s === 'skateboard') { addProp({ t: 'ramp', x, z, r: -ang }); for (let i = 0; i < 4; i++) W.seeds.boards.push([x + i * 1.2 - 2, z + half * .5]); } }
   for (const sh of M.shelters) { const [x, z] = centroid(sh.p); addProp({ t: 'shelter', x, z, p: sh.p }); addProp({ t: 'table', x, z, r: 0 }); }
   // Named pavilions are buildings on this map. Leave room beside the table
@@ -239,7 +239,8 @@ export async function initWorld(scene, progress = () => {}) {
   setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers, entries: W.entries = [] });
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
-    const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, goal: 3.5, net: 3, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4 };
+    const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4 };
+    if (pr.t === 'goal' || pr.t === 'net') W.courts.push(pr);                     // real games live in sports.js
     if (TH[pr.t]) W.spots.push({ k: pr.t === 'stop' ? 'stopsign' : pr.t, x: pr.x, z: pr.z, r: TH[pr.t] });
     if (pr.t === 'hoop') W.spots.push({ k: 'hoop', x: pr.x + sn * 3.6, z: pr.z + cs * 3.6, tx: pr.x + sn * .95, tz: pr.z + cs * .95, ty: 2.8 });
     else if (pr.t === 'basket') W.spots.push({ k: 'disc', x: pr.x, z: pr.z, tx: pr.x, tz: pr.z, ty: 1.1, r: 9 });

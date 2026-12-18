@@ -94,6 +94,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | `client/js/school.js` | Great Oaks Elementary: the building, grounds and props, measured from one corner. Copy it to do another school. |
 | `client/js/dive.js` | What you see under the water when you dive: the bottom, weeds, rocks and fish. |
 | `client/js/indoor.js` | The rooms inside buildings (grocery store, fire station, school, community center, restaurant) and how you walk in and out |
+| `client/js/sports.js` | The real ball games (soccer goals, basketball shots, net rallies, ping-pong) and how two players share them |
 | `client/js/treasures.js` | The six keepsakes in the backpack's Treasures pocket and the clue for each. |
 | `client/js/birds.js`, `client/js/birdart.js` | The Bird Detective quiz: the questions, hints and facts, and the bird drawings. |
 | `client/js/trail.js`, `client/js/laketrail.js` | The treasure trail around the lake: the chest and compass, and the stops, clues and prizes. |
