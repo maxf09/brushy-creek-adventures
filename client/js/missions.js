@@ -31,9 +31,9 @@ export const missions = [
     id: 'rider', title: 'Ride Rally', icon: '🛴', color: 'blue',
     story: 'Try three rides and make them do something cool.',
     steps: [
-      activity('Ring the bell', 'Ring a bike bell', 'Ride a bike near Lake Park. Tap the named trick button to ring its bell.', '🚲', undefined, lake),
-      activity('Bunny hop', 'Hop your scooter', 'Get on a scooter and tap Bunny hop. Both wheels lift up!', '🛴', undefined, lake),
-      activity('Splash your paddle', 'Splash your paddle', 'Get in a kayak near the lake and try its Splash your paddle trick.', '🛶', undefined, lake),
+      activity('Ring the bell', 'Ring a bike bell', 'Ride a bike near Lake Park. Tap Bell to ring it.', '🚲', undefined, lake),
+      activity('Bunny hop', 'Hop your scooter', 'Get on a scooter and tap Hop. Both wheels lift up!', '🛴', undefined, lake),
+      activity('Splash your paddle', 'Splash your paddle', 'Get in a kayak near the lake and tap Splash to try a paddle trick.', '🛶', undefined, lake),
     ],
   },
   {
