@@ -74,7 +74,7 @@ function applyQuality(name) {
   const q = QUALITY[name] || QUALITY.medium; qName = name;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pr)); renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !!q.shadow; sun.castShadow = !!q.shadow; if (q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  W.quality.radius = q.radius; W.quality.tufts = q.tufts; if (W.tuftAt) W.tuftAt = [1e9, 1e9];
+  W.quality.radius = q.radius; W.quality.tufts = q.tufts;
   const far = (q.radius + .5) * W.CH; scene.fog.near = far * .42; scene.fog.far = far; camera.far = 3200;
   scene.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) o.material.needsUpdate = true; });
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
