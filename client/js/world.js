@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Acc, C, fill, ribbon, disc, dashes, box, cyl, blob, walls, appendExtrude } from './geo.js';
 import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp } from './util.js';
+import { hoopRim, discTarget } from './sporttargets.js';
 import { STREETS, addHomePool, setupStreets, drawHomeProp } from './streets.js';
 import { addSchool, setupSchool, drawSchoolProp } from './school.js';
 import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
@@ -507,7 +508,7 @@ function drawProp(a, o, lod, boards) {
     case 'stop': cyl(a, x, 0, z, .06, .06, 2.4, C(0x9aa0a8), 6); box(a, x, 2.5, z, .84, .84, .06, 0, C(0xffffff)); box(a, x, 2.5, z, .84, .84, .06, .785, C(0xffffff)); box(a, x, 2.5, z, .76, .76, .08, 0, C(0xd8342c)); box(a, x, 2.5, z, .76, .76, .08, .785, C(0xd8342c)); break;
     case 'mail': cyl(a, x, 0, z, .06, .06, 1.05, C(0x7a5a3a), 8); box(a, x, 1.14, z, .28, .18, .5, 0, C(0x4a5a6a)); blob(a, x, 1.23, z, .14, .13, .25, C(0x4a5a6a), 8); box(a, x + .16, 1.3, z, .03, .22, .12, 0, C(0xd8342c)); break;
     case 'flag': cyl(a, x, 0, z, .03, .03, 2.4, C(0xf4f4f4), 5); box(a, x + .3, 2.2, z, .6, .36, .03, 0, C(0xe2392f)); disc(a, x, .16, z, .12, C(0x222222), 8); break;
-    case 'basket': cyl(a, x, 0, z, .05, .05, 1.5, C(0x9aa0a8), 6); cyl(a, x, .7, z, .32, .36, .25, C(0xf2c21a), 10); cyl(a, x, 1.35, z, .3, .3, .1, C(0xf2c21a), 10); break;
+    case 'basket': discTarget(a, x, z); break;
     case 'car': parkedCar(a, x, z, r, o.c); break;
     case 'hydrant': { const c = C(o.c ? 0xf2c21a : 0xd8342c); cyl(a, x, 0, z, .2, .2, .07, c, 10); cyl(a, x, 0, z, .14, .13, .62, c, 10); blob(a, x, .64, z, .16, .14, .16, c, 8); cyl(a, x, .78, z, .05, .04, .08, C(0xb9bec6), 6); for (const s of [-1, 1]) blob(a, x + s * .17, .42, z, .08, .07, .07, C(0xb9bec6), 6); break; }
     case 'trash': { const c = C(o.c ? 0x3f7fbf : 0x4a6a4a); for (const s of [-.38, .38]) { const [px, pz] = L(s, 0); box(a, px, .62, pz, .62, 1.05, .7, r, s > 0 ? c : C(0x4a5560)); box(a, px, 1.19, pz, .68, .1, .78, r, C(s > 0 ? 0x2f5f9f : 0x353c45).lerp(c, .2)); const [wx, wz] = L(s, -.36); cyl(a, wx - .0, 0, wz, .1, .1, .2, C(0x25252b), 8); } break; }
@@ -516,7 +517,15 @@ function drawProp(a, o, lod, boards) {
     case 'slide': { const yel = C(0xffd23f), red = C(0xff5a4f), blue = C(0x3f8fe0); box(a, x, 1.8, z, 1.7, .15, 1.7, r, yel); for (const s of [-.7, .7]) for (const t of [-.7, .7]) { const [px, pz] = L(s, t); cyl(a, px, 0, pz, .09, .09, 2.6, red, 6); } for (let i = 0; i < 7; i++) { const [sx, sz] = L(0, 1.1 + i * .45); box(a, sx, 1.7 - i * .24, sz, .95, .1, .5, r, blue); const [lx, lz] = L(0, -1 - i * .22); if (i < 6) box(a, lx, 1.55 - i * .28, lz, .8, .08, .24, r, red); } box(a, x, 2.75, z, 1.9, .12, 1.9, r, C(0x4fb043)); break; }
     case 'spring': { cyl(a, x, 0, z, .12, .12, .45, C(0x555555), 6); blob(a, x, .75, z, .55, .32, .3, C(0xff8a3c), 7); const [hx, hz] = L(.45, 0); blob(a, hx, 1.0, hz, .22, .22, .2, C(0xff8a3c), 6); break; }
     case 'goal': { const w = C(0xffffff); for (const s of [-3, 3]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .07, .07, 2.3, w, 6); const [bx, bz] = L(s, -1.4); box(a, (px + bx) / 2, 1.15, (pz + bz) / 2, .05, .05, 2.7, r + .9 * 0, C(0xe8e8e8)); } box(a, x, 2.3, z, 6.1, .12, .12, r, w); { const [nx, nz] = L(0, -1.4); box(a, nx, 1.1, nz, 6, 2.2, .04, r, C(0xeef4f8)); } break; }
-    case 'hoop': { cyl(a, x, 0, z, .1, .1, 3.2, C(0x555b63), 6); const [bx, bz] = L(0, .5); box(a, bx, 3.2, bz, 1.5, 1, .08, r, C(0xffffff)); box(a, bx, 3.05, bz, .5, .4, .1, r, C(0xff5a3c)); const [hx, hz] = L(0, .95); cyl(a, hx, 2.78, hz, .26, .3, .06, C(0xff6a2c), 10, false); break; }
+    case 'hoop': {
+      cyl(a, x, 0, z, .1, .1, 3.2, C(0x555b63), 6);
+      const [bx, bz] = L(0, .5), [hx, hz] = L(0, .95), [sx, sz] = L(0, .56);
+      box(a, bx, 3.2, bz, 1.5, 1, .08, r, C(0xffffff));
+      for (const dy of [-.2, .2]) box(a, sx, 3.05 + dy, sz, .54, .04, .02, r, C(0xf4663b));
+      for (const dx of [-.25, .25]) { const [nx, nz] = L(dx, .56); box(a, nx, 3.05, nz, .04, .4, .02, r, C(0xf4663b)); }
+      hoopRim(a, hx, 2.8, hz);
+      break;
+    }
     case 'net': { const hw = (o.w || 10) / 2, hgt = o.hi ? 2.3 : 1; for (const s of [-hw, hw]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .06, .06, hgt + .1, C(0x444a52), 6); } box(a, x, o.hi ? 1.9 : .55, z, hw * 2, o.hi ? .9 : .9, .04, r, C(0xf2f2f2)); break; }
     case 'ramp': { const g = C(0xaab0b8); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const [px, pz] = L(s * (4 + i * .6), 0); box(a, px, .2 + i * .18, pz, .7, .4 + i * .36, 5, r, g); } } box(a, x, .25, z, 2.4, .3, .5, r, C(0xff8a3c)); break; }
     case 'shelter': { const p = o.p, n = p.length / 2 - 1, post = C(0x8a6238); for (let i = 0; i < n; i++) cyl(a, p[i * 2], 0, p[i * 2 + 1], .14, .14, 3, post, 6); const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); const g = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 2.2, bevelOffset: -1.6, bevelSegments: 1 }); g.translate(0, 0, 3.4); appendExtrude(a, g, C(0x9a4f3c)); break; }
