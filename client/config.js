@@ -1,5 +1,4 @@
 // Where the multiplayer server lives.
-// Leave empty when the same server also serves this page (npm start, or one Cloud Run / Render service).
-// When the page is on GitHub Pages, put the server's address here, for example:
-//   window.BCA_SERVER = 'https://brushy-creek-adventures.onrender.com';
-window.BCA_SERVER = 'https://brushy-creek-adventures.onrender.com';
+// On GitHub Pages the page can't run the server itself, so "Play online" connects to the one on Render.
+// Anywhere else (npm start at home, or the Render address itself) the page's own server is used.
+window.BCA_SERVER = location.hostname.endsWith('.github.io') ? 'https://brushy-creek-adventures.onrender.com' : '';
