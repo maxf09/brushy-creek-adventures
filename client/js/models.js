@@ -1,6 +1,7 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
 import { Acc, C, appendExtrude, blob, cyl } from './geo.js';
+import { FOOT } from './sprint.js';
 import { poseStringToy } from './stringtoys.js';
 import { makeSmallRide } from './smallrides.js';
 import { fitMotor } from './motors.js';
@@ -82,14 +83,19 @@ export function makeKid(look = {}, grown = false) {
   return root;
 }
 // anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
-export function poseKid(k, anim, t, speed = 0) {
+export function poseKid(k, anim, t, speed = 0, onFoot = true) {
   const u = k.userData, amt = Math.min(1, speed / 4);
-  poseBody(u, anim, t, amt);
+  // Accumulate extra strides instead of multiplying the clock by a changing speed.
+  const run = onFoot && anim === 0 ? Math.max(0, Math.min(1, speed / FOOT - 1)) : 0;
+  const elapsed = Math.max(0, Math.min(.1, t - (u.poseTime ?? t)));
+  u.poseTime = t;
+  u.extraStride = ((u.extraStride || 0) + elapsed * run * 5) % (2 * Math.PI);
+  poseBody(u, anim, t, amt, run);
   if (u.palm) u.palm.visible = false;
   if (u.gesture) poseGesture(u, anim, t, amt);
 }
 
-function poseBody(u, anim, t, amt) {
+function poseBody(u, anim, t, amt, run) {
   const g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
   g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
   const ph = t * 9;
@@ -113,7 +119,14 @@ function poseBody(u, anim, t, amt) {
     case 15: g.rotation.x = Math.PI; g.position.y = 1.8; l0.rotation.x = Math.sin(t * 5) * .5; l1.rotation.x = -Math.sin(t * 5) * .5; a0.rotation.z = -2.9; a1.rotation.z = 2.9; break;
     case 16: g.position.y = Math.abs(Math.sin(t * 7)) * .38; a0.rotation.z = -.8; a1.rotation.z = .8; break;            // hop
     case 17: { const a = t * 6; g.rotation.z = a; g.position.set(.9 * Math.sin(a), .9 - .9 * Math.cos(a), 0); a0.rotation.z = -2.8; a1.rotation.z = 2.8; l0.rotation.z = -.5; l1.rotation.z = .5; break; }
-    default: l0.rotation.x = Math.sin(ph) * .8 * amt; l1.rotation.x = -Math.sin(ph) * .8 * amt; a0.rotation.x = -Math.sin(ph) * .6 * amt; a1.rotation.x = Math.sin(ph) * .6 * amt; g.position.y = Math.abs(Math.sin(ph)) * .05 * amt; if (!amt) g.position.y = Math.sin(t * 2) * .01;
+    default: {
+      const stride = Math.sin(ph + u.extraStride) * amt;
+      l0.rotation.x = stride * (.8 + .19 * run);
+      l1.rotation.x = -l0.rotation.x;
+      a0.rotation.x = -stride * (.6 + .28 * run);
+      a1.rotation.x = -a0.rotation.x;
+      g.position.y = amt ? Math.abs(stride) * (.05 + .025 * run) : Math.sin(t * 2) * .01;
+    }
   }
   poseStringToy(u, anim, t);
 }

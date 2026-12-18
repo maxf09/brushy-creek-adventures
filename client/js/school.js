@@ -54,7 +54,7 @@ export function setupSchool(M, env) {
   const circ = (a, b, r) => { const p = []; for (let i = 0; i <= 20; i++) p.push([a + Math.cos(i * .31416) * r, b + Math.sin(i * .31416) * r]); return p; };
   line(circ(-6, 6, 3.2)); line(circ(-6, 6, 1));                                                                                                      // tetherball circle
   line([[11.5, 3], [7, 3], [7, 9], [11.5, 9]]); line(circ(7, 6, 1.8).slice(5, 16));                                                                  // the key under the hoop
-  spots.push({ k: 'foursquare', x: Q(-6, -6)[0], z: Q(-6, -6)[1], r: 3.4 }, { k: 'hopscotch', x: Q(4, -6)[0], z: Q(4, -6)[1], r: 3 }, { k: 'tether', x: Q(-6, 4.2)[0], z: Q(-6, 4.2)[1], r: 2.6 });
+  spots.push({ k: 'foursquare', x: Q(-6, -6)[0], z: Q(-6, -6)[1], r: 3.4, q: Q, real: 1 }, { k: 'hopscotch', x: Q(4, -6)[0], z: Q(4, -6)[1], r: 3, real: 1 }, { k: 'tether', x: Q(-6, 4.2)[0], z: Q(-6, 4.2)[1], r: 2.6, real: 1 });      // real games: see sports.js
   addProp({ t: 'tether', x: Q(-6, 6)[0], z: Q(-6, 6)[1] }); addProp({ t: 'hoop', x: Q(11.6, 6)[0], z: Q(11.6, 6)[1], r: Math.atan2(-U[0], -U[1]) });
   seeds.balls.push([...Q(8, 6), 1], [...Q(-6, -7), 2]);
   // blue shade sails over the playgrounds
@@ -72,7 +72,7 @@ export function drawSchoolProp(a, o) {
   switch (o.t) {
     case 'gymroof': { const y = o.h; box(a, x, y + 2, z, 22, 4, 22, ROT, C(0xe9dfc6)); box(a, x, y + 4.1, z, 22.8, .3, 22.8, ROT, C(0xf4f4f0)); for (const [dx, dz] of [[-5, -5], [4, -3], [-2, 5], [6, 6]]) box(a, x + dx, y + 4.7, z + dz, 2.2, 1, 1.8, ROT, C(0xc9ced4)); return true; }
     case 'sail': { const blue = C(0x2f8fe8), post = C(0x4a5560); for (let k = 0; k < 4; k++) cyl(a, x + Math.cos(k * 1.5708) * 5.3, 0, z + Math.sin(k * 1.5708) * 5.3, .13, .11, 3.5, post, 8); cyl(a, x, 3.4, z, 5.7, .15, 2.1, blue, 4, false); cyl(a, x, 3.38, z, 5.7, 5.7, .06, C(0x2a7fd0), 4, false); return true; }
-    case 'tether': cyl(a, x, 0, z, .3, .3, .12, C(0x555b63), 10); cyl(a, x, 0, z, .05, .05, 3, C(0xc9ced4), 8); box(a, x + .5, 2.2, z, 1, .03, .03, 0, C(0xf4f4f4)); blob(a, x + 1, 1.6, z, .2, .2, .2, C(0xffd23f), 8); box(a, x + 1, 1.95, z, .03, .5, .03, 0, C(0xf4f4f4)); return true;
+    case 'tether': cyl(a, x, 0, z, .3, .3, .12, C(0x555b63), 10); cyl(a, x, 0, z, .05, .05, 3, C(0xc9ced4), 8); return true;      // the ball and its rope are drawn by sports.js
     case 'library': { cyl(a, x, 0, z, .07, .07, 1.1, C(0x7a5a3a), 8); box(a, x, 1.4, z, .7, .6, .45, r, C(0x3f78b8)); { const [gx, gz] = L(0, .23); box(a, gx, 1.4, gz, .55, .45, .03, r, C(0x8fd0f5)); } for (let i = 0; i < 4; i++) { const [bx, bz] = L(-.2 + i * .13, .1); box(a, bx, 1.33, bz, .09, .32, .2, r, C([0xe2392f, 0xffc93c, 0x4fb043, 0x8a6fe0][i])); } box(a, x, 1.78, z, .9, .1, .65, r, C(0xd8342c)); return true; }
     case 'bed': { const wood = C(0x9a6a3c), soil = C(0x5a3f2a); box(a, x, .22, z, 3.6, .44, 1.5, r, wood); box(a, x, .43, z, 3.3, .08, 1.2, r, soil); for (let i = 0; i < 5; i++) { const [px, pz] = L(-1.3 + i * .65, (i % 2 - .5) * .4), k = (o.n + i) % 4; blob(a, px, .68, pz, .26, .26, .26, C(k === 3 ? 0x62c04a : 0x3f9d3f), 7); if (k < 3) blob(a, px + .1, .82, pz, .1, .1, .1, C([0xe2392f, 0xff8a2c, 0xffd23f][k]), 6); } return true; }
     case 'barrel': cyl(a, x, 0, z, .45, .5, 1, C(0x3f78b8), 12); cyl(a, x, 1, z, .5, .5, .06, C(0x2f5f9f), 12); return true;
