@@ -179,13 +179,13 @@ export const THINGS = {
     ['Roll down the hill', '🙃', 13, 'Dizzy and covered in grass. Perfect.'],
     ['Find a four-leaf clover', '🍀', 8, 'One, two, three… four leaves! Lucky you.'],
     ['Watch the clouds roll by', '☁️', 13, 'That one is a turtle. Definitely a turtle.']] },
-  // ----- tricks: tap Jump while riding -----
-  bike: { where: 'riding a bike (tap Jump)', list: [['Ring the bell', '🔔', 9, 'Ding ding!', 'bell'], ['Pop a wheelie', '🚲', 9, 'Front wheel up!']] },
-  scooter: { where: 'riding a scooter (tap Jump)', list: [['Bunny hop', '🐇', 0, 'Both wheels off the ground.'], ['Tailwhip', '🛴', 12, 'The deck spins all the way round.']] },
-  board: { where: 'riding a skateboard (tap Jump)', list: [['Ollie', '🛹', 0, 'Pop! Clean landing.'], ['Kickflip', '🛹', 12, 'The board flips and you stick it.']] },
-  cart: { where: 'driving a golf cart (tap Jump)', list: [['Honk the cart', '📯', 9, 'Meep meep!', 'horn'], ['Flash the lights', '💡', 9, 'Blink, blink.']] },
-  kayak: { where: 'paddling a kayak (tap Jump)', list: [['Splash your paddle', '💦', 10, 'Splash!', 'splash'], ['Spin the kayak', '🌀', 10, 'A full circle on the spot.']] },
-  car: { where: 'driving a car (tap Jump)', list: [['Honk the horn', '📯', 9, 'Beep beep!', 'horn'], ['Do a light show', '✨', 9, 'The headlights dance to the music.'], ['Open the frunk', '🧳', 9, 'A trunk at the front! Room for the picnic.'], ['Turn on camp mode', '⛺', 9, 'Seats back, stars on the big screen.']] },
+  // ----- tricks: tap the named trick while riding -----
+  bike: { where: 'riding a bike (tap the trick button)', list: [['Ring the bell', '🔔', 9, 'Ding ding!', 'bell'], ['Pop a wheelie', '🚲', 9, 'Front wheel up!']] },
+  scooter: { where: 'riding a scooter (tap the trick button)', list: [['Bunny hop', '🐇', 0, 'Both wheels off the ground.'], ['Tailwhip', '🛴', 12, 'The deck spins all the way round.']] },
+  board: { where: 'riding a skateboard (tap the trick button)', list: [['Ollie', '🛹', 0, 'Pop! Clean landing.'], ['Kickflip', '🛹', 12, 'The board flips and you stick it.']] },
+  cart: { where: 'driving a golf cart (tap the trick button)', list: [['Honk the cart', '📯', 9, 'Meep meep!', 'horn'], ['Flash the lights', '💡', 9, 'Blink, blink.']] },
+  kayak: { where: 'paddling a kayak (tap the trick button)', list: [['Splash your paddle', '💦', 10, 'Splash!', 'splash'], ['Spin the kayak', '🌀', 10, 'A full circle on the spot.']] },
+  car: { where: 'driving a car (tap the trick button)', list: [['Honk the horn', '📯', 9, 'Beep beep!', 'horn'], ['Do a light show', '✨', 9, 'The headlights dance to the music.'], ['Open the frunk', '🧳', 9, 'A trunk at the front! Room for the picnic.'], ['Turn on camp mode', '⛺', 9, 'Seats back, stars on the big screen.']] },
   cab: { where: 'riding in a Cybercab', list: [['Take a Cybercab ride', '🚕', 3, 'It drove itself the whole way.'], ['Win Pop the Stars', '⭐', 3, 'Star popper!'], ['Win Memory Match', '🃏', 3, 'What a memory!'], ['Win Copy the Tune', '🎹', 3, 'You have a great ear.'], ['Play the cab music', '🎵', 3, 'The cab plays you a little tune.'], ['Change the cab lights', '🌈', 3, 'A new colour glows under the cab.']] },
   // ----- inside buildings (see indoor.js) -----
   in_shop: { where: 'inside the grocery store', list: [['Finish a shopping list', '🛒', 7, 'Everything on the list, paid and bagged!']] },
@@ -250,7 +250,7 @@ export const THINGS = {
   in_jukebox: { where: 'at the jukebox in a restaurant', list: [
     ['Play a song on the jukebox', '🎶', 0, 'Good choice!'],
     ['Dance to the jukebox', '💃', 5, 'You have got the moves.']] },
-  trolley: { where: 'pushing a shopping cart (tap Jump)', list: [['Hop on the back', '🛒', 16, 'Wheee, coasting!'], ['Spin the cart', '🌀', 12, 'One squeaky wheel, as always.']] },
+  trolley: { where: 'pushing a shopping cart (tap the trick button)', list: [['Hop on the back', '🛒', 16, 'Wheee, coasting!'], ['Spin the cart', '🌀', 12, 'One squeaky wheel, as always.']] },
 };
 // Things from the backpack (see ITEMS in game.js). They count towards the total too.
 export const TOOLS = ['Draw with chalk', 'Take a photo', 'Water the plants', 'Look closely', 'Play a tune', 'Jump rope', 'Throw the plane', 'Do a yo-yo trick'];
