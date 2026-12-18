@@ -56,7 +56,7 @@ function trailPack() {
 export function makeKid(look = {}, grown = false) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g); if (grown) root.scale.set(1.12, 1.3, 1.12);
   const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
-  const u = root.userData = { inner: g, legs: [], arms: [], look };
+  const u = root.userData = { inner: g, legs: [], arms: [], look, skin };
   for (const s of [-1, 1]) {
     const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.1, .26), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
     const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
@@ -80,9 +80,16 @@ export function makeKid(look = {}, grown = false) {
 }
 // anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
 export function poseKid(k, anim, t, speed = 0) {
-  const u = k.userData, g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
+  const u = k.userData, amt = Math.min(1, speed / 4);
+  poseBody(u, anim, t, amt);
+  if (u.palm) u.palm.visible = false;
+  if (u.gesture) poseGesture(u, anim, t, amt);
+}
+
+function poseBody(u, anim, t, amt) {
+  const g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
   g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
-  const amt = Math.min(1, speed / 4), ph = t * 9;
+  const ph = t * 9;
   switch (anim) {
     // swimming: flat on the water with head, back and backpack showing, arms pulling one after the other, legs kicking
     case 2: g.rotation.x = 1.28; g.position.y = -.2 + Math.sin(t * 2.4) * .035; g.rotation.z = Math.sin(t * 5) * .1; a0.rotation.x = -2.5 + Math.sin(t * 5) * 1.1; a1.rotation.x = -2.5 - Math.sin(t * 5) * 1.1; l0.rotation.x = Math.sin(t * 9) * .45; l1.rotation.x = -Math.sin(t * 9) * .45; u.head.rotation.x = -1; break;
@@ -104,6 +111,88 @@ export function poseKid(k, anim, t, speed = 0) {
     case 17: { const a = t * 6; g.rotation.z = a; g.position.set(.9 * Math.sin(a), .9 - .9 * Math.cos(a), 0); a0.rotation.z = -2.8; a1.rotation.z = 2.8; l0.rotation.z = -.5; l1.rotation.z = .5; break; }
     default: l0.rotation.x = Math.sin(ph) * .8 * amt; l1.rotation.x = -Math.sin(ph) * .8 * amt; a0.rotation.x = -Math.sin(ph) * .6 * amt; a1.rotation.x = Math.sin(ph) * .6 * amt; g.position.y = Math.abs(Math.sin(ph)) * .05 * amt; if (!amt) g.position.y = Math.sin(t * 2) * .01;
   }
+}
+
+// Add a mitten and wristband only for explorers who use a phrase. The
+// opposite arm stays available for a fishing rod, net or shovel.
+function makePalm(u) {
+  const palm = new THREE.Group();
+  palm.position.y = -.35;
+  add(cylg(.095, .095, .075), lam(0xffb523), 0, 0, 0, palm);
+  add(sph(.11, 12, 8), u.skin, 0, -.14, 0, palm).scale.set(1, 1.28, .72);
+  add(cap(.048, .06), u.skin, -.10, -.10, .02, palm).rotation.z = -.62;
+  u.arms[0].add(palm);
+  return palm;
+}
+
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+function poseGesture(u, anim, t, moving) {
+  const age = t - u.gesture.start, duration = 2.35;
+  // Leave rides, swimming and full-body tricks in charge of their poses.
+  if (age >= duration) { u.gesture = null; return; }
+  if (anim) return;
+  const arm = u.arms[0];
+  const palm = u.palm ??= makePalm(u);
+  const ease = THREE.MathUtils.smoothstep(Math.min(age, duration - age), 0, .29);
+  const calm = reducedMotion?.matches;
+  const beat = calm ? 0 : Math.sin((age - .28) * Math.PI * 3);
+  palm.visible = true;
+  palm.scale.setScalar(ease);
+  palm.rotation.set(0, 0, 0);
+  const turn = ease * (1 - moving) * (calm ? .45 : 1);
+  let lift = 0, spread = 0;
+  switch (u.gesture.name) {
+    case 'hello':
+      spread = 2.26 + beat * .28;
+      palm.rotation.z = -beat * .34;
+      u.head.rotation.z = -.14 * ease;
+      u.inner.rotation.z = -.09 * turn;
+      break;
+    case 'beckon':
+      // Look back, reach out, then curl the hand toward the shoulder.
+      u.inner.rotation.y = -1.14 * turn;
+      u.head.rotation.y = -1.17 * ease;
+      spread = 1.76 + .57 * beat;
+      lift = .68;
+      palm.rotation.z = -.82 * (1 + beat);
+      break;
+    case 'point':
+      u.head.rotation.y = -.85 * ease;
+      spread = 1.79 + .08 * beat;
+      lift = -.24;
+      break;
+    case 'ready':
+      // Take a few eager strides in place until the player starts moving.
+      u.inner.rotation.y = -.85 * turn;
+      u.inner.rotateX(.22 * turn);
+      u.inner.position.y += .09 * Math.abs(beat) * turn;
+      u.head.rotation.x = -.18 * ease;
+      u.legs[0].rotation.x += .68 * beat * turn;
+      u.legs[1].rotation.x -= .68 * beat * turn;
+      lift = -.45 - .91 * beat;
+      spread = .42;
+      u.arms[1].rotation.x += .88 * beat * turn;
+      break;
+    case 'bow': {
+      // Bend from the hips, with both shoes planted.
+      const yaw = -1.56 * turn, dip = turn * (calm ? .34 : .55 * Math.sin(age * Math.PI / duration));
+      const hip = u.legs[0].position.y;
+      u.inner.rotation.y = yaw;
+      u.inner.rotateX(dip);
+      u.inner.position.x -= hip * Math.sin(dip) * Math.sin(yaw);
+      u.inner.position.z -= hip * Math.sin(dip) * Math.cos(yaw);
+      u.inner.position.y += hip * (1 - Math.cos(dip));
+      for (const leg of u.legs) leg.rotation.x -= dip;
+      u.head.rotation.x = .21 * ease;
+      u.head.rotation.y = -.52 * turn;
+      lift = -1.64;
+      spread = -.48;
+      palm.rotation.z = .92;
+      break;
+    }
+  }
+  arm.rotation.x += (lift - arm.rotation.x) * ease;
+  arm.rotation.z += (-spread - arm.rotation.z) * ease;
 }
 
 // ---------- vehicles ----------

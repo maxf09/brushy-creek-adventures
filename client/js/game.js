@@ -12,8 +12,8 @@ import { paintChalk, walkOnChalk } from './chalk.js';
 import { loadProgress } from './progress.js';
 
 export const EMOTES = [
-  { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!' },
-  { icon: '🧭', label: 'Follow me', say: 'Follow me!' }, { icon: '👀', label: 'Look!', say: 'Look at this!' }, { icon: '🏁', label: 'Race you', say: 'Race you!' }, { icon: '💛', label: 'Thanks', say: 'Thank you!' },
+  { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
+  { icon: '🧭', label: 'Follow me', say: 'Follow me!', gesture: 'beckon' }, { icon: '👀', label: 'Look!', say: 'Look at this!', gesture: 'point' }, { icon: '🏁', label: 'Race you', say: 'Race you!', gesture: 'ready' }, { icon: '💛', label: 'Thanks', say: 'Thank you!', gesture: 'bow' },
 ];
 export const ITEMS = [
   { icon: '✋', label: 'Hands' }, { icon: '🪁', label: 'Kite' }, { icon: '🎣', label: 'Fishing rod' }, { icon: '⛏️', label: 'Shovel' }, { icon: '🌾', label: 'Duck food' }, { icon: '🫧', label: 'Bubbles' }, { icon: '🦋', label: 'Bug net' }, { icon: '🔭', label: 'Binoculars' },
@@ -277,7 +277,17 @@ function dismount(silent) {
   me.speed = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); return true;
 }
 export function emote(k) { const me = G.me, e = EMOTES[k]; if (!e) return; showEmote(me, k); G.net && G.net.send({ t: 'e', k }); }
-function showEmote(p, k) { const e = EMOTES[k]; if (!e) return; if (e.anim) p.emote = { anim: e.anim, until: G.t + 2.6 }; bubble(p, e.say || e.icon); G.sfx('blip'); }
+function showEmote(p, k) {
+  const e = EMOTES[k];
+  if (!e) return;
+  // Speech uses the free hand, so a friend can beckon while running ahead.
+  if (p.emote?.fromSay) p.emote = null;
+  if (e.anim) p.emote = { anim: e.anim, until: G.t + 2.6, fromSay: true };
+  p.model.userData.gesture = e.gesture ? { name: e.gesture, start: G.t } : null;
+  bubble(p, e.say || e.icon);
+  if (e.say && p === G.me) p.bub.position.y = 2.52;
+  G.sfx('blip');
+}
 function bubble(p, text) { if (p.bub) removeDrawing(p.bub); const s = p.bub = textSprite(text, '#ffffff', '#33413a', 46); s.scale.multiplyScalar(.6); s.position.y = 2.95; p.model.add(s); p.bubUntil = G.t + 3; }
 export function setItem(i) { const me = G.me; me.item = i; stopFishing(); setHand(me, i); }
 function cast(w) { const me = G.me; me.h = Math.atan2(w[0] - me.x, w[1] - me.z); const dx = w[0] - me.x, dz = w[1] - me.z, l = hyp(dx, dz) || 1; me.fish = { state: 'wait', until: G.t + 2 + Math.random() * 4, x: w[0] + dx / l * 2.5, z: w[1] + dz / l * 2.5 }; if (cell(me.fish.x, me.fish.z) !== 2) { me.fish.x = w[0]; me.fish.z = w[1]; } G.sfx('plop'); }
