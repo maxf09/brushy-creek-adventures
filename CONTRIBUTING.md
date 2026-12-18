@@ -88,6 +88,8 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | Add a word for the ready-made names ("Sunny Otter"), or a word the name filter should block | `client/js/names.js` |
 | Add a hat, hair or shirt colour, a vehicle, an animal | `client/js/models.js` |
 | Add a small thing to do (one line each) | `client/js/things.js` |
+| Add a mini game or button to the Cybercab screen | `client/js/cab.js` |
+| Change how the cab finds its way along the streets | `client/js/roads.js` |
 | Give your own street its real-life colours | `client/js/streets.js` (the `STREETS` list) |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |

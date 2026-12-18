@@ -50,3 +50,11 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .list .pin{background:#2f6fe0;color:#fff} .list .pin:disabled{background:#dfe7f5;color:#5a6a85} #bigMap{cursor:crosshair;touch-action:none}
 .chips .hint{background:#fff3c4;flex-basis:100%;border-radius:12px}
 .menu{max-height:calc(100vh - 170px);overflow-y:auto;-webkit-overflow-scrolling:touch} #items{grid-template-columns:repeat(4,1fr)} #items button{font-size:12px;padding:9px 4px}
+
+/* the screen inside the Cybercab */
+#cab { position: fixed; z-index: 15; left: max(18px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: min(330px, 78vw); max-height: calc(100vh - 90px); overflow-y: auto; background: #14181d; color: #f2f4f6; border-radius: 22px; padding: 14px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+#cab[hidden], #cab [hidden] { display: none; } #cab h2 { margin: 0 0 2px; font-size: 17px; } #cab .st { font-size: 13px; opacity: .85; margin-bottom: 9px; min-height: 17px; }
+#cab .g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #cab .g3 { grid-template-columns: repeat(3, 1fr); } #cab .g4 { grid-template-columns: repeat(4, 1fr); } #cab .wide { grid-column: 1 / -1; width: 100%; margin-top: 8px; }
+#cab button { background: #262d36; color: #fff; border: 0; border-radius: 14px; padding: 11px 6px; font: inherit; font-weight: 800; font-size: 14px; min-height: 46px; }
+#cab .rows { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; } #cab button.go { background: #e9c46a; color: #2a2107; } #cab button.back { margin-top: 9px; width: 100%; background: transparent; border: 2px solid #39424d; }
+#cab button.cell { font-size: 26px; min-height: 58px; padding: 4px; } #cab button.pad { min-height: 70px; opacity: .6; } #cab button.lit { filter: brightness(1.5); opacity: 1; transform: scale(1.04); }

@@ -151,6 +151,8 @@ export const THINGS = {
   board: { where: 'riding a skateboard (tap Jump)', list: [['Ollie', '🛹', 0, 'Pop! Clean landing.'], ['Kickflip', '🛹', 12, 'The board flips and you stick it.']] },
   cart: { where: 'driving a golf cart (tap Jump)', list: [['Honk the cart', '📯', 9, 'Meep meep!', 'horn'], ['Flash the lights', '💡', 9, 'Blink, blink.']] },
   kayak: { where: 'paddling a kayak (tap Jump)', list: [['Splash your paddle', '💦', 10, 'Splash!', 'splash'], ['Spin the kayak', '🌀', 10, 'A full circle on the spot.']] },
+  car: { where: 'driving a car (tap Jump)', list: [['Honk the horn', '📯', 9, 'Beep beep!', 'horn'], ['Do a light show', '✨', 9, 'The headlights dance to the music.'], ['Open the frunk', '🧳', 9, 'A trunk at the front! Room for the picnic.'], ['Turn on camp mode', '⛺', 9, 'Seats back, stars on the big screen.']] },
+  cab: { where: 'riding in a Cybercab', list: [['Take a Cybercab ride', '🚕', 3, 'It drove itself the whole way.'], ['Win Pop the Stars', '⭐', 3, 'Star popper!'], ['Win Memory Match', '🃏', 3, 'What a memory!'], ['Win Copy the Tune', '🎹', 3, 'You have a great ear.'], ['Play the cab music', '🎵', 3, 'The cab plays you a little tune.'], ['Change the cab lights', '🌈', 3, 'A new colour glows under the cab.']] },
   trolley: { where: 'pushing a shopping cart (tap Jump)', list: [['Hop on the back', '🛒', 16, 'Wheee, coasting!'], ['Spin the cart', '🌀', 12, 'One squeaky wheel, as always.']] },
 };
 // Things from the backpack (see ITEMS in game.js). They count towards the total too.

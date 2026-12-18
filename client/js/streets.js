@@ -35,7 +35,7 @@ export function setupStreets(M, env) {
       const R = rng(b.seed * 31 + 7), pk = a => a[Math.floor(R() * a.length)];
       b.look = { wall: pk(st.walls), roof: pk(st.roofs), shutter: st.shutter, garage: pk(st.garage), door: pk(st.door) };
       if (b.front >= 0 && !b.nodrive) { const p = b.p, i = b.front, dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], l = hyp(dx, dz) || 1, nx = dz / l * b.sgn, nz = -dx / l * b.sgn, mx = p[i * 2] + dx * .68, mz = p[i * 2 + 1] + dz * .68, d = 5 + R() * 3; oak(mx + nx * d, mz + nz * d); }
-      if (b.drv && R() < .45) { const [gx, gz, ex, ez] = b.drv, l = hyp(ex - gx, ez - gz) || 1; if (l > 7) addProp({ t: 'car', x: gx + (ex - gx) / l * 3.6, z: gz + (ez - gz) / l * 3.6, r: Math.atan2(ex - gx, ez - gz) + (R() < .5 ? Math.PI : 0), c: pk(DRIVEWAY_CARS) }); }
+      if (b.drv && R() < .45) { const [gx, gz, ex, ez] = b.drv, l = hyp(ex - gx, ez - gz) || 1; if (l > 7) seeds.cars.push([gx + (ex - gx) / l * 3.6, gz + (ez - gz) / l * 3.6, Math.atan2(ex - gx, ez - gz) + (R() < .5 ? Math.PI : 0)]); }
     }
   }
   // ----- the home with the pool -----
@@ -51,8 +51,9 @@ export function setupStreets(M, env) {
   spots.push({ k: 'backyard', x: P(9.6, 11)[0], z: P(9.6, 11)[1], r: 2.6 });
   seeds.balls.push([...P(-1.5, 16), 2]);
   for (const [s, b] of [[4, -13.5], [10.5, -11], [-11, -12]]) oak(...P(s, b));
+  seeds.cabs.push([...P(7, -15.5), face]);
   if (home.drv) { const [gx, gz, ex, ez] = home.drv, l = hyp(ex - gx, ez - gz) || 1, ux = (ex - gx) / l, uz = (ez - gz) / l;
-    addProp({ t: 'car', x: gx + ux * 3.8, z: gz + uz * 3.8, r: Math.atan2(ux, uz) + Math.PI, c: 0x2f4f9f });
+    seeds.cars.push([gx + ux * 3.8, gz + uz * 3.8, Math.atan2(ux, uz) + Math.PI]);
     addProp({ t: 'stones', x: gx + T[0] * 2.2, z: gz + T[1] * 2.2, r: Math.atan2(ux, uz), n: Math.min(9, Math.floor(l / 1.1)) });
     const hx = gx + ux * Math.min(7.5, l * .7) - T[0] * 2.6, hz = gz + uz * Math.min(7.5, l * .7) - T[1] * 2.6; addProp({ t: 'hoop', x: hx, z: hz, r: face }); seeds.balls.push([hx + T[0] * 2.5, hz + T[1] * 2.5, 1]); }
   const [sx, sz] = [3752.1 - T[0] * 9 + BK[0] * 5.2, 645.6 - T[1] * 9 + BK[1] * 5.2]; if (cell(sx, sz) !== 1) addProp({ t: 'stop', x: sx, z: sz });

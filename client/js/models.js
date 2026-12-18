@@ -76,8 +76,30 @@ export const VEH = {
   cart: { name: 'golf cart', label: 'Drive golf cart', seat: .42, anim: 9, speed: 14, turn: 2.6 },
   trolley: { name: 'shopping cart', label: 'Push cart', seat: 0, anim: 0, speed: 8, turn: 4.5 },
   kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
+  car: { name: 'car', label: 'Drive car', seat: .06, anim: 9, speed: 19, turn: 2.1, big: true, off: .4 },
+  cab: { name: 'Cybercab', label: 'Ride the Cybercab', seat: .04, anim: 3, speed: 0, turn: 0, big: true, auto: true, off: .4 },
 };
 const VCOL = [0xe2392f, 0x3f8fe0, 0xffc93c, 0x4fb043, 0xff7ab8, 0x8a6fe0, 0xff8a3c, 0x3fd0c0];
+// Electric cars, shaped after the ones you see all over Austin: smooth noses with no grille, glass roofs, a light bar at the back.
+export const TESLA = ['Model 3', 'Model Y', 'Model S', 'Model X', 'Cybertruck'];
+const TCOL = [0xf2f3f5, 0x23262b, 0x6b7078, 0x2a4fa8, 0xb3202a, 0xc9ccd1];
+let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c); if (!m) basics.set(c, m = new THREE.MeshBasicMaterial({ color: c })); return m; };
+function tesla(g, kind, n) {
+  const tire = lam(0x1c1c20), v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshLambertMaterial({ color: 0x1b2836, transparent: true, opacity: .5 });
+  if (v === 4) {                                        // the angular steel truck
+    const sh = new THREE.Shape(); [[-2.7, .5], [2.7, .5], [2.7, 1.02], [.5, 1.9], [-2.7, 1.25]].forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b));
+    const body = geo('ctruck', () => { const q = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); q.translate(0, 0, -1); q.rotateY(-Math.PI / 2); return q; }); add(body, lam(0xb4b9bf), 0, 0, 0, g);
+    add(bx(1.8, .04, 1.9), glassM, 0, 1.56, 1.5, g).rotation.x = .38; for (const s of [-1, 1]) add(bx(.04, .34, 1.9), glassM, s * 1.01, 1.38, .1, g);
+    add(bx(1.9, .05, .05), basic(0xffffff), 0, 1.0, 2.71, g); add(bx(1.9, .06, .05), basic(0xff3b30), 0, 1.2, -2.71, g);
+    for (const z of [-1.75, 1.75]) add(cylg(.44, .44, 2.06, 14), tire, 0, .44, z, g).rotation.z = Math.PI / 2; return;
+  }
+  const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = lam(cab ? 0xd9c27e : TCOL[(n * 7 + 3) % TCOL.length]);
+  add(rbox(1.92, .62, len, .29), c, 0, .68, 0, g); add(rbox(1.64, cab ? .8 : tall ? .78 : .64, cab ? 1.9 : 2.6, .27), glassM, 0, cab ? 1.3 : tall ? 1.3 : 1.24, cab ? -.1 : -.3, g);
+  if (cab) { add(rbox(1.5, .08, 1.0, .03), c, 0, 1.72, -.25, g); g.userData.glow = add(bx(1.7, .05, len - .5), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.6, .05, .05), basic(0xffffff), 0, .86, len / 2 - .02, g); }
+  else for (const s of [-1, 1]) add(bx(.46, .07, .06), basic(0xfff8e0), s * .62, .84, len / 2 - .03, g);
+  add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
+  for (const z of [-len * .31, len * .31]) { add(cylg(.36, .36, 1.98, 14), tire, 0, .36, z, g).rotation.z = Math.PI / 2; add(cylg(.24, .24, 2.0, 12), cab ? c : lam(0x8a9098), 0, .36, z, g).rotation.z = Math.PI / 2; }
+}
 export function makeVehicle(type, n = 0) {
   const g = new THREE.Group(), c = lam(VCOL[n % VCOL.length]), dark = lam(0x25252b), metal = lam(0x9aa0a8);
   if (type === 'bike') {
@@ -100,6 +122,7 @@ export function makeVehicle(type, n = 0) {
     add(sph(1, 20, 12), c, 0, .2, 0, g).scale.set(.48, .3, 2.2); add(sph(1, 14, 8), dark, 0, .37, 0, g).scale.set(.3, .1, .65);
     const pd = new THREE.Group(); add(cylg(.025, .025, 2.3, 6), dark, 0, 0, 0, pd).rotation.z = Math.PI / 2; for (const s of [-1, 1]) add(sph(.2, 10, 8), lam(0xffffff), s * 1.15, 0, 0, pd).scale.set(1.3, .7, .12); pd.position.set(0, .78, .35); g.add(pd); g.userData.paddle = pd;
   }
+  if (type === 'car' || type === 'cab') tesla(g, type, n);
   g.userData.type = type; return g;
 }
 // ---------- other things ----------
@@ -107,13 +130,7 @@ export function makeBall(kind) {                       // 0 soccer, 1 basketball
   const r = kind === 2 ? .32 : .22, g = new THREE.Group(), m = add(geo('ball' + r, () => new THREE.IcosahedronGeometry(r, 1)), lam(kind === 1 ? 0xff8a2c : kind === 2 ? 0xff5a8a : 0xffffff), 0, 0, 0, g);
   if (kind !== 1) add(tor(r * 1.0, r * .12), lam(kind === 2 ? 0x3fa7f0 : 0x222222), 0, 0, 0, g); g.userData.r = r; g.userData.ball = m; return g;
 }
-export function makeCar(n) {
-  const g = new THREE.Group(), color = lam([0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0][n % 8]), tire = lam(0x25252b);
-  add(rbox(1.95, .75, 4.3, .28), color, 0, .72, 0, g); add(rbox(1.75, .72, 2.3, .3), lam(0x35485c), 0, 1.32, -.15, g); add(rbox(1.8, .16, 2.05, .08), color, 0, 1.68, -.15, g);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(cylg(.4, .4, .3, 14), tire, sx * .9, .4, sz * 1.35, g).rotation.z = Math.PI / 2;
-  for (const sx of [-1, 1]) { add(sph(.16, 8, 6), lam(0xfff2a8), sx * .62, .8, 2.12, g); add(sph(.13, 8, 6), lam(0xff5544), sx * .66, .82, -2.12, g); }
-  return g;
-}
+export function makeCar(n) { const g = new THREE.Group(); tesla(g, n % 4 === 3 ? 'cab' : 'car', n); return g; }
 export function makeDuck(n) {
   const g = new THREE.Group(), body = lam(n % 3 ? 0xfff6dc : n % 2 ? 0x8a6a48 : 0xffd23f);
   add(sph(1, 14, 10), body, 0, .2, 0, g).scale.set(.24, .24, .34); add(sph(.15, 12, 10), n % 3 === 1 ? lam(0x1f6a4a) : body, 0, .46, .26, g); add(geo('beak', () => new THREE.ConeGeometry(.06, .16, 8)), lam(0xff8a1c), 0, .44, .44, g).rotation.x = Math.PI / 2;

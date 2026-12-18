@@ -42,7 +42,7 @@ const DOORS = [0xd9534f, 0x3f7fbf, 0x4a9a5c, 0x8a5a3a, 0xf0a030, 0x7a5ac0, 0x2f6
 const CARS = [0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0, 0x5a6270];
 const GREENS = [0x4fb043, 0x62c04a, 0x3f9d3f, 0x77c956, 0x58b860], DARKS = [0x2f8f4f, 0x2a7d48, 0x3a9a5a];
 
-export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], zones: [], covers: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
+export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], zones: [], covers: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [], cars: [], cabs: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
 const addProp = (o) => { const k = ckey(o.x, o.z); let a = W.props.get(k); if (!a) W.props.set(k, a = []); a.push(o); };
 
 export async function initWorld(scene, progress = () => {}) {
@@ -176,7 +176,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const sh of M.shelters) { const [x, z] = centroid(sh.p); addProp({ t: 'shelter', x, z, p: sh.p }); addProp({ t: 'table', x, z, r: 0 }); }
   for (const b of M.buildings) if (b.n && /Pavilion/.test(b.n)) addProp({ t: 'table', x: b.cx + 12, z: b.cz, r: 0 });
   M.parking.forEach((lot, li) => { const p = lot.p, n = p.length / 2 - 1, [a, b, c, d] = bbox(p), [x, z] = centroid(p.slice(0, n * 2)); if (!inBounds(x, z)) return; let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
-    const cnt = Math.min(12, Math.abs(area(p)) / 110), Q = rng(li * 31 + 7); for (let i = 0; i < cnt; i++) { const px = a + Q() * (c - a), pz = b + Q() * (d - b); if (pip(p, px, pz)) addProp({ t: 'car', x: px, z: pz, r: -ang + Math.PI / 2 + (Q() < .5 ? Math.PI : 0), c: CARS[Math.floor(Q() * CARS.length)] }); }
+    const cnt = Math.min(6, Math.abs(area(p)) / 110), Q = rng(li * 31 + 7); for (let i = 0; i < cnt; i++) { const px = a + Q() * (c - a), pz = b + Q() * (d - b); if (pip(p, px, pz)) W.seeds.cars.push([px, pz, -ang + Math.PI / 2 + (Q() < .5 ? Math.PI : 0)]); }
     (li % 4 === 0 ? W.seeds.carts : W.seeds.wheels).push([a + (c - a) * .15, b + (d - b) * .15]); });
   for (const lb of M.labels) if (/Community Center|Golf|Sports Park/.test(lb.n)) W.seeds.carts.push([lb.x + 14, lb.z + 10], [lb.x + 17, lb.z + 10]);
   // kayaks rest on the shore of the bigger lakes and along the creek
