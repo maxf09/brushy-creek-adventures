@@ -4,12 +4,14 @@ import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './wo
 import { TOTAL, HINTS } from './things.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
+import { initTrail } from './trail.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
 import { initTreasures } from './treasures.js';
+import { initBirdQuiz } from './birds.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
@@ -156,6 +158,7 @@ $('map').onkeydown = e => {
   if (!e.repeat) openPanel('mapPanel');
 };
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
+initBirdQuiz(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
@@ -360,6 +363,7 @@ const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefau
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
 // ---------- main loop ----------
+let updateTrail;
 const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN = 0, slow = 0; const seen = new Set(), mctx = $('map').getContext('2d');
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
@@ -390,7 +394,7 @@ function loop() {
   if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) drawMinimap(mctx, me, at);
+  if (playing && frame % 3 === 0) { updateTrail?.(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
   // step graphics down automatically on slower tablets
   fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
@@ -406,6 +410,7 @@ function loop() {
     $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
     updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
     initCab({ W, places: PLACES, getPin: () => pin });
+    updateTrail = initTrail(scene, resetControls);
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld };
     renderer.setAnimationLoop(loop);
   } catch (err) { console.error(err); $('loadmsg').textContent = "The map didn't load. Check the connection and reload the page."; }
