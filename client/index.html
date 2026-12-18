@@ -84,6 +84,57 @@
 </div>
 
 <div id="hop"><div><canvas width="640" height="400"></canvas><p></p><span>Play a mini game while you ride!</span></div></div>
+<dialog id="duckMath" aria-labelledby="duckTitle" aria-describedby="duckGoal">
+  <header>
+    <h2 id="duckTitle">Duckling math</h2>
+    <span id="duckRound"></span>
+    <button id="duckClose" aria-label="Back to the classroom">×</button>
+  </header>
+  <div class="pondBody">
+    <button id="duckPond" aria-label="Add a duckling to the pond">
+      <svg viewBox="0 0 480 210" aria-hidden="true">
+        <defs>
+          <g id="duckRipple" fill="none" stroke="#b7f4ef" stroke-width="3" stroke-linecap="round">
+            <path d="M21 49q9 5 18 0m9 5q8 4 16 0"/>
+          </g>
+          <g id="duckRing">
+            <ellipse cx="45" cy="41" rx="31" ry="22" fill="#278cad" stroke="#fffcd2" stroke-width="4" stroke-dasharray="9 5"/>
+            <path d="M36 41h18m-9-9v18" fill="none" stroke="#fffcd2" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <g id="duckling">
+            <ellipse cx="43" cy="59" rx="36" ry="7" fill="#2797aa"/>
+            <g stroke="#57361e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path fill="currentColor" d="M59 33Q73 38 77 28Q84 60 48 61Q11 62 17 39Q3 30 11 14C23-9 61 1 54 25Z"/>
+              <path fill="#ff9121" d="M16 22Q8 26 3 23Q5 35 17 31Z"/>
+              <path fill="#ee9b2e" fill-opacity=".45" d="M35 42Q37 33 52 40Q61 44 65 40Q56 59 36 49"/>
+            </g>
+            <circle cx="25" cy="20" r="4" fill="#2d2e33"/><circle cx="24" cy="19" r="1.2" fill="#fff"/>
+            <ellipse cx="34" cy="28" rx="6" ry="3.5" fill="#fc8667"/>
+            <path d="M11 60q9 5 20 0m19 4q10 4 23-3" fill="none" stroke="#e1ffff" stroke-width="3" stroke-linecap="round"/>
+          </g>
+        </defs>
+        <path fill="#a7ebff" d="M0 0h480v210H0z"/>
+        <circle cx="358" cy="34" r="26" fill="#fff3ac"/>
+        <path fill="#5dbf88" d="M0 41Q65-8 141 27T280 39T423 30T480 11V62H0Z"/>
+        <path fill="#228d69" d="M0 17Q29 13 38 34Q66 14 85 43L208 52H0ZM381 51Q396 26 430 35Q455 6 480 19V55Z"/>
+        <path fill="#58d2df" d="M0 48Q128 53 282 46T480 49V210H0Z"/>
+        <path fill="#40bed6" d="M0 132Q140 113 253 125T480 118V210H0Z"/>
+        <path d="M117 21q9-3 17 5q6-9 17-9m11 10q7-4 13 2q5-8 12-7" fill="none" stroke="#186778" stroke-width="3" stroke-linecap="round"/>
+        <g id="duckGroup"></g>
+      </svg>
+    </button>
+    <div class="pondSteps">
+      <h3 id="duckGoal" tabindex="-1"></h3>
+      <div class="duckControls">
+        <button id="duckMinus" aria-label="Remove one duckling">−</button>
+        <output id="duckSum"></output>
+        <button id="duckPlus" aria-label="Add one duckling">+</button>
+      </div>
+      <p id="duckClue" role="status"></p>
+      <button id="duckCheck"></button>
+    </div>
+  </div>
+</dialog>
 <div id="cab" hidden></div>
 <div id="emoteMenu" class="menu" hidden></div>
 <div id="packMenu" class="menu" hidden>

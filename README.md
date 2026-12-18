@@ -34,10 +34,14 @@ Things to try:
 - Swim in the lake and the creek: you float on top with your head and backpack showing. Find the diving gear (a red bag at the end of the fishing dock in Brushy Creek Lake Park) and the Jump button becomes Dive: under the water there are fish, water weeds, rocks, the odd treasure chest and six things to do.
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
 - Tap **Backpack → Treasures** for six illustrated keepsakes. Tap a mystery shape to see a clue and grab the right tool. Try the binoculars first, then tap **Look for birds**. Your first valid bird search, bug hunt and dig always find something. Past discoveries in your scrapbook count too.
+- Play Bird Detective: tap **Backpack → Bird quiz**, compare three pictures and pick the bird that matches the clue. Ask for a hint, try again, and learn a fact about each of the six birds.
+- Follow the treasure trail: tap the map, then **Treasure trail**, for three picture clues around the lake. A compass shows how far the next chest is; walk up to it for the dock key, the splash crystal and the golden acorn.
+- Watch the sunset: tap the gear, then **Sky → Sunset**, for a peach and violet sky, a warm glow across the lake and fireflies over the grass. Each player picks their own sky, and Day is always one tap away.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
 - Go inside: walk up to the door of the grocery store, a fire station, a school, a community center or a restaurant and tap "Go inside". Fill a shopping list and pay at the checkout, slide down the fire pole, play the xylophone, pick a lunch, shoot hoops, play ping-pong, make a pizza or put a song on the jukebox.
+- Nothing stays lost: a bike, car, bus, kayak or ball left far from where it lives goes back there after a few minutes with nobody near it (sooner if it is stuck in water or a wall), and cabs never park on top of another vehicle.
 - Call a Cybercab from the Backpack ("🚕 Call a Cybercab"): a free cab drives to the street nearest you and waits.
 - Drive the school buses parked at the schools and the fire trucks at the fire stations. They are big and slow, and the horn is gentle.
 - Ride together online: walk up to a friend's Cybercab, car, bus or fire truck and tap "Ride with …". A Cybercab takes one friend (whoever got in first picks where it goes); cars, buses and fire trucks take four friends plus the driver.

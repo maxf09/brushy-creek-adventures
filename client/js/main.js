@@ -6,7 +6,7 @@ import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrail } from './trail.js';
 import { prepRoutes } from './roads.js';
-import { initIndoor, mapAt } from './indoor.js';
+import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
@@ -16,7 +16,9 @@ import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
+import { initSums } from './sums.js';
 import { hyp, clamp, angDiff } from './util.js';
+import { initAtlas } from './atlas.js';
 
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -151,7 +153,7 @@ function retry() { if (retries++ > 6) return; setTimeout(async () => { const r =
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
 
 // ---------- panels ----------
-function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(); if (id === 'codePanel') G.onPlayers(); }
+function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(true); if (id === 'codePanel') G.onPlayers(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.overlay').hidden = true; };
 $('friendsPill').onclick = () => openPanel('codePanel'); $('map').onclick = () => openPanel('mapPanel'); $('gear').onclick = () => openPanel('settings');
 $('map').tabIndex = 0;
@@ -166,7 +168,29 @@ initBirdQuiz(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
-ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${it.icon}</b>`; b.append(it.label); if (!i) b.classList.add('on'); b.onclick = () => { setItem(i); for (const c of $('items').children) c.classList.remove('on'); b.classList.add('on'); $('packMenu').hidden = true; if (i === 1) G.toast('Run or ride to make your kite climb!'); if (i === 2) G.toast('Stand by the water and tap “Cast line”.'); if (i === 8) G.toast('Draw anywhere. Pavement works best.'); if (i === 14) G.toast('Face an open space and throw.'); if (i === 6) G.toast('Stand on the grass and tap “Catch a bug”.'); if (i === 7) G.toast('Look for birds outside. Different ones live by the water.'); }; $('items').append(b); });
+const itemHints = {
+  1: 'Run or ride to make your kite climb!',
+  2: 'Stand by the water and tap “Cast line”.',
+  6: 'Stand on the grass and tap “Catch a bug”.',
+  7: 'Look for birds outside. Different ones live by the water.',
+  8: 'Draw anywhere. Pavement works best.',
+  14: 'Jump and throw to fly farther!',
+};
+ITEMS.forEach((it, i) => {
+  const b = document.createElement('button'), icon = document.createElement('b');
+  icon.textContent = it.icon;
+  b.append(icon, it.label);
+  if (!i) b.classList.add('on');
+  b.onclick = () => {
+    setItem(i);
+    // A quick tap or E press must use the new tool even before the next HUD update.
+    refreshAction();
+    for (const c of $('items').children) c.classList.toggle('on', c === b);
+    $('packMenu').hidden = true;
+    if (itemHints[i]) G.toast(itemHints[i]);
+  };
+  $('items').append(b);
+});
 $('emoteBtn').onclick = () => { $('packMenu').hidden = true; $('emoteMenu').hidden = !$('emoteMenu').hidden; };
 $('packBtn').onclick = () => {
   $('emoteMenu').hidden = true;
@@ -221,41 +245,56 @@ $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hid
 $('leave').onclick = () => location.reload();
 // tap the big map to drop a pin, then "Go to my pin" takes you there
 let pin = null;
-$('bigMap').addEventListener('pointerdown', e => { const cv = $('bigMap'), mm = W.minimap, r = cv.getBoundingClientRect(), k = cv.width / mm.canvas.width * mm.MS, x = (e.clientX - r.left) * cv.width / r.width / k + W.grid.GX, z = (e.clientY - r.top) * cv.height / r.height / k + W.grid.GZ, B = W.BOUNDS;
-  if (x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) { G.toast('That spot is outside the play area.'); return; } pin = { x, z }; G.sfx('pop'); drawBigMap(); });
 // Indoor rooms sit beyond the outdoor map. Never draw or travel to their raw coordinates.
 function onMap(x, z, margin = 0) {
   return Number.isFinite(x) && Number.isFinite(z) && x >= BOUNDS[0] + margin && x <= BOUNDS[2] - margin
     && z >= BOUNDS[1] + margin && z <= BOUNDS[3] - margin;
 }
-// Size pins and labels in displayed pixels, even when the world map shrinks
-// from 1200 pixels to the width of a phone. Keep names inside its edges.
-function paintMap() {
-  const mm = W.minimap, cv = $('bigMap'), c = cv.getContext('2d'), s = cv.width / mm.canvas.width;
-  cv.height = Math.round(mm.canvas.height * s);
-  c.drawImage(mm.canvas, 0, 0, cv.width, cv.height);
-  const unit = cv.width / cv.clientWidth;
-  c.font = `800 ${13 * unit}px system-ui`;
-  c.lineJoin = 'round'; c.textBaseline = 'middle';
-  const dot = (x, z, col, name) => {
-    const px = mm.X(x) * s, pz = mm.Z(z) * s;
-    c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2 * unit;
-    c.beginPath(); c.arc(px, pz, 6 * unit, 0, 2 * Math.PI); c.fill(); c.stroke();
-    const width = c.measureText(name).width;
-    const tx = px + width + 14 * unit > cv.width ? px - width - 10 * unit : px + 10 * unit;
-    const ty = clamp(pz, 12 * unit, cv.height - 12 * unit);
-    c.lineWidth = 4 * unit; c.strokeText(name, tx, ty);
-    c.fillStyle = '#17384a'; c.fillText(name, tx, ty);
-  };
-  for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) dot(o.x, o.z, '#6240b2', o.name);
-  const at = mapAt();
-  dot(at.x, at.z, '#e4481b', 'You');
-  if (pin) dot(pin.x, pin.z, '#145ebe', 'Pin');
+// Tapping the map canvas can leave focus on the page body.
+document.addEventListener('keydown', e => {
+  if ($('mapPanel').hidden || document.querySelector('dialog[open]')) return;
+  e.stopPropagation();
+  if (e.key === 'Escape') {
+    $('mapPanel').hidden = true;
+    $('map').focus();
+  }
+});
+const paintMap = initAtlas($('bigMap'), W, mapAt,
+  () => [...G.others.values()].filter(o => o.has && onMap(o.x, o.z)),
+  point => {
+    if (!onMap(point.x, point.z, 10)) return G.toast('That spot is outside the play area.');
+    pin = point;
+    G.sfx('pop');
+    drawBigMap();
+  });
+function visit(point) {
+  const d = W.doors.get(point.n);
+  teleport(d ? d[0] : point.x, d ? d[1] : point.z);
+  // Generic travel keeps clear of buildings. For a known entrance, finish
+  // on the outdoor step so the next action is Go inside.
+  const door = W.entries.find(e => e.n === point.n);
+  if (door && onMap(door.ox, door.oz) && [0, 3].includes(cell(door.ox, door.oz))) standAtDoor(door, true);
+  $('mapPanel').hidden = true;
+  G.toast(point.n ? 'Welcome to ' + point.n + '!' : 'Here you are!');
 }
-addEventListener('resize', () => { if (!$('mapPanel').hidden) paintMap(); });
-function drawBigMap() {
-  paintMap();
-  const pl = $('places'); pl.textContent = ''; { const b = document.createElement('button'); b.className = 'pin'; b.textContent = pin ? '📍 Go to my pin' : '📍 Tap the map to drop a pin'; b.disabled = !pin; b.onclick = () => { teleport(pin.x, pin.z); pin = null; $('mapPanel').hidden = true; G.toast('Here you are!'); }; pl.append(b); } for (const n of PLACES) { const l = W.labels.find(v => v.n === n); if (!l) continue; const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const d = W.doors.get(n); teleport(d ? d[0] : l.x, d ? d[1] : l.z); $('mapPanel').hidden = true; G.toast('Welcome to ' + n + '!'); }; pl.append(b); }
+function drawBigMap(reset = false) {
+  paintMap(pin, reset);
+  $('mapPanel').querySelector('.side').scrollTop = 0;
+  const pl = $('places');
+  const go = document.createElement('button');
+  go.className = 'pin';
+  go.textContent = pin ? '📍 Go to my pin' : '📍 Tap a spot or name to pin it';
+  go.disabled = !pin;
+  go.onclick = () => { visit(pin); pin = null; };
+  pl.replaceChildren(go);
+  for (const name of PLACES) {
+    const point = W.labels.find(l => l.n === name);
+    if (!point) continue;
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.onclick = () => visit(point);
+    pl.append(button);
+  }
   const fl = $('friendList'); fl.textContent = ''; if (!G.others.size) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = online ? 'Nobody else is online right now.' : 'You are playing alone.'; fl.append(p); }
   for (const o of G.others.values()) {
     const b = document.createElement('button'); b.textContent = o.name;
@@ -314,7 +353,15 @@ function drawMinimap(c, me, at) {
 
 // ---------- controls ----------
 const keys = {}, joy = { x: 0, y: 0, id: null }, joyEl = $('joy'), knob = $('knob');
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = true; if (!playing) return; if (e.code === 'Space') { G.input.jump = true; e.preventDefault(); } if (e.code === 'KeyE' && !e.repeat) doAction(); if (e.code === 'KeyM' && !e.repeat) openPanel('mapPanel'); });
+addEventListener('keydown', e => {
+  // A disabled button can move focus to the body while a dialog is still open.
+  if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
+  keys[e.code] = true;
+  if (!playing) return;
+  if (e.code === 'Space') { G.input.jump = true; e.preventDefault(); }
+  if (e.code === 'KeyE' && !e.repeat) doAction();
+  if (e.code === 'KeyM' && !e.repeat) openPanel('mapPanel');
+});
 addEventListener('keyup', e => { keys[e.code] = false; });
 // Grab anywhere on the thumb pad without drifting. Press a rim arrow for
 // immediate movement. Only the finger that started the drag can steer or stop.
@@ -362,7 +409,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) reset
 matchMedia('(orientation: portrait)').addEventListener('change', resetControls);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 4.5, 18); e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
-let camDist = 8.5, action = null; function doAction() { if (action) action.fn(); }
+G.solveSum = initSums(resetControls, G.sfx);
+let camDist = 8.5, action = null;
+function refreshAction() {
+  action = currentAction();
+  const button = $('act');
+  if (button.textContent !== action.label) button.textContent = action.label;
+  button.classList.toggle('hot', !!action.hot);
+}
+function doAction() { if (action) action.fn(); }
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
@@ -395,11 +450,16 @@ function loop() {
   if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
-  if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
+  if (playing && frame % 8 === 0) {
+    refreshAction();
+    const label = G.jumpLabel || 'Jump', button = $('jump');
+    if (button.textContent !== label) button.textContent = label;
+  }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
   if (playing && frame % 3 === 0) { updateTrail?.(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
+  G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
   fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
 }

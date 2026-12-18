@@ -1,6 +1,7 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
-import { Acc, C, appendExtrude, blob } from './geo.js';
+import { Acc, C, appendExtrude, blob, cyl } from './geo.js';
+import { poseStringToy } from './stringtoys.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const SKIN = [0xf5c49c, 0xe0a878, 0xb9794c, 0x8a5633, 0xffd9b8];
@@ -56,7 +57,7 @@ function trailPack() {
 export function makeKid(look = {}, grown = false) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g); if (grown) root.scale.set(1.12, 1.3, 1.12);
   const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
-  const u = root.userData = { inner: g, legs: [], arms: [], look };
+  const u = root.userData = { inner: g, legs: [], arms: [], look, skin };
   for (const s of [-1, 1]) {
     const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.1, .26), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
     const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
@@ -80,9 +81,16 @@ export function makeKid(look = {}, grown = false) {
 }
 // anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
 export function poseKid(k, anim, t, speed = 0) {
-  const u = k.userData, g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
+  const u = k.userData, amt = Math.min(1, speed / 4);
+  poseBody(u, anim, t, amt);
+  if (u.palm) u.palm.visible = false;
+  if (u.gesture) poseGesture(u, anim, t, amt);
+}
+
+function poseBody(u, anim, t, amt) {
+  const g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
   g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
-  const amt = Math.min(1, speed / 4), ph = t * 9;
+  const ph = t * 9;
   switch (anim) {
     // swimming: flat on the water with head, back and backpack showing, arms pulling one after the other, legs kicking
     case 2: g.rotation.x = 1.28; g.position.y = -.2 + Math.sin(t * 2.4) * .035; g.rotation.z = Math.sin(t * 5) * .1; a0.rotation.x = -2.5 + Math.sin(t * 5) * 1.1; a1.rotation.x = -2.5 - Math.sin(t * 5) * 1.1; l0.rotation.x = Math.sin(t * 9) * .45; l1.rotation.x = -Math.sin(t * 9) * .45; u.head.rotation.x = -1; break;
@@ -95,7 +103,8 @@ export function poseKid(k, anim, t, speed = 0) {
     case 7: g.position.y = Math.abs(Math.sin(t * 7)) * .3; a0.rotation.z = -2.7; a1.rotation.z = 2.7; break;
     case 8: g.rotation.x = .45; a0.rotation.x = a1.rotation.x = -1.2 + Math.sin(t * 9) * .5; break;
     case 10: l0.rotation.x = l1.rotation.x = -1.5; g.position.y = -.3; a0.rotation.x = -1.2 + Math.sin(t * 4) * .5; a1.rotation.x = -1.2 - Math.sin(t * 4) * .5; break;
-    case 11: a1.rotation.x = -1.3; break;
+    case 11: a1.rotation.set(-1.18, .58, -.16); break;
+    case 30: a1.rotation.set(-1.4, 0, .42); break; // toss seeds
     case 12: g.rotation.y = t * 9; a0.rotation.z = -1.4; a1.rotation.z = 1.4; break;                                   // spin
     case 13: g.rotation.x = -1.5; g.position.set(0, .28, .5); a0.rotation.z = -1.2; a1.rotation.z = 1.2; break;         // lie down
     case 14: { const s = Math.abs(Math.sin(t * 6)); g.position.y = s * .25; a0.rotation.z = -.3 - s * 2.3; a1.rotation.z = .3 + s * 2.3; l0.rotation.z = -s * .45; l1.rotation.z = s * .45; break; }
@@ -104,6 +113,89 @@ export function poseKid(k, anim, t, speed = 0) {
     case 17: { const a = t * 6; g.rotation.z = a; g.position.set(.9 * Math.sin(a), .9 - .9 * Math.cos(a), 0); a0.rotation.z = -2.8; a1.rotation.z = 2.8; l0.rotation.z = -.5; l1.rotation.z = .5; break; }
     default: l0.rotation.x = Math.sin(ph) * .8 * amt; l1.rotation.x = -Math.sin(ph) * .8 * amt; a0.rotation.x = -Math.sin(ph) * .6 * amt; a1.rotation.x = Math.sin(ph) * .6 * amt; g.position.y = Math.abs(Math.sin(ph)) * .05 * amt; if (!amt) g.position.y = Math.sin(t * 2) * .01;
   }
+  poseStringToy(u, anim, t);
+}
+
+// Add a mitten and wristband only for explorers who use a phrase. The
+// opposite arm stays available for a fishing rod, net or shovel.
+function makePalm(u) {
+  const palm = new THREE.Group();
+  palm.position.y = -.35;
+  add(cylg(.095, .095, .075), lam(0xffb523), 0, 0, 0, palm);
+  add(sph(.11, 12, 8), u.skin, 0, -.14, 0, palm).scale.set(1, 1.28, .72);
+  add(cap(.048, .06), u.skin, -.10, -.10, .02, palm).rotation.z = -.62;
+  u.arms[0].add(palm);
+  return palm;
+}
+
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+function poseGesture(u, anim, t, moving) {
+  const age = t - u.gesture.start, duration = 2.35;
+  // Leave rides, swimming and full-body tricks in charge of their poses.
+  if (age >= duration) { u.gesture = null; return; }
+  if (anim) return;
+  const arm = u.arms[0];
+  const palm = u.palm ??= makePalm(u);
+  const ease = THREE.MathUtils.smoothstep(Math.min(age, duration - age), 0, .29);
+  const calm = reducedMotion?.matches;
+  const beat = calm ? 0 : Math.sin((age - .28) * Math.PI * 3);
+  palm.visible = true;
+  palm.scale.setScalar(ease);
+  palm.rotation.set(0, 0, 0);
+  const turn = ease * (1 - moving) * (calm ? .45 : 1);
+  let lift = 0, spread = 0;
+  switch (u.gesture.name) {
+    case 'hello':
+      spread = 2.26 + beat * .28;
+      palm.rotation.z = -beat * .34;
+      u.head.rotation.z = -.14 * ease;
+      u.inner.rotation.z = -.09 * turn;
+      break;
+    case 'beckon':
+      // Look back, reach out, then curl the hand toward the shoulder.
+      u.inner.rotation.y = -1.14 * turn;
+      u.head.rotation.y = -1.17 * ease;
+      spread = 1.76 + .57 * beat;
+      lift = .68;
+      palm.rotation.z = -.82 * (1 + beat);
+      break;
+    case 'point':
+      u.head.rotation.y = -.85 * ease;
+      spread = 1.79 + .08 * beat;
+      lift = -.24;
+      break;
+    case 'ready':
+      // Take a few eager strides in place until the player starts moving.
+      u.inner.rotation.y = -.85 * turn;
+      u.inner.rotateX(.22 * turn);
+      u.inner.position.y += .09 * Math.abs(beat) * turn;
+      u.head.rotation.x = -.18 * ease;
+      u.legs[0].rotation.x += .68 * beat * turn;
+      u.legs[1].rotation.x -= .68 * beat * turn;
+      lift = -.45 - .91 * beat;
+      spread = .42;
+      u.arms[1].rotation.x += .88 * beat * turn;
+      break;
+    case 'bow': {
+      // Bend from the hips, with both shoes planted.
+      const yaw = -1.56 * turn, dip = turn * (calm ? .34 : .55 * Math.sin(age * Math.PI / duration));
+      const hip = u.legs[0].position.y;
+      u.inner.rotation.y = yaw;
+      u.inner.rotateX(dip);
+      u.inner.position.x -= hip * Math.sin(dip) * Math.sin(yaw);
+      u.inner.position.z -= hip * Math.sin(dip) * Math.cos(yaw);
+      u.inner.position.y += hip * (1 - Math.cos(dip));
+      for (const leg of u.legs) leg.rotation.x -= dip;
+      u.head.rotation.x = .21 * ease;
+      u.head.rotation.y = -.52 * turn;
+      lift = -1.64;
+      spread = -.48;
+      palm.rotation.z = .92;
+      break;
+    }
+  }
+  arm.rotation.x += (lift - arm.rotation.x) * ease;
+  arm.rotation.z += (-spread - arm.rotation.z) * ease;
 }
 
 // ---------- vehicles ----------
@@ -192,9 +284,22 @@ export function makeBall(kind) {                       // 0 soccer, 1 basketball
 }
 export function makeCar(n) { const g = new THREE.Group(); tesla(g, n % 4 === 3 ? 'cab' : 'car', n); return g; }
 export function makeDuck(n) {
-  const g = new THREE.Group(), body = lam(n % 3 ? 0xfff6dc : n % 2 ? 0x8a6a48 : 0xffd23f);
-  add(sph(1, 14, 10), body, 0, .2, 0, g).scale.set(.24, .24, .34); add(sph(.15, 12, 10), n % 3 === 1 ? lam(0x1f6a4a) : body, 0, .46, .26, g); add(geo('beak', () => new THREE.ConeGeometry(.06, .16, 8)), lam(0xff8a1c), 0, .44, .44, g).rotation.x = Math.PI / 2;
-  return g;
+  const shape = geo('duck' + n % 3, () => {
+    const a = new Acc(), mallard = n % 3 === 1;
+    const body = C(mallard ? 0xb77d4e : n % 3 ? 0xfffbea : 0xffd027);
+    const white = C(0xfffbea), eye = C(0x102338);
+    blob(a, 0, .21, 0, .29, .235, .38, body, 12);
+    blob(a, 0, .28, -.31, .13, .12, .19, body);
+    blob(a, 0, .49, .24, .21, .21, .21, mallard ? C(0x09705b) : body, 12);
+    blob(a, 0, .455, .445, .135, .055, .12, C(0xff841a), 10);
+    for (const side of [-1, 1]) {
+      blob(a, side * .243, .24, -.04, .085, .135, .22, mallard ? C(0x355779) : C(0xffe091));
+      blob(a, side * .14, .53, .385, .048, .061, .045, eye);
+      blob(a, side * .165, .55, .41, .015, .018, .014, white, 5);
+    }
+    return a.geometry();
+  });
+  return new THREE.Mesh(shape, packMaterial);
 }
 export function makeDog(n = 0) {
   const g = new THREE.Group(), fur = lam([0xc98a4a, 0xf4ecd8, 0x4a3a2e, 0xd9b27a][n % 4]), dark = lam(0x2a2019), u = g.userData = { legs: [] };
@@ -203,12 +308,21 @@ export function makeDog(n = 0) {
   const tail = new THREE.Group(); tail.position.set(0, .52, -.34); add(cap(.035, .22), fur, 0, .1, -.08, tail).rotation.x = -.7; g.add(tail); u.tail = tail; add(tor(.17, .025), lam(0xe2392f), 0, .54, .3, g).rotation.x = 1.2;
   return g;
 }
-export function makeKite(n = 0) {
-  const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, 1.1); s.lineTo(.75, 0); s.lineTo(0, -1.4); s.lineTo(-.75, 0); s.closePath();
-  const m = new THREE.Mesh(geo('kite', () => new THREE.ShapeGeometry(s)), new THREE.MeshLambertMaterial({ color: VCOL[(n + 4) % VCOL.length], side: THREE.DoubleSide })); g.add(m);
-  for (let i = 1; i < 6; i++) { const t = new THREE.Mesh(geo('ktail', () => new THREE.PlaneGeometry(.35, .22)), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffd23f : 0x3fb8ff, side: THREE.DoubleSide })); t.position.set(Math.sin(i) * .15, -1.4 - i * .5, 0); g.add(t); }
-  return g;
+export { makeKite } from './kite.js';
+
+export function makeRod() {
+  const shape = geo('fishingRod', () => {
+    const a = new Acc(), navy = C(0x153451), gold = C(0xffc234), red = C(0xff4831);
+    cyl(a, 0, -.24, 0, .06, .053, .53, navy);
+    cyl(a, 0, .26, 0, .048, .022, 2.14, red);
+    for (const y of [-.22, .22, .85, 1.55, 2.29]) cyl(a, 0, y, 0, .06, .06, .085, gold);
+    blob(a, 0, .25, .09, .09, .15, .15, navy);
+    for (const side of [-1, 1]) blob(a, side * .08, .25, .09, .034, .11, .11, gold);
+    return a.geometry();
+  });
+  const rod = new THREE.Mesh(shape, packMaterial);
+  rod.rotation.x = .95;
+  return rod;
 }
-export function makeRod() { const g = new THREE.Group(); add(cylg(.015, .03, 2.4, 6), lam(0x6b4423), 0, 1.2, 0, g); g.rotation.x = .9; return g; }
-export function makeNet() { const g = new THREE.Group(); add(cylg(.02, .02, 1.3, 6), lam(0x8a5d3b), 0, .65, 0, g); add(tor(.24, .02), lam(0xffffff), 0, 1.5, 0, g); add(sph(.22, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .45 }), 0, 1.5, -.12, g).scale.set(1, 1, .8); g.rotation.x = .7; return g; }
-export function makeShovel() { const g = new THREE.Group(); add(cylg(.03, .03, 1.1, 6), lam(0x8a5d3b), 0, .55, 0, g); add(bx(.26, .32, .04), lam(0x9aa0a8), 0, -.1, 0, g); return g; }
+
+export { gardenTool } from './garden.js';

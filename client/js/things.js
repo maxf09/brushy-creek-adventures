@@ -74,7 +74,7 @@ export const THINGS = {
     ['Sit in the driver\'s seat', '🚌', 3, 'Next stop: the playground!'],
     ['Sing the bus song', '🎶', 5, 'The wheels on the bus go round and round…']] },
   bell: { where: 'at a school or church door', list: [
-    ['Draw with chalk', '🖍️', 8, 'A hopscotch grid and a big yellow sun.'],
+    ['Draw with chalk', '🖍️', 8, 'A sunny drawing! Walk across it to smudge it.', 'chalk'],
     ['Play four square', '🟦', 14, 'You are in the king square!'],
     ['Do show and tell', '🧸', 6, 'Everyone loved your shiny rock.'],
     ['Listen to the music', '🎵', 0, 'Somebody inside is practising a song.']] },
@@ -131,7 +131,7 @@ export const THINGS = {
     ['Splash!', '💦', 14, 'The ducks are not impressed.', 'splash']] },
   dive: { where: 'diving in the lake with the diving gear', list: [
     ['Look for treasure', '🪙', 0, 'A shiny old coin in the sand! You leave it for the next diver.'],
-    ['Follow a fish', '🐟', 0, 'A little sunfish lets you swim right beside it.'],
+    ['Follow a fish', '🐟', 0, 'A golden sunfish will swim with you until you surface!', 'sunfish'],
     ['Touch the bottom', '🖐️', 0, 'Soft, squishy sand. A crawdad scoots away backwards.'],
     ['Say hello to a turtle', '🐢', 6, 'The turtle blinks slowly. That means hello.'],
     ['Blow a bubble ring', '🫧', 0, 'A wobbly ring of bubbles floats up to the top.', 'bubbles'],
@@ -214,7 +214,7 @@ export const THINGS = {
     ['Set the long table', '🍽️', 8, 'A place for everybody.']] },
   in_board: { where: 'at the whiteboard in a school', list: [
     ['Draw on the whiteboard', '🖍️', 6, 'A longhorn with a party hat.'],
-    ['Solve a sum', '➕', 0, 'Seven plus eight is fifteen.'],
+    ['Solve a sum', '➕', 0, 'You brought the ducklings together!', 'sum'],
     ['Write your name', '✏️', 6, 'In your very best letters.']] },
   in_library: { where: 'in a school library', list: [
     ['Read a picture book', '📖', 3, 'The one about the armadillo who learns to swim.'],
