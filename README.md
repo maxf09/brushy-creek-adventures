@@ -18,6 +18,7 @@ Pick how your explorer looks, type a name, then choose **Play alone** or **Play 
 | | Tablet | Keyboard |
 |---|---|---|
 | Move | Drag the left stick or hold an arrow | WASD or arrow keys |
+| Run at 2× speed on foot outdoors | Hold the top arrow for about a second | Hold W or ↑ for about a second |
 | Look around | Drag outside the stick | Drag with the mouse |
 | Zoom | Pinch | Mouse wheel |
 | Action (ride, sit, cast, dig…) | Big orange button | E |

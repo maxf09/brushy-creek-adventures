@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { startTune, poseBreathToy, BUBBLE_LIMIT, soapFilm } from './breath.js';
 import { LOOP, LOOP_TIME, launchKite, flyKite } from './kite.js';
+import { FOOT, RUN_DELAY, runTime } from './sprint.js';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { removeDrawing, removeKite, removeThrow } from './effects.js';
@@ -46,7 +47,7 @@ const firstTry = kind => !DISCOVERIES[kind].some(name => G.journal[name]);
 const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], lunch: ['Chicken Taco', 'Mac and Cheese', 'Cheese Quesadilla', 'Turkey Sandwich', 'Bean Burrito', 'Fruit Cup'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
 const SPOT = { lunch: 'Pick a lunch', sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
 const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'Sparkly Pebble', 'Blue Feather', 'Four Ants Carrying a Crumb', 'Seed Pod', 'Tiny Frog'];
-const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
+const SWIM = 2.6, B = BOUNDS;
 
 const progress = loadProgress();
 export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
@@ -548,6 +549,7 @@ function blow(p) {
   G.sfx('pop');
 }
 export function teleport(x, z) {
+  G.me.runTime = 0;
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
   if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
   const open = (px, pz) => { const c = cell(px, pz); if (c !== 0 && c !== 3) return false; for (let a = 0; a < 6.28; a += .785) for (const d of [3, 6, 9]) if (cell(px + Math.cos(a) * d, pz + Math.sin(a) * d) === 1) return false; return true; };
@@ -684,6 +686,7 @@ function bump() {
 function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? destinationCode(me.auto.name) : 0] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
+  if (me.slide || me.ride) me.runTime = 0;
   if (me.slide) {                                             // climb the ladder, then whoosh down
     if (me.emote?.toy) me.emote = null;
     const q = me.slide, s = q.s; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / 1.1, 0, 1);
@@ -697,6 +700,8 @@ function updateMe(dt) {
   if (me.fish && mag > .3) stopFishing();
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
   const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
+  me.runTime = runTime(me, inp, G.in, swimming, dt);
+  if (me.runTime === RUN_DELAY) mag *= 2;  // use the usual acceleration and braking
   if (!swimming || !me.dive) me.sunfish = false;
   if (!swimming) { me.dive = false; me.depth = 0; } else me.depth += ((me.dive ? 2.75 : 0) - me.depth) * Math.min(1, dt * 1.7);      // how far under the water you are
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }
@@ -718,10 +723,16 @@ function updateMe(dt) {
     if (!free && !fits(me.x, me.z, me.h)) me.h = h0;          // do not swing the nose into a wall
     if (v0 > 5 && me.speed < v0 * .6) thud(v0);
   } else {
-    if (canGo(me.x + sx + Math.sign(sx) * pad, me.z)) me.x += sx; else me.speed *= .6;
-    if (canGo(me.x, me.z + sz + Math.sign(sz) * pad)) me.z += sz; else me.speed *= .6;
+    // Keep collision probes close together even on a slow frame at 2×.
+    const steps = !spec && me.speed > FOOT ? Math.max(1, Math.ceil(me.speed * dt / pad)) : 1;
+    for (let i = 0; i < steps; i++) {
+      if (canGo(me.x + sx / steps + Math.sign(sx) * pad, me.z)) me.x += sx / steps; else me.speed *= .6;
+      if (canGo(me.x, me.z + sz / steps + Math.sign(sz) * pad)) me.z += sz / steps; else me.speed *= .6;
+      if (i + 1 < steps) bump();
+    }
   }
   if (!me.sit && !(spec && spec.auto)) bump();
+  if (me.runTime && hyp(me.x - x0, me.z - z0) < 3 * dt) me.runTime = 0;
   if (me.veh) { me.veh.x = me.x; me.veh.z = me.z; me.veh.h = me.h; }
   const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth : c === 3 ? .2 : c === 5 ? .67 : .02;
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (me.veh.type === 'board' || me.veh.type === 'scooter') me.vy = 4.6; } }
@@ -738,7 +749,7 @@ function updateMe(dt) {
     me.emote = null;
   }
   me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
-  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
+  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed, !spec);
   updateMotor(me, G.t, dt);
   poseSmallRide(me, G.t, dt);
   if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
@@ -788,7 +799,7 @@ function updateOthers(dt) {
     if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; if (!ent.holder) ent.holder = o.id; if (ent.model) ent.model.visible = false; }
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
-    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed, !type); setHand(o, o.item);
     if (o.ride && !ent && type) poseMotorSeat(o.model, type);
     updateMotor(o, G.t, dt);
     poseSmallRide(o, G.t, dt);
