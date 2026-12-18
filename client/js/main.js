@@ -15,6 +15,7 @@ import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdQuiz } from './birds.js';
 import { initBuilder } from './builder.js';
+import { initMissions } from './missions.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
@@ -170,6 +171,11 @@ G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !o
 initBirdQuiz(resetControls, G.sfx);
 initBuilder(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
+initMissions(G, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click(), name => {
+  const point = W.labels.find(label => label.n === name);
+  if (point) visit(point);
+  else openPanel('mapPanel');
+});
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
 const itemHints = {

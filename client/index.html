@@ -68,6 +68,9 @@
     </svg>
     <span id="trailDistance"></span>
   </button>
+  <button id="missionGuide" class="pill" hidden>
+    <span id="missionGuideIcon" aria-hidden="true"></span><span id="missionGuideText"></span>
+  </button>
   <div id="tr"><canvas id="map" width="300" height="300" aria-label="Open the map"></canvas><button id="gear" class="round small" aria-label="Settings">⚙︎</button></div>
   <div id="joy" role="group" aria-label="Move with the stick, arrow keys or W A S D">
     <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -145,6 +148,7 @@
   <div class="packActions">
     <button id="callCab">🚕 Call a Cybercab</button>
     <button id="birdQuiz" aria-haspopup="dialog">🪶 Bird quiz</button>
+    <button id="missionBtn" aria-haspopup="dialog">🏅 Missions</button>
     <button id="creekBuilder" aria-haspopup="dialog">
       <svg viewBox="0 0 40 36" width="35" aria-hidden="true">
         <path fill="#ac5824" d="M3 11 20 2l17 9v14l-17 9-17-9z"/>
@@ -166,6 +170,28 @@
     <div class="clue">
       <div aria-live="polite"><strong id="clueTitle"></strong><p id="clueText"></p></div>
       <button id="tryClue"></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="missionBook" aria-labelledby="missionTitle">
+  <header>
+    <button id="missionBack" aria-label="All missions" hidden>‹</button>
+    <h2 id="missionTitle">Adventure Club</h2>
+    <button id="missionClose" aria-label="Close missions">✕</button>
+  </header>
+  <div id="missionScroll">
+    <div id="missionIntro">
+      <p>Pick an adventure. Earn its badge by exploring at your own pace.</p>
+      <strong id="missionCount" role="status"></strong>
+    </div>
+    <div id="missionList"></div>
+    <div id="missionDetail" hidden>
+      <div class="missionHero">
+        <div id="missionHero"></div>
+        <div><h3 id="missionName" tabindex="-1"></h3><p id="missionStory"></p><strong id="missionStepCount" role="status"></strong></div>
+      </div>
+      <button id="missionPin"></button>
+      <ol id="missionSteps"></ol>
     </div>
   </div>
 </dialog>
