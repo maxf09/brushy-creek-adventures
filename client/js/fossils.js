@@ -6,7 +6,7 @@ export const FOSSILS = [
     fact: 'Many ammonites had coiled shells divided into chambers.' },
   { id: 'tooth', name: 'Dinosaur tooth', key: '🪨 Dinosaur tooth study', find: 'Dinosaur Tooth',
     clue: 'It is hard, curved and pointed.',
-    fact: 'Hard parts such as teeth can be preserved in rock long after an animal dies.' },
+    fact: 'Hard parts, like teeth, can turn to stone and last for millions of years.' },
   { id: 'leaf', name: 'Leaf impression', key: '🪨 Leaf impression study',
     clue: 'Look for the outline and little veins.',
     fact: 'A leaf can leave its shape in soft sediment, which may later turn to rock.' },
