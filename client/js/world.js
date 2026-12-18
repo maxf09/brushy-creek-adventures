@@ -378,38 +378,49 @@ export function updateWorld(px, pz, t, force = false) {
   const R = W.quality.radius, cx = Math.floor(px / CH), cz = Math.floor(pz / CH); let todo = null, bd = 1e9;
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const k = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), lod = ring <= 1 ? 1 : 0, c = chunks.get(k); if (!c || c.lod < lod) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, lod, k]; } } }
   for (const [k, c] of chunks) if (Math.abs(c.cx - cx) > R + 1 || Math.abs(c.cz - cz) > R + 1) { dropChunk(c); chunks.delete(k); }
-  if (todo && !force) { if (t - (W._bt || 0) < .1) todo = null; else W._bt = t; }      // one piece of the world at a time, never two frames in a row
-  let n = force ? 99 : 1; while (todo && n-- > 0) { const [x, z, lod, k] = todo; const old = chunks.get(k); if (old) dropChunk(old); chunks.set(k, buildChunk(x, z, lod)); if (!force) break; todo = null; bd = 1e9;
+  // The next piece of the world is built a few milliseconds at a time, so driving never stutters. (force = build everything now.)
+  if (force) { pend = null; W._dl = Infinity; let n = 99; while (todo && n-- > 0) { const g = buildChunk(todo[0], todo[1], todo[2]); let r; do r = g.next(); while (!r.done); install(todo[3], r.value); todo = null; bd = 1e9;
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const kk = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), l2 = ring <= 1 ? 1 : 0, c = chunks.get(kk); if (!c || c.lod < l2) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, l2, kk]; } } } }
-  return !todo;
+    return !todo; }
+  if (pend && (Math.abs(pend.x - cx) > R || Math.abs(pend.z - cz) > R)) pend = null;      // left that place before it was finished
+  if (!pend && todo) pend = { x: todo[0], z: todo[1], k: todo[3], gen: buildChunk(todo[0], todo[1], todo[2]) };
+  if (pend) { W._dl = performance.now() + 5; const r = pend.gen.next(); if (r.done) { const c = chunks.get(pend.k); if (!c || c.lod < r.value.lod) install(pend.k, r.value); pend = null; } }
+  return !todo && !pend;
 }
+let pend = null;
+function install(k, c) { const old = chunks.get(k); if (old) dropChunk(old); W.solids.set(k, c.sol); W.scene.add(c.group); chunks.set(k, c); }
 function dropChunk(c) { W.solids.delete(c.cx + ',' + c.cz); W.scene.remove(c.group); c.group.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.tex) o.userData.tex.dispose(); }); }
 
 const SOLID = { lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, tether: .15, library: .3, bed: 1.2, barrel: .5, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
-function buildChunk(cx, cz, lod) {
+// A generator: it pauses (yield) whenever its few milliseconds for this frame are used up.
+function* buildChunk(cx, cz, lod) {
+  const late = () => performance.now() > W._dl;
   const key = cx + ',' + cz, group = new THREE.Group(), acc = new Acc(), R = rng(cx * 73856093 ^ cz * 19349663), x0 = cx * CH, z0 = cz * CH;
   const pk = a => a[Math.floor(R() * a.length)];
   // ----- buildings -----
   const blist = W.bchunks.get(key) || [];
   const boards = [];
-  for (const b of blist) b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod, boards);
+  for (const b of blist) { b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod, boards); if (late()) yield; }
   // ----- props -----
   const signs = [];
-  const sol = []; W.solids.set(key, sol);                     // round things you bump into: x, z, radius
-  for (const pr of W.props.get(key) || []) { if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } }
+  const sol = [];                     // round things you bump into: x, z, radius
+  for (const pr of W.props.get(key) || []) { if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(); if (r < .3) { const s = .35 + R() * .8; blob(acc, sh[i] + (R() - .5) * 5, .15, sh[i + 1] + (R() - .5) * 5, s * 1.4, s * .7, s * 1.1, C(pk([0xd9d2c0, 0xc9c2b0, 0xe6dfcc])), 6); } else if (r < .5 && lod) { const x = sh[i] + (R() - .5) * 3, z = sh[i + 1] + (R() - .5) * 3; for (let k = 0; k < 4; k++) { const hgt = .8 + R() * .8, rx = x + (R() - .5) * 1.2, rz = z + (R() - .5) * 1.2; box(acc, rx, hgt / 2, rz, .05, hgt, .05, R() * 3, C(0x6f9f3a)); if (R() < .5) box(acc, rx, hgt, rz, .11, .3, .11, 0, C(0x6b4423)); } } }
+  yield;
   if (acc.count) { const m = acc.mesh(solidMat); m.castShadow = m.receiveShadow = true; group.add(m); }
+  yield;
   // ----- trees -----
   const pts = [], used = new Set();
   const take = (x, z, kind) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind); };
-  for (const o of W.polyIdx.get(key) || []) { const a = Math.max(o.bb[0], x0), b = Math.max(o.bb[1], z0), c = Math.min(o.bb[2], x0 + CH), d = Math.min(o.bb[3], z0 + CH); if (c <= a || d <= b) continue; const n = Math.min(900, (c - a) * (d - b) / o.per); for (let i = 0; i < n; i++) { const x = a + R() * (c - a), z = b + R() * (d - b); if (pip(o.p, x, z)) take(x, z, 0); } }
+  for (const o of W.polyIdx.get(key) || []) { const a = Math.max(o.bb[0], x0), b = Math.max(o.bb[1], z0), c = Math.min(o.bb[2], x0 + CH), d = Math.min(o.bb[3], z0 + CH); if (c <= a || d <= b) continue; const n = Math.min(900, (c - a) * (d - b) / o.per); for (let i = 0; i < n; i++) { const x = a + R() * (c - a), z = b + R() * (d - b); if (pip(o.p, x, z)) take(x, z, 0); } if (late()) yield; }
   const st = W.streamIdx.get(key); if (st) for (let i = 0; i < st.length; i += 5) for (const sd of [-1, 1]) if (R() < .55) { const off = st[i + 4] / 2 + 5 + R() * 22; take(st[i] - st[i + 3] * off * sd, st[i + 1] + st[i + 2] * off * sd, R() < .3 ? 2 : 0); }
   const oaks = W.oakIdx.get(key); if (oaks) for (let i = 0; i < oaks.length; i += 2) take(oaks[i], oaks[i + 1], 3);
   for (const b of blist) if (!b.big && !b.look) for (let k = 0; k < 2; k++) { const a = R() * 6.28, r = Math.sqrt(b.area) * .55 + 4 + R() * 6; take(b.cx + Math.cos(a) * r, b.cz + Math.sin(a) * r, 1); }
   const mt = W.M.trees; for (let i = 0; i < mt.length; i += 2) take(mt[i], mt[i + 1], 1);
   const nT = pts.length / 3;
+  yield;
   if (nT) {
     const tr = new THREE.InstancedMesh(G.trunk, G.trunkMat, nT), bl = new THREE.InstancedMesh(lod ? G.blobHi : G.blob, G.leafMat, nT * 5), cn = new THREE.InstancedMesh(G.cone, G.coneMat, nT * 3); tr.count = bl.count = cn.count = 0;
     for (let i = 0; i < pts.length; i += 3) { const x = pts[i], z = pts[i + 1], kind = pts[i + 2], s = kind === 3 ? 1.35 + R() * .3 : .8 + R() * .7, ty = R();
@@ -422,10 +433,11 @@ function buildChunk(cx, cz, lod) {
     for (const m of [tr, bl, cn]) { if (!m.count) { m.dispose(); continue; } m.castShadow = true; m.userData.shared = true; m.geometry.userData.shared = true; m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + CH / 2, 5, z0 + CH / 2), CH); m.frustumCulled = true; group.add(m); }
   }
   // ----- street-name blades (one small texture per chunk) -----
+  yield;
   if (signs.length && lod) group.add(signMesh(signs));
+  yield;
   if (boards.length) group.add(boardMesh(boards));
-  W.scene.add(group);
-  return { cx, cz, lod, group };
+  return { cx, cz, lod, group, sol };
 }
 function signMesh(signs) {
   const names = [...new Set(signs.flatMap(s => s.names))], rows = names.length, cv = document.createElement('canvas'); cv.width = 512; cv.height = rows * 64; const c = cv.getContext('2d');

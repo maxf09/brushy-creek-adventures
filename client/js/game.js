@@ -380,22 +380,29 @@ function along(a, d, out) {                                   // the point d met
 }
 function autoStep(dt) {
   const me = G.me, a = me.auto; if (a.wait) return; const left = a.L - a.d;
-  along(a, a.d, _o); along(a, a.d + 12, _q); along(a, a.d + 14 + a.v * 1.3, _r); const h0 = Math.atan2(_o.dx, _o.dz), bend = Math.abs(angDiff(Math.atan2(_q.dx, _q.dz), h0)) + Math.abs(angDiff(Math.atan2(_r.dx, _r.dz), h0));
-  const want = Math.min(a.top / (1 + bend * 2.4), Math.sqrt(6 * Math.max(0, left - 1)) + 1.2); a.v += clamp(want - a.v, -11 * dt, 3.6 * dt); a.d = Math.min(a.L, a.d + a.v * dt);
-  a.i = along(a, a.d, _o); const k = Math.min(1, dt * 5), lx = _o.x - _o.dz * 1.5, lz = _o.z + _o.dx * 1.5; let dodge = false;
+  along(a, a.d, _o); along(a, a.d + 10, _q); along(a, a.d + 12 + a.v * .9, _r); const h0 = Math.atan2(_o.dx, _o.dz), bend = Math.abs(angDiff(Math.atan2(_q.dx, _q.dz), h0)) + Math.abs(angDiff(Math.atan2(_r.dx, _r.dz), h0));
+  let want = Math.min(Math.max(bend > 2 ? 4.5 : 8, a.top / (1 + bend * 1.2)), Math.sqrt(6 * Math.max(0, left - 1)) + 1.2); if (Math.abs(angDiff(h0, me.h)) > .7) want = Math.min(want, a.d < 12 ? .8 : 3);   // facing the wrong way: turn round first
+  a.v += clamp(want - a.v, -11 * dt, 3.6 * dt); a.d = Math.min(a.L, a.d + a.v * dt);
+  a.i = along(a, a.d, _o); along(a, a.d + a.v * .2, _o); const k = Math.min(1, dt * 5);
+  // which way is "the right-hand side" changes smoothly, so the cab does not lurch sideways at a sharp corner
+  { const ta = Math.atan2(_o.dx, _o.dz); if (a.na === undefined) a.na = ta; a.na += clamp(angDiff(ta, a.na), -2.4 * dt, 2.4 * dt); } const sx = -Math.cos(a.na), sz = Math.sin(a.na);
+  const lx = _o.x + sx * 1.5, lz = _o.z + sz * 1.5; let dodge = false;
   const chk = (qx, qz) => { const rx = qx - lx, rz = qz - lz, ahead = rx * _o.dx + rz * _o.dz; if (ahead > -6 && ahead < 16 && Math.abs(-rx * _o.dz + rz * _o.dx) < 2.4) dodge = true; };
   for (const e of bigEnts) if (!e.holder && e !== me.veh && Math.abs(e.x - lx) < 18 && Math.abs(e.z - lz) < 18) chk(e.x, e.z); for (const c of cars) if (c.r && c.fx * _o.dx + c.fz * _o.dz > 0 && c.v < 2) chk(c.x, c.z);
-  a.off += ((dodge ? -1.7 : left < 24 ? 2.5 : 1.5) - a.off) * Math.min(1, dt * 1.6);
-  const nx = me.x + (_o.x - _o.dz * a.off - me.x) * k, nz = me.z + (_o.z + _o.dx * a.off - me.z) * k; if (Number.isFinite(nx + nz)) { me.x = nx; me.z = nz; }
-  along(a, a.d + 5, _q); const ax = _q.x - _q.dz * a.off - me.x, az = _q.z + _q.dx * a.off - me.z; me.h += angDiff(hyp(ax, az) > 1.5 ? Math.atan2(ax, az) : h0, me.h) * Math.min(1, dt * 4.5);
+  a.off += ((dodge ? -1.7 : left < 24 ? 2.5 : 1.5) - a.off) * Math.min(1, dt * 1.6) * Math.min(1, a.v / 6);      // it only moves sideways as fast as it rolls forward
+  // setting off from the kerb or a parking spot, it merges into its lane over the first 25 m instead of jumping there
+  if (a.ex === undefined) { a.ex = me.x - (_o.x + sx * a.off); a.ez = me.z - (_o.z + sz * a.off); if (hyp(a.ex, a.ez) > 14) a.ex = a.ez = 0; }
+  const f0 = Math.max(0, 1 - a.d / 25), f1 = Math.max(0, 1 - (a.d + 5) / 25), e0 = f0 * f0, e1 = f1 * f1;
+  const nx = me.x + (_o.x + sx * a.off + a.ex * e0 - me.x) * k, nz = me.z + (_o.z + sz * a.off + a.ez * e0 - me.z) * k; if (Number.isFinite(nx + nz)) { me.x = nx; me.z = nz; }
+  along(a, a.d + 5, _q); const ax = _q.x + sx * a.off + a.ex * e1 - me.x, az = _q.z + sz * a.off + a.ez * e1 - me.z; { const cap = (1.8 + a.v * .3) * dt; me.h += clamp(angDiff(hyp(ax, az) > 1.5 ? Math.atan2(ax, az) : h0, me.h) * Math.min(1, dt * 4.5), -cap, cap); }     // a slow cab turns slowly: no spinning on the spot
   if (a.hop && a.d > a.hop[0]) { const to = a.hop[1]; a.hop = null; a.wait = true;
-    const jump = () => { if (me.auto !== a) return; a.d = to; a.i = 0; a.i = along(a, a.d, _o); me.x = _o.x - _o.dz * 1.5; me.z = _o.z + _o.dx * 1.5; me.h = Math.atan2(_o.dx, _o.dz); a.v = 13; a.off = 1.5; G.cam.yaw = me.h + Math.PI; W.tuftAt = [1e9, 1e9]; G.forceWorld = true; };
+    const jump = () => { if (me.auto !== a) return; a.d = to; a.i = 0; a.i = along(a, a.d, _o); me.x = _o.x - _o.dz * 1.5; me.z = _o.z + _o.dx * 1.5; me.h = Math.atan2(_o.dx, _o.dz); a.v = 13; a.off = 1.5; a.na = me.h; a.ex = a.ez = 0; G.cam.yaw = me.h + Math.PI; W.tuftAt = [1e9, 1e9]; G.forceWorld = true; };
     if (G.onHop) G.onHop(a, jump, () => { a.wait = false; }); else { jump(); a.wait = false; } }
   if (left < .15) { me.auto = null; G.sfx('win'); const t = THINGS.cab.list[0]; ticked(t[0], `You have arrived at ${a.name}. ${t[3]}`); G.onArrive && G.onArrive(a.name); }
 }
 // scenic = drive every metre of a far trip instead of skipping the middle
 export function cabGo(x, z, name, scenic) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; }
-  const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 1.5, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; return true; }
+  const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 0, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; return true; }
 export function cabStop() { G.me.auto = null; }
 export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop } : null; }
 export function cabLeave() { if (G.me.veh && G.me.veh.type === 'cab') dismount(); }

@@ -36,7 +36,7 @@ export function route(M, x0, z0, x1, z1) {
   push(bd, s);
   while (hk.length) { const u = pop(); if (done[u]) continue; done[u] = 1; const h = hyp(X[u] - x1, Z[u] - z1); if (h < bd) { bd = h; best = u; } if (u === goal) { best = u; bd = h; break; }
     const a = adj[u], d = dist[u]; for (let i = 0; i < a.length; i += 2) { const v = a[i], nd = d + a[i + 1]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; push(nd + hyp(X[v] - x1, Z[v] - z1), v); } } }
-  const p = []; for (let u = best; u >= 0; u = prev[u]) p.push(Z[u], X[u]); p.reverse(); if (hyp(p[0] - x0, p[1] - z0) > 1) p.unshift(x0, z0); if (p.length < 4) return null;
+  const p = []; for (let u = best; u >= 0; u = prev[u]) p.push(Z[u], X[u]); p.reverse(); if (hyp(p[0] - x0, p[1] - z0) > 12) p.unshift(x0, z0);      // far from any street: drive straight to it first (when close, the cab just merges in) if (p.length < 4) return null;
   // running length at every point, so the cab can find its place on a long route without walking it from the start each frame
   const acc = new Float64Array(p.length / 2); for (let i = 1; i < acc.length; i++) acc[i] = acc[i - 1] + hyp(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]);
   return { p, acc, L: acc[acc.length - 1], miss: bd };
