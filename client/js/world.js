@@ -6,6 +6,7 @@ import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp
 import { STREETS, addHomePool, setupStreets, drawHomeProp } from './streets.js';
 import { addSchool, setupSchool, drawSchoolProp } from './school.js';
 import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
+import { createMeadow } from './meadow.js';
 
 export const CH = 256;                                   // chunk size in metres
 export const BOUNDS = [-1700, -2500, 5700, 2200];        // playable area (x0, z0, x1, z1)
@@ -20,7 +21,6 @@ function rasterLine(p, w, code, force = false) { const r = Math.max(1, w / 2); f
 const ckey = (x, z) => Math.floor(x / CH) + ',' + Math.floor(z / CH);
 const inBounds = (x, z) => x > BOUNDS[0] && x < BOUNDS[2] && z > BOUNDS[1] && z < BOUNDS[3];
 
-const noFlip = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
 // Surface detail is painted by the shader, so walls get boards or bricks, roofs get shingles and roads get grain
 // without any texture files. Acc.m picks the kind: 1 siding, 2 brick, 3 shingles, 5 asphalt, 6 concrete, 7 plaster.
 const HASH = 'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }\n';
@@ -51,12 +51,19 @@ const lawn = s => {
     float near = 1.0 - smoothstep(40.0, 110.0, length(vWP - cameraPosition)), m = floor(vMt + .5);
     diffuseColor.rgb *= 1.0 + gk * (smoothstep(-0.2, 0.2, blot) * 0.12 - 0.06 + smoothstep(0.55, 0.75, fine) * 0.08 + (n21(vWP.xz * 5.0) - .5) * .09 * near);
     if (m == 5.0) diffuseColor.rgb *= 1.0 + (n21(vWP.xz * 14.0) - .5) * .10 * near + (n21(vWP.xz * .7) - .5) * .10;
+    else if (m == 9.0) {
+      // Fine grain and mottled sand brighten and darken the trail in place.
+      float grain = n21(vWP.xz * 13.0);
+      diffuseColor.rgb *= 1.0 + (n21(vWP.xz * .8) - .5) * .12;
+      diffuseColor.rgb *= 1.0 + (grain - .5) * .20 * near;
+    }
     else if (m == 6.0) { vec2 g = fract(vWP.xz / 1.7); diffuseColor.rgb *= (1.0 - max(step(g.x, .03), step(g.y, .03)) * .13 * near) * (1.0 + (n21(vWP.xz * 9.0) - .5) * .07 * near + (h21(floor(vWP.xz / 1.7)) - .5) * .05); }`);
 };
 const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); solidMat.onBeforeCompile = detail;
+let updateMeadow;
 const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); flatMat.onBeforeCompile = lawn;
 
-const K = { park: C(0x9bdc68), grass: C(0x8fd35f), golf: C(0xa9e274), green: C(0xb9ec7c), fairway: C(0xa3e06c), wood: C(0x6dbb4c), sand: C(0xf0dfa6), foam: C(0xffffff), curb: C(0xdcd8cc), road: C(0x636a75), service: C(0x7a808a), trail: C(0xecd9a8), concrete: C(0xe4e0d4), lot: C(0x727983), yellow: C(0xffd84a), white: C(0xffffff), chip: C(0xd9a86a), pool: C(0x4fd6e8), plank: C(0xc79a62), plank2: C(0xb58850), post: C(0x8a6238) };
+const K = { park: C(0x93d66b), grass: C(0x88cf62), golf: C(0xa9e274), green: C(0xb9ec7c), fairway: C(0xa3e06c), wood: C(0x6dbb4c), sand: C(0xf0dfa6), foam: C(0xffffff), curb: C(0xdcd8cc), road: C(0x636a75), service: C(0x7a808a), trail: C(0xe0c28b), concrete: C(0xe4e0d4), lot: C(0x727983), yellow: C(0xffd84a), white: C(0xffffff), chip: C(0xd9a86a), pool: C(0x4fd6e8), plank: C(0xc79a62), plank2: C(0xb58850), post: C(0x8a6238) };
 const SW = { river: 11, stream: 4.5, canal: 5, drain: 2 };
 const RW = { primary: 15, primary_link: 7, secondary: 12, secondary_link: 6, tertiary: 9.5, tertiary_link: 6, residential: 7.5, living_street: 6, service: 4.5, cycleway: 3, footway: 2, pedestrian: 4, path: 1.8, track: 3, steps: 2, unclassified: 7.5 };
 export const isPath = k => /footway|path|cycleway|track|steps|pedestrian/.test(k);
@@ -101,8 +108,12 @@ export async function initWorld(scene, progress = () => {}) {
   for (const s of M.streams) ribbon(flat, s.p, SW[s.k] + 4, .10, K.sand);
   for (const w of M.water) ribbon(flat, w.p, 6, .10, K.sand, false);
   await tick();
+  // A narrow warm edge separates unpaved paths from the bright lawn.
+  for (const r of M.roads) if (r.w && isPath(r.k) && r.k !== 'footway' && r.k !== 'pedestrian') {
+    ribbon(flat, r.p, r.w + .38, .184, C(0xbc9868));
+  }
   for (const r of M.roads) { if (!r.w) continue;
-    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 0; ribbon(flat, r.p, r.w, .19, flat.m ? K.concrete : K.trail); continue; }
+    flat.m = 6; if (isPath(r.k)) { if (r.k !== 'footway' && r.k !== 'pedestrian') flat.m = 9; ribbon(flat, r.p, r.w, .19, flat.m === 6 ? K.concrete : K.trail); continue; }
     if (r.k !== 'service') ribbon(flat, r.p, r.w + 3.2, .17, K.curb); }
   flat.m = 0;
   for (const r of M.roads) { if (!r.w || isPath(r.k)) continue; const y = { service: .2, residential: .21, tertiary: .22, secondary: .23, primary: .24 }[r.k] || .215;
@@ -368,36 +379,14 @@ function initShared(scene) {
   const fluffy = new THREE.SphereGeometry(1, 12, 8), fp = fluffy.attributes.position;       // a lumpy ball, so a canopy reads as clumps of leaves
   for (let k = 0; k < fp.count; k++) { const x = fp.getX(k), y = fp.getY(k), z = fp.getZ(k), d = 1 + .13 * Math.sin(x * 5.1 + 1.3) * Math.sin(y * 4.7 + .4) * Math.sin(z * 5.3 + 2.1) + .07 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 - y * 5); fp.setXYZ(k, x * d, y * d, z * d); }
   G = { trunk, blob: new THREE.IcosahedronGeometry(1, 1), blobHi: fluffy, cone, trunkMat: new THREE.MeshLambertMaterial({ color: 0x8a5d3b }), leafMat: lm(), coneMat: lm() };
-  const fa = new Acc(), fw = C(0xffffff); cyl(fa, 0, 0, 0, .016, .014, .17, C(0x4fa83f), 4, false); disc(fa, .07, .05, .02, .08, C(0x5cb84a), 5); disc(fa, -.06, .07, -.03, .07, C(0x5cb84a), 5);
-  for (let k = 0; k < 5; k++) { const a = k * 1.2566; disc(fa, Math.cos(a) * .085, .17 + (k % 2) * .004, Math.sin(a) * .085, .075, fw, 7); } disc(fa, 0, .182, 0, .05, C(0xffc21a), 7);
-  const flowerMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }); flowerMat.onBeforeCompile = sh => { noFlip(sh); sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\n if (min(color.r, min(color.g, color.b)) > .9) vColor *= instanceColor;\n#endif'); };   // only the petals take the flower's colour
-  const tg = new THREE.BufferGeometry(), tp = [], tn = [];
-  for (let i = 0; i < 3; i++) { const a = i * 2.1, t = (i - 1) * .4, bx = Math.cos(a) * .07, bz = Math.sin(a) * .07, tx = Math.sin(t) * .22 * Math.cos(a + 1.57), tz = Math.sin(t) * .22 * Math.sin(a + 1.57); tp.push(-bx, 0, -bz, bx, 0, bz, tx, .32, tz); tn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
-  tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3));
-  const tm = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); tm.onBeforeCompile = noFlip;
-  W.tufts = new THREE.InstancedMesh(tg, tm, 7000); W.tufts.count = 0; W.tufts.frustumCulled = false; W.tufts.receiveShadow = true; scene.add(W.tufts);
-  W.flowers = new THREE.InstancedMesh(fa.geometry(), flowerMat, 3600); W.flowers.count = 0; W.flowers.frustumCulled = false; scene.add(W.flowers);
-  W.tuftAt = [1e9, 1e9];
+  updateMeadow = createMeadow(scene, cell, W.M, SW);
 }
 const _col = new THREE.Color();
 function put(m, x, y, z, ry, sx, sy, sz, color) { _d.position.set(x, y, z); _d.rotation.set(0, ry, 0); _d.scale.set(sx, sy, sz); _d.updateMatrix(); m.setMatrixAt(m.count, _d.matrix); if (color !== undefined) m.setColorAt(m.count, _col.set(color)); m.count++; }
-const TG = [0x6fbd4a, 0x79c653, 0x62b043, 0x8fd35f], FC = [0x3d4fd8, 0x4b5ce6, 0x5a6cf0, 0xff5a3c, 0xffd83a, 0xffffff, 0xff8ac0];
-function updateTufts(px, pz) {
-  if (hyp(px - W.tuftAt[0], pz - W.tuftAt[1]) < 22) return; W.tuftAt = [px, pz];
-  const t = W.tufts, f = W.flowers, max = W.quality.tufts, R = max > 3000 ? 95 : 70, S = 3; t.count = 0; f.count = 0;
-  if (max) for (let gz = Math.floor((pz - R) / S); gz <= (pz + R) / S; gz++) for (let gx = Math.floor((px - R) / S); gx <= (px + R) / S; gx++) {
-    const h = hash2(gx, gz); if (h > .62) continue; const x = gx * S + hash2(gx + 91, gz) * S, z = gz * S + hash2(gx, gz + 57) * S; if (hyp(x - px, z - pz) > R || cell(x, z) !== 0) continue;
-    if (t.count < max) { const s = .7 + h * 1.4; put(t, x, .03, z, h * 40, s, s, s, TG[(h * 97 | 0) % 4]); }
-    const patch = hash2(Math.floor(x / 26) + 7, Math.floor(z / 26) + 3);
-    if (patch < .34 && h < .36 && f.count < 3590) { const c = FC[(patch * 23 | 0) % FC.length]; for (let k = 0; k < 4; k++) { const s = 1.1 + hash2(gx + k, gz - k) * .9; put(f, x + hash2(gx * 3 + k, gz) * 1.8 - .9, .02, z + hash2(gx, gz * 3 + k) * 1.8 - .9, k * 1.7, s, s, s, k === 3 ? FC[(patch * 61 | 0) % FC.length] : c); } }
-  }
-  t.instanceMatrix.needsUpdate = f.instanceMatrix.needsUpdate = true; if (t.instanceColor) t.instanceColor.needsUpdate = true; if (f.instanceColor) f.instanceColor.needsUpdate = true;
-}
-
 // ---------- chunks ----------
 const chunks = new Map(); let signTex = new Map();
 export function updateWorld(px, pz, t, force = false) {
-  W.waterMat.uniforms.uT.value = W.leafT.value = t; updateSplash(t); updateTufts(px, pz);
+  W.waterMat.uniforms.uT.value = W.leafT.value = t; updateSplash(t); updateMeadow(px, pz, t, W.quality.tufts);
   if ((W._lt || 0) < t - 1) { W._lt = t; updateLabels(px, pz); }
   const R = W.quality.radius, cx = Math.floor(px / CH), cz = Math.floor(pz / CH); let todo = null, bd = 1e9;
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const k = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), lod = ring <= 1 ? 1 : 0, c = chunks.get(k); if (!c || c.lod < lod) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, lod, k]; } } }
