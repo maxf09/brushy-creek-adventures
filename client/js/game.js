@@ -8,6 +8,7 @@ import { destinationCode, destinationName } from './destinations.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
+import { paintChalk, walkOnChalk } from './chalk.js';
 import { loadProgress } from './progress.js';
 
 export const EMOTES = [
@@ -104,6 +105,7 @@ function doThing(q, quiet) {
   const me = G.me, [label, icon, anim, msg, fx] = q.t; thingIx[q.kind] = q.i + 1; bubble(me, icon);
   if (anim && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
   const first = ticked(label, msg, quiet); G.sfx(fx === 'bell' || fx === 'horn' || fx === 'plop' ? fx : first ? 'win' : 'blip');
+  if (fx === 'chalk') emojiMark('☀️', true);
   if (fx === 'sunfish') me.sunfish = true;
   if (fx === 'splash' || fx === 'bubbles') for (let i = 0; i < 3; i++) { me.h += 2.1; blow(me); }
   G.net && G.net.send({ t: 'fx', k: 7, d: ALL.findIndex(a => a.t === q.t) });
@@ -115,11 +117,33 @@ function zoneKind() {
   if (nearest(me.x, me.z, v => v === 2, 5)) return z === 'pool' ? '' : 'shore';
   return z === 'pool' ? '' : z;
 }
-function emojiMark(icon, flat) {                              // chalk drawings and flowers that stay where you made them
-  const me = G.me, cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.font = '96px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 64, 70);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const x = me.x + Math.sin(me.h) * 1.2, z = me.z + Math.cos(me.h) * 1.2, y = cell(x, z) === 3 ? .22 : .05; let m;
-  if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: .9 })); m.rotation.set(-Math.PI / 2, 0, -me.h); m.position.set(x, y + .03, z); }
-  else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })); m.scale.setScalar(.8); m.position.set(x, y + .4, z); }
+function emojiMark(icon, flat) {
+  const me = G.me, cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // Offset the picture enough to see it past the backpack, but keep it
+  // within a straight walk from here.
+  const forward = flat ? 1.8 : 1.2, side = flat ? .7 : 0;
+  const x = me.x + Math.sin(me.h) * forward + Math.cos(me.h) * side;
+  const z = me.z + Math.cos(me.h) * forward - Math.sin(me.h) * side;
+  const ground = cell(x, z);
+  let m;
+  if (flat) {
+    paintChalk(cv, icon);
+    m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.set(-Math.PI / 2, 0, me.h + Math.PI);
+    // A pitch or playground can be as high as .16 even on open ground.
+    const height = G.in ? .03 : ground === 5 ? .7 : ground === 3 ? .26 : .18;
+    m.position.set(x, height, z);
+    m.userData.icon = icon;
+  } else {
+    const c = cv.getContext('2d');
+    c.font = '96px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 64, 70);
+    m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+    m.scale.setScalar(.8);
+    m.position.set(x, ground === 3 ? .62 : .45, z);
+  }
   scene.add(m); marks.push(m);
   if (marks.length > 40) removeDrawing(marks.shift());
 }
@@ -127,7 +151,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 function useTool(i) {
   const me = G.me;
   switch (i) {
-    case 0: emojiMark(pick(['⭐', '🌈', '❤️', '☀️', '🐢', '🌻', '🦋', '😀']), true); me.emote = { anim: 8, until: G.t + 1 }; me.busy = .8; ticked(TOOLS[0], 'A chalk drawing! It stays until you leave.', true); G.sfx('blip'); break;
+    case 0: emojiMark(pick(['⭐', '🌈', '❤️', '☀️', '🐢', '🌻', '🦋', '😀']), true); me.emote = { anim: 8, until: G.t + 1 }; me.busy = .8; ticked(TOOLS[0], 'Walk over it to smudge it. Walk back to erase it!', true); G.sfx('blip'); break;
     case 1: { const p = whereAmI(me.x, me.z), f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:50;pointer-events:none;transition:opacity .5s'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); note('Photo of ' + p); ticked(TOOLS[1], `Click! A photo of ${p} for your scrapbook.`); G.sfx('pop'); break; }
     case 2: blow(me); emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false); ticked(TOOLS[2], 'A little plant popped up!', true); G.sfx('plop'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
     case 3: me.busy = 1.2; me.emote = { anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found a ${it}!`); G.sfx('win'); }; break;
@@ -408,7 +432,7 @@ function updateMe(dt) {
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }
   const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? (me.dive ? 3.4 : SWIM) : FOOT;
   me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
-  const h0 = me.h;
+  const h0 = me.h, x0 = me.x, z0 = me.z;
   if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
   const sx = Math.sin(me.h) * me.speed * dt, sz = Math.cos(me.h) * me.speed * dt, pad = .45;
   if (spec && spec.big) {                                     // a car is long: its nose and tail must fit too
@@ -439,6 +463,9 @@ function updateMe(dt) {
     if (me.depth > 1 && G.t > (me.nextBub || 0)) { me.nextBub = G.t + 2.6; blow(me); } diveBag.rotation.y = G.t * .8; diveBag.position.y = .95 + Math.sin(G.t * 2) * .08; }
   // fishing
   if (me.fish) { const f = me.fish; bobber.visible = true; bobber.position.set(f.x, .2 + Math.sin(G.t * 3) * .03 - (f.state === 'bite' ? .1 + Math.abs(Math.sin(G.t * 14)) * .1 : 0), f.z); if (f.state === 'wait' && G.t > f.until) { f.state = 'bite'; f.until = G.t + 1.8; bubble(me, '❗'); G.sfx('bite'); } else if (f.state === 'bite' && G.t > f.until) { f.state = 'wait'; f.until = G.t + 2 + Math.random() * 4; G.toast('It got away! Keep waiting.'); } }
+  if (marks.length && mag > .05 && !me.veh && !me.sit && !me.vy && !swimming && c !== 2) {
+    if (walkOnChalk(marks, me.x, me.z, me.x - x0, me.z - z0)) G.sfx('pop');
+  }
   // kick balls
   for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
   // share my state 10x a second
