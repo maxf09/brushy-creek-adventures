@@ -378,6 +378,7 @@ export function updateWorld(px, pz, t, force = false) {
   const R = W.quality.radius, cx = Math.floor(px / CH), cz = Math.floor(pz / CH); let todo = null, bd = 1e9;
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const k = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), lod = ring <= 1 ? 1 : 0, c = chunks.get(k); if (!c || c.lod < lod) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, lod, k]; } } }
   for (const [k, c] of chunks) if (Math.abs(c.cx - cx) > R + 1 || Math.abs(c.cz - cz) > R + 1) { dropChunk(c); chunks.delete(k); }
+  if (todo && !force) { if (t - (W._bt || 0) < .1) todo = null; else W._bt = t; }      // one piece of the world at a time, never two frames in a row
   let n = force ? 99 : 1; while (todo && n-- > 0) { const [x, z, lod, k] = todo; const old = chunks.get(k); if (old) dropChunk(old); chunks.set(k, buildChunk(x, z, lod)); if (!force) break; todo = null; bd = 1e9;
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const kk = (cx + dx) + ',' + (cz + dz), ring = Math.max(Math.abs(dx), Math.abs(dz)), l2 = ring <= 1 ? 1 : 0, c = chunks.get(kk); if (!c || c.lod < l2) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; todo = [cx + dx, cz + dz, l2, kk]; } } } }
   return !todo;

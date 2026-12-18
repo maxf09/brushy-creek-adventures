@@ -370,15 +370,33 @@ function updateWalkers(dt) {
 export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateKites(dt); updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; lookAround(); } }
 
 // ---------- the self-driving cab ----------
+// The cab follows its route like a careful driver: it pulls away gently, slows for bends, steers round parked cars
+// and pulls over to the kerb at the end. On a far trip it skips the middle with a short "on the way" screen (see cab.js),
+// so a phone never has to build kilometres of streets at speed.
+const _q = {}, _r = {};
+function along(a, d, out) {                                   // the point d metres along the route, found from where the cab already is
+  const p = a.p, acc = a.acc, n = acc.length; d = clamp(d, 0, a.L); let i = a.i; if (acc[i] > d) i = 0; while (i < n - 2 && acc[i + 1] < d) i++;
+  const L = acc[i + 1] - acc[i] || 1, t = clamp((d - acc[i]) / L, 0, 1), dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1]; out.x = p[i * 2] + dx * t; out.z = p[i * 2 + 1] + dz * t; out.dx = dx / L; out.dz = dz / L; return i;
+}
 function autoStep(dt) {
-  const me = G.me, a = me.auto, left = a.L - a.d; a.v += (Math.min(a.top, Math.max(2.5, left * .8)) - a.v) * Math.min(1, dt * 1.2); a.d = Math.min(a.L, a.d + a.v * dt);
-  at(a.p, a.d, _o); const k = Math.min(1, dt * 5), lx = _o.x - _o.dz * 1.5, lz = _o.z + _o.dx * 1.5; let dodge = false;
+  const me = G.me, a = me.auto; if (a.wait) return; const left = a.L - a.d;
+  along(a, a.d, _o); along(a, a.d + 12, _q); along(a, a.d + 14 + a.v * 1.3, _r); const h0 = Math.atan2(_o.dx, _o.dz), bend = Math.abs(angDiff(Math.atan2(_q.dx, _q.dz), h0)) + Math.abs(angDiff(Math.atan2(_r.dx, _r.dz), h0));
+  const want = Math.min(a.top / (1 + bend * 2.4), Math.sqrt(6 * Math.max(0, left - 1)) + 1.2); a.v += clamp(want - a.v, -11 * dt, 3.6 * dt); a.d = Math.min(a.L, a.d + a.v * dt);
+  a.i = along(a, a.d, _o); const k = Math.min(1, dt * 5), lx = _o.x - _o.dz * 1.5, lz = _o.z + _o.dx * 1.5; let dodge = false;
   const chk = (qx, qz) => { const rx = qx - lx, rz = qz - lz, ahead = rx * _o.dx + rz * _o.dz; if (ahead > -6 && ahead < 16 && Math.abs(-rx * _o.dz + rz * _o.dx) < 2.4) dodge = true; };
   for (const e of bigEnts) if (!e.holder && e !== me.veh && Math.abs(e.x - lx) < 18 && Math.abs(e.z - lz) < 18) chk(e.x, e.z); for (const c of cars) if (c.r && c.fx * _o.dx + c.fz * _o.dz > 0 && c.v < 2) chk(c.x, c.z);
-  a.off = (a.off === undefined ? 1.5 : a.off) + ((dodge ? -1.7 : 1.5) - a.off) * Math.min(1, dt * 1.6); me.x += (_o.x - _o.dz * a.off - me.x) * k; me.z += (_o.z + _o.dx * a.off - me.z) * k; me.h += angDiff(Math.atan2(_o.dx, _o.dz), me.h) * Math.min(1, dt * 4);
-  if (left < .1) { me.auto = null; G.sfx('win'); const t = THINGS.cab.list[0]; ticked(t[0], `You have arrived at ${a.name}. ${t[3]}`); }
+  a.off += ((dodge ? -1.7 : left < 24 ? 2.5 : 1.5) - a.off) * Math.min(1, dt * 1.6);
+  const nx = me.x + (_o.x - _o.dz * a.off - me.x) * k, nz = me.z + (_o.z + _o.dx * a.off - me.z) * k; if (Number.isFinite(nx + nz)) { me.x = nx; me.z = nz; }
+  along(a, a.d + 5, _q); const ax = _q.x - _q.dz * a.off - me.x, az = _q.z + _q.dx * a.off - me.z; me.h += angDiff(hyp(ax, az) > 1.5 ? Math.atan2(ax, az) : h0, me.h) * Math.min(1, dt * 4.5);
+  if (a.hop && a.d > a.hop[0]) { const to = a.hop[1]; a.hop = null; a.wait = true;
+    const jump = () => { if (me.auto !== a) return; a.d = to; a.i = 0; a.i = along(a, a.d, _o); me.x = _o.x - _o.dz * 1.5; me.z = _o.z + _o.dx * 1.5; me.h = Math.atan2(_o.dx, _o.dz); a.v = 13; a.off = 1.5; G.cam.yaw = me.h + Math.PI; W.tuftAt = [1e9, 1e9]; G.forceWorld = true; };
+    if (G.onHop) G.onHop(a, jump, () => { a.wait = false; }); else { jump(); a.wait = false; } }
+  if (left < .15) { me.auto = null; G.sfx('win'); const t = THINGS.cab.list[0]; ticked(t[0], `You have arrived at ${a.name}. ${t[3]}`); G.onArrive && G.onArrive(a.name); }
 }
-export function cabGo(x, z, name) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; } me.auto = { p: r.p, L: r.L, d: 0, v: 0, top: r.L > 1500 ? 40 : 24, name }; return true; }
+// scenic = drive every metre of a far trip instead of skipping the middle
+export function cabGo(x, z, name, scenic) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; }
+  const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 1.5, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; return true; }
 export function cabStop() { G.me.auto = null; }
-export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d } : null; }
+export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop } : null; }
+export function cabLeave() { if (G.me.veh && G.me.veh.type === 'cab') dismount(); }
 export function cabThing(i) { const t = THINGS.cab.list[i]; bubble(G.me, t[1]); return ticked(t[0], t[3], true); }

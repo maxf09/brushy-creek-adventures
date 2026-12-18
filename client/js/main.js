@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
 import { TOTAL, ALL, THINGS } from './things.js';
 import { initCab } from './cab.js';
+import { prepRoutes } from './roads.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, EMOTES, ITEMS } from './game.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
@@ -176,12 +177,13 @@ const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN =
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
   if (playing) { G.input.x = clamp(joy.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), -1, 1); G.input.y = clamp(-joy.y + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), -1, 1); } else G.input.x = G.input.y = 0;
-  updateGame(dt); updateWorld(me.x, me.z, G.t); ambience(dt);
+  updateGame(dt); updateWorld(me.x, me.z, G.t, !!G.forceWorld); G.forceWorld = false; ambience(dt);
   sky.material.uniforms.uT.value = G.t; sky.position.copy(camera.position);
   // camera
   if (!playing) { const a = me.h + Math.sin(G.t * .3) * .25; camera.position.set(me.x + Math.sin(a) * 4.6, me.y + 1.7, me.z + Math.cos(a) * 4.6); const rx = Math.cos(me.h), rz = -Math.sin(me.h); const sh = innerWidth > 700 ? -1.5 : 0; camera.lookAt(me.x + rx * sh, me.y + 1.15, me.z + rz * sh); }
   else { const mag = hyp(G.input.x, G.input.y), cam = G.cam;
     if (mag > .2 && G.t - lastDrag > 1.5 && !ptrs.size) { const dy = angDiff(me.h + Math.PI, cam.yaw); if (Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.veh ? 2 : 1.1)); }
+    if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const want = cam.dist + (me.veh ? (me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     camera.position.set(px, Math.max(.6, py), pz); camera.lookAt(me.x, me.y + 1.7, me.z); }
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
@@ -202,6 +204,7 @@ function loop() {
   applyQuality(qName);
   try {
     await initWorld(scene, msg => { $('loadmsg').textContent = msg; });
+    $('loadmsg').textContent = 'Teaching the cabs the streets…'; await new Promise(r => setTimeout(r, 30)); prepRoutes(W.M);
     initGame(scene); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
     $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
     initCab({ W, places: PLACES, getPin: () => pin });

@@ -30,6 +30,7 @@ Things to try:
 - Swim, sit on benches, swing and slide at the playgrounds, kick balls around, shoot hoops, throw at the disc golf baskets.
 - Visit real places: H-E-B, Great Oaks Elementary and the other schools, the fire stations, the Community Center, restaurants and shops. Each has its name on the front and something to do at the door: try a sample, get a treat or a sticker, ring the school bell, honk the fire truck, go through the car wash, pump up your tires.
 - Great Oaks Elementary is laid out like the real one: the U-shaped building with its blue metal roof and courtyard, portable classrooms, the blacktop with four square, hopscotch and tetherball, blue shade sails over the playgrounds and the walking track round the field. There are 18 things to do there, from being the crossing guard to watering the garden.
+- Cybercab rides are smooth: the cab finds its way at once, pulls away gently, slows for bends and pulls over at the kerb. Far trips fade to a little map of the route and back again near the end (or choose to drive the whole way).
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
