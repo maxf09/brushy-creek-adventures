@@ -172,7 +172,7 @@ function updateKites(dt) {
   for (const p of list) { let k = kites.get(p); const want = p.item === 1 && (p === G.me || p.has);
     if (want && !k) { const m = makeKite(p.id || 0), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); line.frustumCulled = false; scene.add(m, line); kites.set(p, k = { m, line, x: p.x, y: 3, z: p.z }); }
     if (!want && k) { scene.remove(k.m, k.line); kites.delete(p); continue; } if (!k) continue;
-    const up = 5 + Math.min(7, (p.speed || 0) * 1.1) + Math.sin(G.t * .9 + (p.id || 0)) * .6, tx = p.x - Math.sin(p.h) * 5 + Math.sin(G.t * .6) * 1.2, tz = p.z - Math.cos(p.h) * 5 + Math.cos(G.t * .5) * 1.2, f = 1 - Math.exp(-dt * 2);
+    const up = 8 + Math.min(7, (p.speed || 0) * 1.1) + Math.sin(G.t * .9 + (p.id || 0)) * .6, tx = p.x - Math.sin(p.h) * 3 + Math.cos(p.h) * 6 + Math.sin(G.t * .6) * 1.2, tz = p.z - Math.cos(p.h) * 3 - Math.sin(p.h) * 6 + Math.cos(G.t * .5) * 1.2, f = 1 - Math.exp(-dt * 2);
     k.x += (tx - k.x) * f; k.z += (tz - k.z) * f; k.y += (p.y + up - k.y) * f; k.m.position.set(k.x, k.y, k.z); k.m.rotation.set(-.5, p.h, Math.sin(G.t * .8) * .2);
     const a = k.line.geometry.attributes.position; a.setXYZ(0, p.x + Math.cos(p.h) * .3, p.y + 1.1, p.z - Math.sin(p.h) * .3); a.setXYZ(1, k.x, k.y - 1.2, k.z); a.needsUpdate = true; }
 }
