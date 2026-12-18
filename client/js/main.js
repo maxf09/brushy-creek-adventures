@@ -24,6 +24,7 @@ import { initSums } from './sums.js';
 import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
 import { initAtlas } from './atlas.js';
+import { initUpdate, takeResume } from './update.js';
 
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -168,6 +169,7 @@ function retry() { gaveUp = false; if (retries > 40) { retries = 0; gaveUp = tru
   setTimeout(async () => { if (!playing || !online || G.online) return; const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1, key: G.netKey });
     if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); else { retries = 0; gaveUp = true; onNet({ t: 'gone', m: r.m }); } }, wait); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
+initUpdate(() => playing ? (online ? 'online' : 'solo') : null);   // the "new version" bubble (update.js)
 
 // ---------- panels ----------
 function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') { trails?.listOnMap($('trailsGoing'), () => { $('mapPanel').hidden = true; }); drawBigMap(true); } if (id === 'codePanel') G.onPlayers(); }
@@ -541,5 +543,6 @@ function loop() {
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
+    const again = takeResume(); if (again) start(again === 'online');   // straight back in after tapping Refresh
   } catch (err) { console.error(err); $('loadmsg').textContent = "The map didn't load. Check the connection and reload the page."; }
 })();
