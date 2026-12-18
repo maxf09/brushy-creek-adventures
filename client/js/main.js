@@ -4,6 +4,7 @@ import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS } from './world.js';
 import { G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, EMOTES, ITEMS } from './game.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
+import { NAMES, nameOk } from './names.js';
 import { hyp, clamp, angDiff } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -61,7 +62,6 @@ addEventListener('pointerdown', () => { if (!actx) { try { actx = new (window.Au
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-const NAMES = ['Bluebonnet', 'Armadillo', 'Roadrunner', 'Firefly', 'Pecan', 'Cricket', 'Maverick', 'Sunny', 'Dash', 'Pepper', 'Scout', 'Rocket', 'Ziggy', 'Comet', 'Clover', 'Bandit', 'Pickle', 'Noodle', 'Maple', 'Otter'];
 let look = store('bca_look') || { skin: 0, hair: 0, shirt: 0, pants: 0, hat: 0 }, playing = false, online = false;
 $('nameIn').value = store('bca_name') || '';
 function swatches(id, key, list, colors = true) {
@@ -73,7 +73,9 @@ swatches('lookSkin', 'skin', SKIN); swatches('lookHair', 'hair', HAIR); swatches
 $('btnRandom').onclick = () => { $('nameIn').value = NAMES[Math.floor(Math.random() * NAMES.length)]; };
 const net = new Net(m => { if (m.t === 'closed' && playing && online) retry(); onNet(m); });
 async function start(wantOnline) {
-  const name = ($('nameIn').value || '').trim() || NAMES[Math.floor(Math.random() * NAMES.length)]; store('bca_name', name); $('err').textContent = '';
+  const name = ($('nameIn').value || '').trim() || NAMES[Math.floor(Math.random() * NAMES.length)]; $('err').textContent = '';
+  if (!nameOk(name)) { $('err').textContent = 'Please pick a different name. Try “Surprise me”!'; return; }
+  store('bca_name', name);
   let joined = false;
   if (wantOnline) {
     $('btnSolo').disabled = $('btnOnline').disabled = true;

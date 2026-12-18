@@ -39,8 +39,26 @@ On an iPad, tap Share → "Add to Home Screen" in Safari to play full screen.
 - **No violence.** No weapons, nothing to lose or fail. Cars drive slowly and always stop for players.
 - **No accounts, no ads, no tracking.** The game stores only the chosen look, name and scrapbook, and only on the device.
 - **No free-text chat.** Players talk with a fixed set of phrases and emotes.
-- **The online world is public.** Anyone with the link can join it, and each player's typed name (up to 12 letters and digits) is shown to the others. Ask your kids to use a nickname, or have them choose **Play alone**.
+- **The online world is public.** Anyone with the link can join it, and each player's typed name (up to 12 letters and digits) is shown to the others. Rude words are filtered out, but the filter can't tell a nickname from a real name. Ask your kids to use a nickname or tap **Surprise me**, or have them choose **Play alone**.
 - **The online world naps.** It runs on a free server that sleeps when nobody is online; the first player back waits up to a minute while it wakes up.
+
+## Privacy
+
+The game is built to know as little as possible about who is playing.
+
+**What stays on the device.** The chosen look, the name, the scrapbook and the graphics and sound settings are saved in the browser on that device only. Clearing the browser's site data erases them.
+
+**What is sent when playing online.** Only what other players need to see: the typed name, the look, where the explorer is and what they are doing, and which preset phrase or emote they tapped. Nothing is sent when playing alone.
+
+**What the game's server keeps.** Nothing. It holds the online world in memory while people are playing, never writes anything to disk, and does not read, store or log players' IP addresses. Players' devices never connect to each other, so players cannot see each other's addresses.
+
+**What the game never does.** No accounts, email addresses, passwords, ads, analytics, cookies for tracking, location, camera, microphone or contacts. The game loads nothing from other websites.
+
+**What we can't control.** The game page is served by GitHub Pages and the online world runs on Render. Like every web host, they see the IP address of each device that connects and keep their own connection logs under their own privacy policies ([GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), [Render](https://render.com/privacy)). The project has no access to GitHub's logs and does not look at Render's.
+
+**Names.** A typed name is the one piece of free text other players see. Rude words are blocked, but a filter cannot recognise a real name, so please have children use a nickname.
+
+Anyone can check all of this: the complete code is in this repository.
 
 ## Help build the game
 

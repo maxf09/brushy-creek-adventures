@@ -85,6 +85,7 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 | You want to… | Look in |
 |---|---|
 | Add a phrase or emote, a backpack item, a fish, something to dig up | `client/js/game.js` (the lists at the top) |
+| Add a ready-made name, or a word the name filter should block | `client/js/names.js` |
 | Add a hat, hair or shirt colour, a vehicle, an animal | `client/js/models.js` |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
 | Change the lobby, buttons, menus or map screen | `client/index.html`, `client/style.css`, `client/js/main.js` |

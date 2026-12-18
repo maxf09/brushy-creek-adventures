@@ -1,6 +1,7 @@
 // Brushy Creek Adventures – game server.
 // Serves the web client and relays multiplayer state between everyone in the one shared online world.
 // No accounts, no free-text chat: players only exchange positions, preset emotes and object states.
+// Nothing is written to disk and players' IP addresses are never read, stored or logged here.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import zlib from 'node:zlib';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { nameOk, randomName } from '../client/js/names.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENT = path.join(ROOT, 'client');
@@ -43,7 +45,8 @@ const server = http.createServer(serve);
 
 // ---------- rooms ----------
 const rooms = new Map();
-const cleanName = n => (String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 12)) || 'Explorer';
+// Letters, digits and spaces only, 12 at most. A rude name is swapped for a friendly ready-made one.
+const cleanName = n => { const c = String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 12); return c && nameOk(c) ? c : randomName(); };
 const cleanLook = l => { const o = {}; for (const k of ['skin', 'hair', 'shirt', 'pants', 'hat']) o[k] = Math.max(0, Math.min(15, (l && l[k]) | 0)); return o; };
 const num = v => typeof v === 'number' && Number.isFinite(v);
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
