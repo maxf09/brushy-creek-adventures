@@ -5,7 +5,8 @@ import { TOTAL, HINTS } from './things.js';
 import { initCab } from './cab.js';
 import { prepRoutes } from './roads.js';
 import { initDive, updateDive } from './dive.js';
-import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS } from './game.js';
+import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
+import { initTreasures } from './treasures.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
@@ -131,6 +132,7 @@ function openPanel(id) { for (const p of ['codePanel', 'mapPanel', 'settings']) 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.overlay').hidden = true; };
 $('friendsPill').onclick = () => openPanel('codePanel'); $('map').onclick = () => openPanel('mapPanel'); $('gear').onclick = () => openPanel('settings');
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
+initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
 ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${it.icon}</b>`; b.append(it.label); if (!i) b.classList.add('on'); b.onclick = () => { setItem(i); for (const c of $('items').children) c.classList.remove('on'); b.classList.add('on'); $('packMenu').hidden = true; if (i === 1) G.toast('Run or ride to make your kite climb!'); if (i === 2) G.toast('Stand by the water and tap “Cast line”.'); if (i === 8) G.toast('Draw anywhere. Pavement works best.'); if (i === 14) G.toast('Face an open space and throw.'); if (i === 6) G.toast('Stand on the grass and tap “Catch a bug”.'); if (i === 7) G.toast('Look for birds anywhere. Different ones live by the water.'); }; $('items').append(b); });
