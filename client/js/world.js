@@ -119,7 +119,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.pools) { fill(wacc, o.p, .17, C(0xb8fff4)); rasterPoly(o.p, 2); }
   W.waterMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: true, vertexColors: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uT: { value: 0 } }]),
     vertexShader: 'varying vec3 wp; varying vec3 vC;\n#include <fog_pars_vertex>\n void main(){ vC = color; vec4 w = modelMatrix * vec4(position, 1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n }',
-    fragmentShader: `varying vec3 wp; varying vec3 vC; uniform float uT;
+    fragmentShader: `varying vec3 wp; varying vec3 vC; uniform float uT; uniform vec3 uSunset;
 #include <fog_pars_fragment>
       void main(){ vec2 p = wp.xz;
         float a = sin(p.x * .11 + sin(p.y * .07 + uT * .5) * 2.0 + uT * .35) * sin(p.y * .13 + sin(p.x * .06 - uT * .4) * 2.0);
@@ -127,6 +127,15 @@ export async function initWorld(scene, progress = () => {}) {
         // Clear turquoise nearby, with more sky reflected along the horizon.
         float sky = 1.0 - smoothstep(.0, .55, abs(normalize(cameraPosition - wp).y));
         vec3 col = mix(vec3(.025, .51, .54), vec3(.085, .43, .81), sky);
+        if (uSunset.y > 0.) {
+          // Break the sunset's reflection into bands using the existing ripples.
+          vec2 view = wp.xz - cameraPosition.xz;
+          float offset = length(view / max(length(view), .001) - uSunset.xz);
+          float reflection = 1. - smoothstep(.015, .145, offset + b * .055);
+          col = mix(vec3(.04, .29, .40), vec3(.31, .19, .54), sky);
+          col = mix(col, vec3(1., .30, .12), .58 * (1. - smoothstep(.0, .48, offset)));
+          col += vec3(1., .73, .21) * reflection * (.18 + smoothstep(-.2, .55, b));
+        }
         col = (col + vec3(.07, .14, .125) * (a * .5 + .5)) * vC;
         col += smoothstep(.84, .95, b) * .45;
         gl_FragColor = vec4(col, 1.0);
