@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Acc, C, blob } from './geo.js';
 import { hash2 } from './util.js';
 
-function fishShape(body, stripe, fin) {
+export function fishShape(body, stripe, fin) {
   const mesh = new Acc(), eye = C(0x142e45), white = C(0xfffdf4);
   // Rings run from the tail to the nose along +Z. Bake highlights into the
   // scales so the stripe and the eyes are still readable in the lake fog.
