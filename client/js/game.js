@@ -1,5 +1,7 @@
 // Game logic: the local player, friends, rideable things, balls, backpack items and ambient life.
 import * as THREE from 'three';
+import { startTune, poseBreathToy, BUBBLE_LIMIT, soapFilm } from './breath.js';
+import { LOOP, LOOP_TIME, launchKite, flyKite } from './kite.js';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
 import { removeDrawing, removeKite, removeThrow } from './effects.js';
@@ -72,7 +74,7 @@ export function initGame(sc) {
   for (let i = 0; i < 6; i++) { const d = makeDuck(i); d.visible = false; scene.add(d); ducks.push({ m: d, x: 0, z: 0, tx: 0, tz: 0, h: 0, on: false, next: 0 }); }
   for (let i = 0; i < 8; i++) { const m = makeCar(i); m.visible = false; scene.add(m); cars.push({ m, r: null, d: 0, dir: 1, v: 0, top: 6 + i % 4, off: .24, x: 0, z: 0, h: 0, fx: 0, fz: 1 }); }
   for (let i = 0; i < 7; i++) { const grown = i % 3 !== 0, m = makeKid({ skin: (i * 2) % 5, hair: (i * 3) % 5, shirt: (i * 5 + 1) % 8, pants: (i + 2) % 5, hat: i % 4 === 1 ? 2 : i % 4 === 3 ? 1 : 0 }, grown); m.visible = false; scene.add(m); let dog = null; if (i % 2 === 0) { dog = makeDog(i); dog.visible = false; scene.add(dog); } walkers.push({ model: m, dog, r: null, d: 0, dir: 1, x: 0, z: 0, h: 0, v: 1.2 + (i % 3) * .25, on: false, hi: 0 }); }
-  bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: .55 }), 60); bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
+  bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), soapFilm(), BUBBLE_LIMIT); bubbleMesh.name = 'Soap bubbles'; bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
   // the ring of ripples round a swimmer, and the diving gear waiting at the end of the fishing dock
   ripple = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; scene.add(ripple);
   { const d = W.dock, lam = c => new THREE.MeshLambertMaterial({ color: c }), part = (g, c, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(g, lam(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; diveBag.add(m); return m; }, ball = new THREE.SphereGeometry(.5, 14, 10);
@@ -174,7 +176,13 @@ function useTool(i) {
 
     case 3: investigate(); break;
 
-    case 4: { const tune = [['do', 'mi', 'sol', 'mi', 'do'], ['sol', 'la', 'sol', 'mi', 'do'], ['do', 're', 'mi', 'sol', 'la']][Math.floor(Math.random() * 3)]; tune.forEach((n, j) => setTimeout(() => G.sfx(n), j * 230)); bubble(me, '🎵'); me.emote = { fromTool: true, anim: 5, until: G.t + 1.6 }; me.busy = 1.2; ticked(TOOLS[4], 'A happy little tune.', true); G.net && G.net.send({ t: 'e', k: 1 }); break; }
+    case 4:
+      if (me.wasSwim) return G.toast('Play your tune on land!');
+      if (!(me.busy > 0) && startTune(me, G.t)) {
+        me.busy = 1.6;
+        ticked(TOOLS[4], 'A happy little tune.', true);
+      }
+      break;
 
     case 5: case 7: startTrick(i); break;
     case 6: {
@@ -358,7 +366,17 @@ export function currentAction() {
   if (me.item === 2) { const w = nearest(me.x + Math.sin(me.h) * 4, me.z + Math.cos(me.h) * 4, c => c === 2, 7); if (w) return { label: 'Cast line', fn: () => cast(w) }; return { label: 'Find water', fn: () => G.toast('Walk up to the lake or creek to fish.') }; }
   if (me.item === 3) return { label: 'Dig', fn: dig };
   if (me.item === 4) return { label: 'Feed ducks', fn: feed };
-  if (me.item === 5) return { label: 'Blow bubbles', fn: () => { blow(me); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); } };
+  if (me.item === 5) return { label: 'Blow bubbles', fn: () => {
+    if (me.blowUntil > G.t + .55) return;
+    blow(me);
+    G.net?.send({ t: 'fx', k: 3, d: 0 });
+  } };
+  if (me.item === 1) return { label: 'Loop the kite', fn: () => {
+    if (G.in || me.wasSwim) return G.toast('Fly your kite outside on land!');
+    if (me.loopUntil > G.t) return;
+    me.loopUntil = G.t + LOOP_TIME;
+    G.sfx('blip');
+  } };
   if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => doThing(q) }; }
   return { label: 'Wave', fn: () => emote(0) };
 }
@@ -452,7 +470,21 @@ function digDone() {
 
 function feed() { const me = G.me; if (!nearest(me.x, me.z, c => c === 2, 14)) return G.toast('Ducks live on the water. Go closer to the lake or creek.'); feedUntil = G.t + 14; G.toast('Here, ducks!'); G.sfx('blip'); me.emote = { anim: 6, until: G.t + 1.2 }; }
 
-function blow(p) { for (let i = 0; i < 9; i++) bubbles.push({ x: p.x + Math.sin(p.h) * .5, y: p.y + 1.5, z: p.z + Math.cos(p.h) * .5, vx: Math.sin(p.h) * 1.5 + (Math.random() - .5) * 1.4, vy: .5 + Math.random() * .8, vz: Math.cos(p.h) * 1.5 + (Math.random() - .5) * 1.4, r: .08 + Math.random() * .14, life: 3 + Math.random() * 2 }); G.sfx('pop'); }
+function blow(p) {
+  const wand = p.item === 5 && !p.anim && !p.veh && !p.v;
+  if (wand) p.blowUntil = G.t + 1;
+  // Diving, washing cars and blowing soap bubbles all share this pool.
+  const count = 9;
+  if (bubbles.length + count > BUBBLE_LIMIT) bubbles.splice(0, bubbles.length + count - BUBBLE_LIMIT);
+  for (let i = 0; i < count; i++) bubbles.push({
+    x: p.x + Math.sin(p.h) * .5, y: p.y + 1.5, z: p.z + Math.cos(p.h) * .5,
+    vx: Math.sin(p.h) * 1.5 + (Math.random() - .5) * 2.4,
+    vz: Math.cos(p.h) * 1.5 + (Math.random() - .5) * 2.4,
+    vy: .52 + Math.random() * .85, r: .1 + Math.random() * .17,
+    age: wand ? -.21 - i * .06 : 0, life: 2.6 + Math.random() * 1.8
+  });
+  G.sfx('pop');
+}
 export function teleport(x, z) {
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
   if (G.in) goOut(); const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
@@ -640,6 +672,8 @@ function updateMe(dt) {
   if (marks.length && mag > .05 && !me.veh && !me.sit && !me.vy && !swimming && c !== 2) {
     if (walkOnChalk(marks, me.x, me.z, me.x - x0, me.z - z0)) G.sfx('pop');
   }
+  if (me.item !== 1) me.loopUntil = 0;
+  else if (!me.anim && me.loopUntil > G.t) me.anim = LOOP;
   // kick balls
   for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
   poseGarden(me, G.t);
@@ -674,14 +708,20 @@ function updateEnts(dt) {
       b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
     if (b.model && b.model.visible) { const r = b.model.userData.r; b.model.position.set(b.x, r + .05 + b.by + (cell(b.x, b.z) === 3 ? .18 : 0), b.z); if (moving) { b.model.rotation.x += b.vz * dt / r; b.model.rotation.z -= b.vx * dt / r; } } }
 }
-function updateKites(dt) {
-  const list = [G.me, ...G.others.values()];
-  for (const p of list) { let k = kites.get(p); const want = p.item === 1 && (p === G.me || p.has);
-    if (want && !k) { const m = makeKite(p.id || 0), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); line.frustumCulled = false; scene.add(m, line); kites.set(p, k = { m, line, x: p.x, y: 3, z: p.z }); }
-    if (!want && k) { removeKite(k); kites.delete(p); continue; } if (!k) continue;
-    const up = 8 + Math.min(7, (p.speed || 0) * 1.1) + Math.sin(G.t * .9 + (p.id || 0)) * .6, tx = p.x - Math.sin(p.h) * 3 + Math.cos(p.h) * 6 + Math.sin(G.t * .6) * 1.2, tz = p.z - Math.cos(p.h) * 3 - Math.sin(p.h) * 6 + Math.cos(G.t * .5) * 1.2, f = 1 - Math.exp(-dt * 2);
-    k.x += (tx - k.x) * f; k.z += (tz - k.z) * f; k.y += (p.y + up - k.y) * f; k.m.position.set(k.x, k.y, k.z); k.m.rotation.set(-.5, p.h, Math.sin(G.t * .8) * .2);
-    const a = k.line.geometry.attributes.position; a.setXYZ(0, p.x + Math.cos(p.h) * .3, p.y + 1.1, p.z - Math.sin(p.h) * .3); a.setXYZ(1, k.x, k.y - 1.2, k.z); a.needsUpdate = true; }
+const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+function updatePlayItems(dt) {
+  updateBubbles(dt);
+  for (const p of [G.me, ...G.others.values()]) {
+    poseBreathToy(p, G.t, calm?.matches, p === G.me ? G.sfx : null);
+    let k = kites.get(p);
+    if (p.item === 1 && (p === G.me ? !G.in && !p.wasSwim : p.has && p.anim !== 2 && p.anim !== 18)) {
+      if (!k) { k = launchKite(p, scene, makeKite(p.id)); kites.set(p, k); }
+      flyKite(k, p, G.t, dt, calm?.matches);
+    } else if (k) {
+      removeKite(k);
+      kites.delete(p);
+    }
+  }
 }
 const _o = {}, _d = new THREE.Object3D();
 function updateAmbient(dt) {
@@ -705,9 +745,26 @@ function updateAmbient(dt) {
     c.v += ((stop ? 0 : c.top) - c.v) * Math.min(1, dt * (stop ? 6 : 1.5)); c.d += c.v * c.dir * dt; if (c.d > c.r.L) { c.d = c.r.L; c.dir = -1; } else if (c.d < 0) { c.d = 0; c.dir = 1; }
     c.x = px; c.z = pz; c.fx = fx; c.fz = fz; c.h = Math.atan2(fx, fz); c.m.position.set(px, .22, pz); c.m.rotation.y = c.h; }
   updateWalkers(dt);
-  // bubbles
-  let n = 0; for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.life -= dt; if (b.life <= 0) { bubbles.splice(i, 1); continue; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vx *= .98; b.vz *= .98; if (n < 60) { _d.position.set(b.x, b.y, b.z); _d.scale.setScalar(b.r); _d.updateMatrix(); bubbleMesh.setMatrixAt(n++, _d.matrix); } }
-  bubbleMesh.count = n; bubbleMesh.instanceMatrix.needsUpdate = true;
+}
+
+function updateBubbles(dt) {
+  if (!bubbles.length && !bubbleMesh.count) return;
+  let n = 0;
+  const drag = Math.exp(-dt * .8);
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    b.age += dt;
+    if (b.age >= b.life) { bubbles.splice(i, 1); continue; }
+    if (b.age < 0) continue;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    b.vx *= drag; b.vz *= drag;
+    _d.position.set(b.x, b.y, b.z);
+    _d.scale.setScalar(b.r * Math.min(1, b.age * 5, (b.life - b.age) * 8));
+    _d.updateMatrix();
+    bubbleMesh.setMatrixAt(n++, _d.matrix);
+  }
+  bubbleMesh.count = n;
+  bubbleMesh.instanceMatrix.needsUpdate = true;
 }
 // neighbours out for a walk, some with a dog. They wave when you come close.
 function updateWalkers(dt) {
@@ -723,7 +780,7 @@ function updateWalkers(dt) {
     if (w.dog) { const g = w.dog, u = g.userData, gx = w.x + Math.sin(w.h) * 1.1 + Math.cos(w.h) * .55, gz = w.z + Math.cos(w.h) * 1.1 - Math.sin(w.h) * .55; g.position.x += (gx - g.position.x) * k; g.position.z += (gz - g.position.z) * k; g.position.y = w.model.position.y; g.rotation.y = w.h; u.tail.rotation.y = Math.sin(G.t * 12 + i) * .7; const sw = near ? 0 : Math.sin(G.t * 11 + i) * .6; u.legs.forEach((l, j) => { l.rotation.x = j % 2 ? sw : -sw; }); }
   }
 }
-export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateIndoor(dt); updateKites(dt); if (!G.in) updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; if (!G.in) lookAround(); } }
+export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateIndoor(dt); updatePlayItems(dt); if (!G.in) updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; if (!G.in) lookAround(); } }
 
 // ---------- the self-driving cab ----------
 // The cab follows its route like a careful driver: it pulls away gently, slows for bends, steers round parked cars
