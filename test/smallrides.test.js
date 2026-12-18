@@ -8,7 +8,8 @@ function mount(type, trick) {
   const model = makeKid(), vehModel = makeVehicle(type, 2);
   model.add(vehModel);
   vehModel.position.y = -VEH[type].seat;
-  return { model, vehModel, vehType: type, speed: 0, h: .4, rideTrick: trick && { name: trick, start: 0 } };
+  if (trick) vehModel.userData.rideTrick = { name: trick, start: 0 };
+  return { model, vehModel, vehType: type, speed: 0, h: .4 };
 }
 
 function tick(p, time, dt = 0, reduced = false) {

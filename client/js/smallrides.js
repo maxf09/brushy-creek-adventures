@@ -294,8 +294,8 @@ export function poseSmallRide(p, t, dt, reduced = calm?.matches) {
   r.rest ??= g.position.clone();
   g.position.copy(r.rest);
   g.rotation.set(0, 0, 0);
-  const age = Math.max(0, t - (p.rideTrick?.start ?? -Infinity));
-  const name = age < .94 ? p.rideTrick.name : null;
+  const age = Math.max(0, t - (r.rideTrick?.start ?? -Infinity));
+  const name = age < .94 ? r.rideTrick.name : null;
   const jump = Math.min(1, age / .46), airtime = jump < 1 ? Math.sin(jump * Math.PI) : 0;
   const spin = reduced ? 0 : tau * THREE.MathUtils.smoothstep(age, .03, .94);
   const pulse = name ? Math.sin(Math.PI * age / .94) : 0;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Acc, C, appendExtrude, blob } from './geo.js';
 import { poseStringToy } from './stringtoys.js';
 import { makeSmallRide } from './smallrides.js';
+import { fitMotor } from './motors.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const SKIN = [0xf5c49c, 0xe0a878, 0xb9794c, 0x8a5633, 0xffd9b8];
@@ -218,25 +219,28 @@ export const TESLA = ['Model 3', 'Model Y', 'Model S', 'Model X', 'Cybertruck'];
 const TCOL = [0xf2f3f5, 0x23262b, 0x6b7078, 0x2a4fa8, 0xb3202a, 0xc9ccd1];
 let glassM = null; const basics = new Map(), basic = c => { let m = basics.get(c); if (!m) basics.set(c, m = new THREE.MeshBasicMaterial({ color: c })); return m; };
 function tesla(g, kind, n) {
-  const tire = lam(0x1c1c20), v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshLambertMaterial({ color: 0x1b2836, transparent: true, opacity: .5 });
+  const v = kind === 'cab' ? 5 : n % 5; glassM = glassM || new THREE.MeshLambertMaterial({ color: 0x1b2836, transparent: true, opacity: .5 });
   if (v === 4) {                                        // the angular steel truck
     const sh = new THREE.Shape(); [[-2.7, .5], [2.7, .5], [2.7, 1.02], [.5, 1.9], [-2.7, 1.25]].forEach(([a, b], i) => i ? sh.lineTo(a, b) : sh.moveTo(a, b));
     const body = geo('ctruck', () => { const q = new THREE.ExtrudeGeometry(sh, { depth: 2, bevelEnabled: false }); q.translate(0, 0, -1); q.rotateY(-Math.PI / 2); return q; }); add(body, lam(0xb4b9bf), 0, 0, 0, g);
     add(bx(1.8, .04, 1.9), glassM, 0, 1.56, 1.5, g).rotation.x = .38; for (const s of [-1, 1]) add(bx(.04, .34, 1.9), glassM, s * 1.01, 1.38, .1, g);
     add(bx(1.9, .05, .05), basic(0xffffff), 0, 1.0, 2.71, g); add(bx(1.9, .06, .05), basic(0xff3b30), 0, 1.2, -2.71, g);
-    for (const z of [-1.75, 1.75]) add(cylg(.44, .44, 2.06, 14), tire, 0, .44, z, g).rotation.z = Math.PI / 2; return;
+    fitMotor(g, 'truck', 5.4); return;
   }
   const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = lam(cab ? 0xd9c27e : TCOL[(n * 7 + 3) % TCOL.length]);
   add(shaped(1.92, .66, len, .3, .12, .06, .06, .16), c, 0, .7, 0, g); add(shaped(1.66, cab ? .8 : tall ? .78 : .66, cab ? 2.1 : 2.9, .26, cab ? .55 : .8, cab ? .5 : tall ? .35 : .7, .16), glassM, 0, cab ? 1.3 : tall ? 1.3 : 1.25, cab ? -.1 : -.25, g);
   for (const s of [-1, 1]) { add(sph(.09, 8, 6), c, s * 1.0, 1.02, len * .14, g).scale.set(1.3, .8, 1); for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), s * .96, .36, z, g).rotation.y = Math.PI / 2; }
-  if (cab) { add(rbox(1.5, .08, 1.0, .03), c, 0, 1.72, -.25, g); g.userData.glow = add(bx(1.7, .05, len - .5), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.6, .05, .05), basic(0xffffff), 0, .86, len / 2 - .02, g); }
-  else for (const s of [-1, 1]) add(bx(.46, .07, .06), basic(0xfff8e0), s * .62, .84, len / 2 - .03, g);
+  if (cab) { add(rbox(1.5, .08, 1.0, .03), c, 0, 1.72, -.25, g); g.userData.glow = add(bx(1.87, .09, len - .1), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.6, .05, .05), basic(0xffffff), 0, .86, len / 2 - .02, g); }
+  else {
+    add(rbox(1.36, .06, tall ? 1.62 : 1.3, .025), c, 0, tall ? 1.67 : 1.56, tall ? -.5 : -.31, g);
+    for (const s of [-1, 1]) add(bx(.46, .07, .06), basic(0xfff8e0), s * .62, .84, len / 2 - .03, g);
+  }
   add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
-  for (const z of [-len * .31, len * .31]) { add(cylg(.36, .36, 1.98, 14), tire, 0, .36, z, g).rotation.z = Math.PI / 2; add(cylg(.24, .24, 2.0, 12), cab ? c : lam(0x8a9098), 0, .36, z, g).rotation.z = Math.PI / 2; }
+  fitMotor(g, kind, len);
 }
 // The school bus and the fire truck: big, slow and roomy. The front is +z, like every vehicle here.
 function bigTruck(type) {
-  const g = new THREE.Group(), dark = lam(0x25252b), win = lam(0x35485c), tire = lam(0x1c1c20), lampW = basic(0xffffff), lampR = basic(0xff3b30);
+  const g = new THREE.Group(), dark = lam(0x25252b), win = lam(0x35485c), lampW = basic(0xffffff), lampR = basic(0xff3b30);
   if (type === 'bus') { const y = lam(0xffc21a);
     add(bx(2.5, 2.3, 8.4), y, 0, 1.75, 0, g); add(bx(2.3, 1.2, 1.7), y, 0, 1.2, 5, g); add(bx(2.56, .16, 8.44), dark, 0, 1.25, 0, g); add(bx(2.56, .75, 7.6), win, 0, 2.25, 0, g); add(bx(2.3, .14, 8), lam(0xfff0b0), 0, 2.95, 0, g);
     add(bx(2.2, .8, .1), win, 0, 2.25, 4.21, g); add(bx(2.2, .7, .1), win, 0, 2.25, -4.21, g); add(bx(2.4, .25, .2), dark, 0, .75, 5.86, g);
@@ -245,10 +249,12 @@ function bigTruck(type) {
   else { const red = lam(0xd8342c), white = lam(0xffffff), metal = lam(0xb9bec6);
     add(bx(2.5, 2, 7.6), red, 0, 1.6, 0, g); add(bx(2.5, 1.5, 2.2), red, 0, 2.3, 2.9, g); add(bx(2.56, .8, 1.7), lam(0x8fd0f5), 0, 2.5, 2.9, g); add(bx(2.2, .8, .1), lam(0x8fd0f5), 0, 2.5, 4.02, g);
     add(bx(2.56, .22, 7.64), white, 0, 1.25, 0, g); add(bx(2.4, .3, .25), metal, 0, .75, 3.9, g); add(bx(2.3, 1.1, 3.4), metal, 0, 2.05, -1.9, g).scale.set(1.02, .25, 1);
-    for (const s of [-1, 1]) { add(bx(.08, .08, 6.2), metal, s * .38, 2.85, -.9, g); add(bx(.45, .28, .08), lampW, s * .8, 1.2, 3.82, g); add(bx(.4, .28, .08), lampR, s * .9, 1.3, -3.82, g); add(cylg(.2, .2, .5, 10), lam(0xe9c46a), s * 1.28, 1.5, -2.6, g).rotation.x = Math.PI / 2; }
+    for (const s of [-1, 1]) { add(bx(.08, .08, 6.2), metal, s * .38, 2.85, -.9, g); add(bx(.45, .28, .08), lampW, s * .8, 1.2, 4.02, g); add(bx(.4, .28, .08), lampR, s * .9, 1.3, -3.82, g); add(cylg(.2, .2, .5, 10), lam(0xe9c46a), s * 1.28, 1.5, -2.6, g).rotation.x = Math.PI / 2; }
     for (let i = 0; i < 9; i++) add(bx(.8, .06, .06), metal, 0, 2.85, -3.8 + i * .72, g);
-    const bar = new THREE.Mesh(bx(1.3, .2, .34), new THREE.MeshBasicMaterial({ color: 0xff3b30 })); bar.position.set(0, 3.16, 2.9); g.add(bar); g.userData.blink = bar; }
-  for (const z of type === 'bus' ? [-2.6, 3.5] : [-2.4, 2.6]) for (const s of [-1, 1]) { add(cylg(.52, .52, .4, 16), tire, s * 1.12, .52, z, g).rotation.z = Math.PI / 2; add(cylg(.24, .24, .42, 10), lam(0xcfd3d8), s * 1.12, .52, z, g).rotation.z = Math.PI / 2; }
+    add(bx(1.74, .16, .42), dark, 0, 3.1, 2.9, g);
+    for (const s of [-1, 1]) add(bx(.72, .22, .34), s < 0 ? lampR : basic(0x38adff), s * .45, 3.26, 2.9, g);
+  }
+  fitMotor(g, type, type === 'bus' ? 8.4 : 7.6);
   return g;
 }
 export function makeVehicle(type, n = 0) {
