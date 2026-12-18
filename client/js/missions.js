@@ -42,7 +42,7 @@ export const missions = [
     steps: [
       activity('Throw away litter', 'Tidy the park', 'With empty hands, walk up to a green bin beside a park path and tap Throw away litter.', '♻️', 0, lake),
       activity('Water the school garden', 'Water the school garden', 'Find the raised garden beds on the front lawn of Great Oaks Elementary. Use empty hands and tap Water the school garden.', '💧', 0, school),
-      activity('Leave a book for a friend', 'Share a book', 'Find the little library in front of Great Oaks Elementary. With empty hands, try its book actions.', '📚', 0, school),
+      activity('Leave a book for a friend', 'Share a book', 'Find the little library in front of Great Oaks Elementary. Walk around it away from the school bus. With empty hands, tap Borrow a book, then Leave a book for a friend.', '📚', 0, school),
     ],
   },
 ];
