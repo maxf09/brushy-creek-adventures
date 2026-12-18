@@ -300,6 +300,8 @@ export function makeKite(n = 0) {
   for (let i = 1; i < 6; i++) { const t = new THREE.Mesh(geo('ktail', () => new THREE.PlaneGeometry(.35, .22)), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffd23f : 0x3fb8ff, side: THREE.DoubleSide })); t.position.set(Math.sin(i) * .15, -1.4 - i * .5, 0); g.add(t); }
   return g;
 }
+
 export function makeRod() { const g = new THREE.Group(); add(cylg(.015, .03, 2.4, 6), lam(0x6b4423), 0, 1.2, 0, g); g.rotation.x = .9; return g; }
+
 export function makeNet() { const g = new THREE.Group(); add(cylg(.02, .02, 1.3, 6), lam(0x8a5d3b), 0, .65, 0, g); add(tor(.24, .02), lam(0xffffff), 0, 1.5, 0, g); add(sph(.22, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .45 }), 0, 1.5, -.12, g).scale.set(1, 1, .8); g.rotation.x = .7; return g; }
 export function makeShovel() { const g = new THREE.Group(); add(cylg(.03, .03, 1.1, 6), lam(0x8a5d3b), 0, .55, 0, g); add(bx(.26, .32, .04), lam(0x9aa0a8), 0, -.1, 0, g); return g; }

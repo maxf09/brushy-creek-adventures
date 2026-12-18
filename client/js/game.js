@@ -153,11 +153,16 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 function useTool(i) {
   const me = G.me;
   switch (i) {
-    case 0: emojiMark(pick(['⭐', '🌈', '❤️', '☀️', '🐢', '🌻', '🦋', '😀']), true); me.emote = { anim: 8, until: G.t + 1 }; me.busy = .8; ticked(TOOLS[0], 'Walk over it to smudge it. Walk back to erase it!', true); G.sfx('blip'); break;
+    case 0: emojiMark(pick(['⭐', '🌈', '❤️', '☀️', '🐢', '🌻', '🦋', '😀']), true); me.emote = { fromTool: true, anim: 8, until: G.t + 1 }; me.busy = .8; ticked(TOOLS[0], 'Walk over it to smudge it. Walk back to erase it!', true); G.sfx('blip'); break;
+
     case 1: { const p = whereAmI(me.x, me.z), f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:50;pointer-events:none;transition:opacity .5s'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); note('Photo of ' + p); ticked(TOOLS[1], `Click! A photo of ${p} for your scrapbook.`); G.sfx('pop'); break; }
+
     case 2: blow(me); emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false); ticked(TOOLS[2], 'A little plant popped up!', true); G.sfx('plop'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
-    case 3: me.busy = 1.2; me.emote = { anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found a ${it}!`); G.sfx('win'); }; break;
-    case 4: { const tune = [['do', 'mi', 'sol', 'mi', 'do'], ['sol', 'la', 'sol', 'mi', 'do'], ['do', 're', 'mi', 'sol', 'la']][Math.floor(Math.random() * 3)]; tune.forEach((n, j) => setTimeout(() => G.sfx(n), j * 230)); bubble(me, '🎵'); me.emote = { anim: 5, until: G.t + 1.6 }; me.busy = 1.2; ticked(TOOLS[4], 'A happy little tune.', true); G.net && G.net.send({ t: 'e', k: 1 }); break; }
+
+    case 3: me.busy = 1.2; me.emote = { fromTool: true, anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found ${it}!`); G.sfx('win'); }; break;
+
+    case 4: { const tune = [['do', 'mi', 'sol', 'mi', 'do'], ['sol', 'la', 'sol', 'mi', 'do'], ['do', 're', 'mi', 'sol', 'la']][Math.floor(Math.random() * 3)]; tune.forEach((n, j) => setTimeout(() => G.sfx(n), j * 230)); bubble(me, '🎵'); me.emote = { fromTool: true, anim: 5, until: G.t + 1.6 }; me.busy = 1.2; ticked(TOOLS[4], 'A happy little tune.', true); G.net && G.net.send({ t: 'e', k: 1 }); break; }
+
     case 5: case 7: startTrick(i); break;
     case 6: {
       if (me.wasSwim) return G.toast('Swim to shore to fly your plane.');
@@ -226,7 +231,8 @@ function updateShot(dt) {
   if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
   if (q.t > 2.4) { removeThrow(q.m); shot = null; }
 }
-function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
+function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { fromTool: true, anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
+
 function birds() {
   const me = G.me; me.busy = 1.4; bubble(me, '🔭');
   me.then = () => {
@@ -327,15 +333,29 @@ function showEmote(p, k) {
 function bubble(p, text) { if (p.bub) removeDrawing(p.bub); const s = p.bub = textSprite(text, '#ffffff', '#33413a', 46); s.scale.multiplyScalar(.6); s.position.y = 2.95; p.model.add(s); p.bubUntil = G.t + 3; }
 export function setItem(i) {
   const me = G.me;
-  if (me.item !== i && me.emote?.toy) me.emote = null;
-  me.item = i; stopFishing(); setHand(me, i);
+  if (me.item !== i) {
+    // The dig and discovery timers belong to the old tool. Keep unrelated
+    // actions, such as a wave or a plane that has already been thrown.
+    if (me.digging || me.then || me.emote?.fromTool) {
+      me.digging = false;
+      me.then = null;
+      me.busy = 0;
+    }
+    if (me.emote?.fromTool || me.emote?.toy) me.emote = null;
+  }
+  me.item = i;
+  if (me.fish) stopFishing();
+  setHand(me, i);
 }
 function cast(w) { const me = G.me; me.h = Math.atan2(w[0] - me.x, w[1] - me.z); const dx = w[0] - me.x, dz = w[1] - me.z, l = hyp(dx, dz) || 1; me.fish = { state: 'wait', until: G.t + 2 + Math.random() * 4, x: w[0] + dx / l * 2.5, z: w[1] + dz / l * 2.5 }; if (cell(me.fish.x, me.fish.z) !== 2) { me.fish.x = w[0]; me.fish.z = w[1]; } G.sfx('plop'); }
 function stopFishing() { G.me.fish = null; bobber.visible = false; }
 function reel() { const me = G.me, i = Math.floor(Math.random() * Math.random() * FISH.length), big = i < 7 ? ` (${8 + Math.floor(Math.random() * 40)} cm)` : ''; G.toast(`You caught a ${FISH[i]}${big}! You let it swim away.`); note(FISH[i]); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; G.net && G.net.send({ t: 'fx', k: 1, d: i }); me.fish.state = 'wait'; me.fish.until = G.t + 2.5 + Math.random() * 4; }
+
 function dig() { const me = G.me, c = cell(me.x, me.z); if (c !== 0) return G.toast('Find some grass, sand or wood chips to dig in.'); me.busy = 1.3; me.digging = true; G.sfx('dig'); }
-function digDone() { const me = G.me; me.digging = false; if (firstTry('dig') || Math.random() < .55) { const i = Math.floor(Math.random() * FINDS.length); G.toast(`You dug up a ${FINDS[i]}!`); note(FINDS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 2, d: i }); } else G.toast('Just dirt this time. Try another spot.'); }
+function digDone() { const me = G.me; me.digging = false; if (firstTry('dig') || Math.random() < .55) { const i = Math.floor(Math.random() * FINDS.length); G.toast(`You dug up ${FINDS[i]}!`); note(FINDS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 2, d: i }); } else G.toast('Just dirt this time. Try another spot.'); }
+
 function feed() { const me = G.me; if (!nearest(me.x, me.z, c => c === 2, 14)) return G.toast('Ducks live on the water. Go closer to the lake or creek.'); feedUntil = G.t + 14; G.toast('Here, ducks!'); G.sfx('blip'); me.emote = { anim: 6, until: G.t + 1.2 }; }
+
 function blow(p) { for (let i = 0; i < 9; i++) bubbles.push({ x: p.x + Math.sin(p.h) * .5, y: p.y + 1.5, z: p.z + Math.cos(p.h) * .5, vx: Math.sin(p.h) * 1.5 + (Math.random() - .5) * 1.4, vy: .5 + Math.random() * .8, vz: Math.cos(p.h) * 1.5 + (Math.random() - .5) * 1.4, r: .08 + Math.random() * .14, life: 3 + Math.random() * 2 }); G.sfx('pop'); }
 export function teleport(x, z) {
   if (G.me.ride) alight();  // Leave the seat before moving, or the next frame puts us back in it.
