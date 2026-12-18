@@ -51,7 +51,7 @@ export function initGame(sc) {
   // rideable things and balls come from fixed spots on the map, so every player agrees where they start
   const S = W.seeds, seen = new Set();
   const place = (id, type, x, z, h, kind) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k) || x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) return; if (type !== 'kayak' && (cell(x, z) === 1 || cell(x, z) === 2)) { const p = nearest(x, z, c => c === 0 || c === 3, 14); if (!p) return; x = p[0]; z = p[1]; } if (type !== 'ball' && VEH[type].big) for (const o of bigEnts) if (hyp(o.x - x, o.z - z) < (VEH[type].long || VEH[o.type].long ? 7 : 4.6)) return;      // two parked cars never share a space
-    seen.add(k); const e = { id, type, x, z, h: h || 0, holder: 0, kind, n: G.ents.size, model: null }; G.ents.set(id, e); if (type === 'ball') { e.vx = e.vz = 0; e.by = 0; e.bvy = 0; balls.push(e); } else if (VEH[type].big) bigEnts.push(e); };
+    seen.add(k); const e = { id, type, x, z, h: h || 0, hx: x, hz: z, hh: h || 0, idle: 0, holder: 0, kind, n: G.ents.size, model: null }; G.ents.set(id, e); if (type === 'ball') { e.vx = e.vz = 0; e.by = 0; e.bvy = 0; balls.push(e); } else if (VEH[type].big) bigEnts.push(e); };
   S.wheels.forEach(([x, z], i) => { place('w' + i, i % 3 === 2 ? 'scooter' : 'bike', x, z, i); place('v' + i, i % 3 === 0 ? 'scooter' : 'bike', x + 1.6, z + .5, i + 1); });
   S.carts.forEach(([x, z], i) => place('c' + i, 'cart', x, z, i));
   (S.big || []).forEach(([x, z, h, type], i) => place('g' + i, type, x, z, h));
@@ -213,11 +213,32 @@ function mount(e) {
   if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); me.x = w[0]; me.z = w[1]; } else { me.x = e.x; me.z = e.z; }
   me.h = e.h; me.veh = e; e.holder = me.id || -1; if (e.model) e.model.visible = false; me.speed = 0; me.sit = null; attachVeh(me, e); G.sfx('pop'); G.net && G.net.send({ t: 'take', id: e.id });
 }
+// ---------- parking without piling up, and tidying away what was left behind ----------
+// is there room for a car here? (no other car, cab, bus or truck within a car's length, parked or moving)
+function roomAt(x, z, self) { for (const e of bigEnts) if (e !== self && hyp(e.x - x, e.z - z) < (VEH[e.type].long || self && VEH[self.type].long ? 7.5 : 5)) return false; return true; }
+// a vehicle that stopped on top of another one rolls to the nearest free bit of road or grass
+function settle(e) { if (!VEH[e.type].big || roomAt(e.x, e.z, e)) return; const fx = Math.sin(e.h), fz = Math.cos(e.h); for (const k of [6, -6, 12, -12, 18, -18, 24, -24]) for (const s of [0, 3, -3]) { const x = e.x + fx * k + fz * s, z = e.z + fz * k - fx * s, c = cell(x, z); if ((c === 3 || c === 0) && roomAt(x, z, e)) { e.x = x; e.z = z; return; } } }
+// a cab stops short of its goal if another vehicle is already parked there
+function freeEnd(a, self) { for (let d = a.L; d > Math.max(6, a.L - 70); d -= 3) { a.i = along(a, d, _o); if (roomAt(_o.x - _o.dz * 2.5, _o.z + _o.dx * 2.5, self)) { a.L = d; break; } } a.i = 0; }
+// A vehicle or ball left far from where it lives goes back there once nobody has been near it for a few minutes,
+// so the school bus is at the school again and nothing stays stuck in a pond or abandoned across town.
+function tidy(e, px, pz) {
+  if (e.holder || inUse.has(e.id) || hyp(e.x - e.hx, e.z - e.hz) < 15 || e.type === 'ball' && Math.abs(e.vx) + Math.abs(e.vz) > .05) { e.idle = 0; return; }
+  if (!e.idle) { e.idle = G.t; return; }
+  const c = cell(e.x, e.z), stuck = e.type !== 'kayak' && (c === 1 || c === 2);
+  if (hyp(e.x - px, e.z - pz) < 80) { e.idle = G.t; return; }                                    // somebody is still around: the clock starts again
+  for (const o of G.others.values()) if (o.has && hyp(o.x - e.x, o.z - e.z) < 80) { e.idle = G.t; return; }
+  if (G.t - e.idle < (stuck ? 40 : 180)) return;
+  if (e.type !== 'ball' && VEH[e.type].big && !roomAt(e.hx, e.hz, e)) return;
+  e.x = e.hx; e.z = e.hz; e.h = e.hh; e.idle = 0;
+  if (e.type === 'ball') { e.vx = e.vz = 0; if (G.net && G.online) G.net.send({ t: 'ball', id: e.id, x: e.x, z: e.z, vx: 0, vz: 0 }); }
+  else if (G.net && G.online) { G.net.send({ t: 'take', id: e.id }); G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); }      // tell everyone it is back
+}
 function dismount(silent) {
   const me = G.me, e = me.veh; if (!e) return true;
   let land = null;
   if (e.type === 'kayak') { land = nearest(me.x, me.z, walkable, 11); if (!land) { if (!silent) G.toast('Paddle closer to the shore first.'); return false; } }
-  e.x = me.x; e.z = me.z; e.h = me.h; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1;
+  e.x = me.x; e.z = me.z; e.h = me.h; e.holder = 0; me.veh = null; detachVeh(me); entAcc = 1; settle(e); if (VEH[e.type].big) { me.x = e.x; me.z = e.z; }
   if (land) { me.x = land[0]; me.z = land[1]; } else { const off = VEH[e.type].long ? 2.7 : VEH[e.type].big ? 2.2 : 1.1, sx = me.x + Math.cos(me.h) * off, sz = me.z - Math.sin(me.h) * off; if (walkable(cell(sx, sz))) { me.x = sx; me.z = sz; } }
   me.speed = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); return true;
 }
@@ -257,7 +278,7 @@ export function onNet(m) {
     case 'closed': G.online = false; for (const o of G.others.values()) dropOther(o); G.others.clear(); G.onPlayers(); G.toast('Lost the connection. You can keep exploring on your own.'); break;
   }
 }
-function applyEnt(id, s) { const e = G.ents.get(id); if (!e) return; if (typeof s.x === 'number') { e.x = s.x; e.z = s.z; if (typeof s.h === 'number') e.h = s.h; } if (typeof s.vx === 'number') { e.vx = s.vx; e.vz = s.vz; } if (s.holder !== undefined && G.me.veh !== e) e.holder = s.holder; }
+function applyEnt(id, s) { const e = G.ents.get(id); if (!e) return; if (typeof s.x === 'number') { e.x = s.x; e.z = s.z; if (typeof s.h === 'number') e.h = s.h; } if (typeof s.vx === 'number') { e.vx = s.vx; e.vz = s.vz; } if (s.holder !== undefined && G.me.veh !== e) e.holder = s.holder; e.idle = 0; }
 function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: makeKid(p.look), x: 0, z: 0, y: 0, h: 0, tx: 0, tz: 0, ty: 0, th: 0, anim: 0, v: 0, item: 0, speed: 0, has: false }; const tag = o.nameTag = textSprite(p.name, '#ffffff', '#3c3489'); tag.scale.multiplyScalar(.5); tag.position.y = 2.35; o.model.add(tag); o.model.visible = false; scene.add(o.model); G.others.set(p.id, o); if (p.s) onNet({ t: 'u', p: { [p.id]: p.s } }); }
 function dropOther(o) {
   scene.remove(o.model);
@@ -299,7 +320,7 @@ export function summonCab() {
   if (!best) return G.toast('All the Cybercabs are busy. Try again in a minute.'); if (bd < 14) return G.toast('There is a Cybercab right next to you!');
   const r = route(W.M, best.x, best.z, me.x, me.z); if (!r || r.L < 1 || r.miss > 220) return G.toast('A Cybercab cannot reach you here. Walk closer to a street and call again.');
   const s = { e: best, p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, on: false }; let bl = r.L, bm = 1e9;       // stop at the spot on the street closest to you, not at the next corner
-  for (let d = Math.max(0, r.L - 300); d <= r.L; d += 2) { s.i = along(s, d, _o); const m = hyp(_o.x - me.x, _o.z - me.z); if (m < bm) { bm = m; bl = d; } } s.L = Math.max(1, bl); s.i = 0; s.far = bm;
+  for (let d = Math.max(0, r.L - 300); d <= r.L; d += 2) { s.i = along(s, d, _o); const m = hyp(_o.x - me.x, _o.z - me.z); if (m < bm) { bm = m; bl = d; } } s.L = Math.max(1, bl); s.i = 0; s.far = bm; freeEnd(s, best);
   // a cab from far away joins its route 160 m before the end, so the wait is short
   s.d = Math.max(0, s.L - 160); s.v = s.d > 0 ? 12 : 0; G.summon = s; best.holder = me.id || -1; G.net && G.net.send({ t: 'take', id: best.id });
   G.sfx('blip'); bubble(me, '🚕'); G.toast('A Cybercab is on its way to the street nearest you!'); return true;
@@ -308,7 +329,7 @@ function updateSummon(dt) {
   const s = G.summon; if (!s) return; const e = s.e, left = s.L - s.d; s.v += clamp(Math.min(15, Math.sqrt(6 * Math.max(0, left - 1)) + 1.2) - s.v, -11 * dt, 4 * dt); s.d = Math.min(s.L, s.d + s.v * dt); s.i = along(s, s.d, _o);
   const off = left < 20 ? 2.5 : 1.5, tx = _o.x - _o.dz * off, tz = _o.z + _o.dx * off, k = s.on ? Math.min(1, dt * 5) : 1; s.on = true; e.x += (tx - e.x) * k; e.z += (tz - e.z) * k; e.h += angDiff(Math.atan2(_o.dx, _o.dz), e.h) * (k === 1 ? 1 : Math.min(1, dt * 4));
   if (e.model) { e.model.visible = true; e.model.position.set(e.x, .2, e.z); e.model.rotation.set(0, e.h, 0); }
-  if (left < .2) { G.summon = null; e.holder = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); G.sfx('win'); bubble(G.me, '🚕'); G.toast(s.far > 30 ? `Your Cybercab is waiting on the street, about ${Math.round(s.far / 10) * 10} m away.` : 'Your Cybercab is here! Walk up to it and hop in.'); }
+  if (left < .2) { G.summon = null; e.holder = 0; settle(e); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); G.sfx('win'); bubble(G.me, '🚕'); G.toast(s.far > 30 ? `Your Cybercab is waiting on the street, about ${Math.round(s.far / 10) * 10} m away.` : 'Your Cybercab is here! Walk up to it and hop in.'); }
 }
 
 // ---------- swimming and diving ----------
@@ -428,7 +449,7 @@ function updateOthers(dt) {
 const inUse = new Set();                                    // vehicles somebody is sitting in right now
 function updateEnts(dt) {
   const me = G.me; entAcc += dt;
-  if (entAcc > .35) { entAcc = 0; nearEnts = []; inUse.clear(); if (me.veh) inUse.add(me.veh.id); for (const o of G.others.values()) if (o.has && o.v) inUse.add(o.v); for (const e of G.ents.values()) { if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e); const show = (!e.holder || G.summon && G.summon.e === e) && !inUse.has(e.id) && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
+  if (entAcc > .35) { entAcc = 0; nearEnts = []; inUse.clear(); if (me.veh) inUse.add(me.veh.id); for (const o of G.others.values()) if (o.has && o.v) inUse.add(o.v); const hm = G.in ? G.in.back : me; for (const e of G.ents.values()) { tidy(e, hm.x, hm.z); if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e); const show = (!e.holder || G.summon && G.summon.e === e) && !inUse.has(e.id) && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
   for (const b of balls) { if (b.cool) b.cool = Math.max(0, b.cool - dt); const moving = Math.abs(b.vx) + Math.abs(b.vz) > .05 || b.by > 0 || b.bvy > 0;
     if (moving) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (cell(nx, b.z) === 1) b.vx *= -.6; else b.x = nx; if (cell(b.x, nz) === 1) b.vz *= -.6; else b.z = nz; const f = Math.exp(-dt * (cell(b.x, b.z) === 2 ? 2.5 : 1.1)); b.vx *= f; b.vz *= f; if (b.by < 1.2) for (const e of nearEnts) { if (!VEH[e.type].big || e.holder || Math.abs(e.x - b.x) > 3.2 || Math.abs(e.z - b.z) > 3.2) continue; const sx = Math.sin(e.h) * 1.35, sz = Math.cos(e.h) * 1.35; for (let k = -1; k <= 1; k++) { const dx = b.x - e.x - sx * k, dz = b.z - e.z - sz * k, d = hyp(dx, dz); if (d < 1.2 && d > .01) { const nx = dx / d, nz = dz / d, vn = b.vx * nx + b.vz * nz; b.x += nx * (1.2 - d); b.z += nz * (1.2 - d); if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vz -= 1.6 * vn * nz; } } } }
       b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
@@ -518,7 +539,7 @@ function autoStep(dt) {
 }
 // scenic = drive every metre of a far trip instead of skipping the middle
 export function cabGo(x, z, name, scenic) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; }
-  const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 0, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; return true; }
+  const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 0, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; freeEnd(me.auto, me.veh); return true; }
 export function cabStop() { G.me.auto = null; }
 export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop } : null; }
 export function cabLeave() { if (G.me.ride) alight(); else if (G.me.veh && G.me.veh.type === 'cab') dismount(); }

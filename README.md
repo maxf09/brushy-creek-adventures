@@ -38,6 +38,7 @@ Things to try:
 - Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
 - Go inside: walk up to the door of the grocery store, a fire station, a school, a community center or a restaurant and tap "Go inside". Fill a shopping list and pay at the checkout, slide down the fire pole, play the xylophone, pick a lunch, shoot hoops, play ping-pong, make a pizza or put a song on the jukebox.
+- Nothing stays lost: a bike, car, bus, kayak or ball left far from where it lives goes back there after a few minutes with nobody near it (sooner if it is stuck in water or a wall), and cabs never park on top of another vehicle.
 - Call a Cybercab from the Backpack ("🚕 Call a Cybercab"): a free cab drives to the street nearest you and waits.
 - Drive the school buses parked at the schools and the fire trucks at the fire stations. They are big and slow, and the horn is gentle.
 - Ride together online: walk up to a friend's Cybercab, car, bus or fire truck and tap "Ride with …". A Cybercab takes one friend (whoever got in first picks where it goes); cars, buses and fire trucks take four friends plus the driver.
