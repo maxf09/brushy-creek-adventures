@@ -23,6 +23,7 @@ import { loadProgress } from './progress.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 import { poseOptic, SCAN, SNAP, INSPECT } from './optics.js';
 import { showFieldCard, developPrint } from './fieldcard.js';
+import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame } from './sports.js';
 
 export const EMOTES = [
   { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
@@ -59,7 +60,7 @@ let bubbleMesh, feeding, snacks, drawFishing, shot = null, lookAcc = 0;
 
 // ---------- setup ----------
 export function initGame(sc) {
-  scene = sc;
+  scene = sc; initSports({ G, W, scene, thing, note, east: BOUNDS[2] });
   G.me = { id: 0, name: 'Explorer', look: {}, x: W.spawn.x, z: W.spawn.z, y: .2, vy: 0, h: W.spawn.yaw + Math.PI, speed: 0, anim: 0, veh: null, item: 0, sit: null, fish: null, busy: 0, emote: null, model: null };
   G.cam.yaw = W.spawn.yaw; setLook({ skin: 0, hair: 0, shirt: 0, pants: 0, hat: 0 });
   // rideable things and balls come from fixed spots on the map, so every player agrees where they start
@@ -225,7 +226,7 @@ function finishTrick(tool) {
   G.sfx('win');
 }
 
-function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
+function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { if (s.real) continue; const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
 function doSpot(s) {
   const me = G.me, list = TREATS[s.k];
   if (list) { if (G.t < (s.next || 0)) return G.toast('Come back in a little while for another one.'); s.next = G.t + 25; const it = list[Math.floor(Math.random() * list.length)]; G.toast(s.k === 'sticker' || s.k === 'lolly' ? `You got a ${it} at ${s.n || 'the shop'}!` : `You got a ${it} at ${s.n || 'the shop'}. Yum!`); note(it); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; return; }
@@ -236,7 +237,8 @@ function doSpot(s) {
     case 'wash': for (let i = 0; i < 5; i++) { me.h += 1.26; blow(me); } G.toast('Squeaky clean!'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
     case 'air': me.boost = G.t + 60; G.sfx('pop'); G.toast('Tires pumped up! Your rides go faster for a minute.'); break;
     case 'read': G.toast('Long ago, trains came by here carrying pink granite to build the Texas State Capitol.'); note('History Marker'); break;
-    case 'hoop': case 'disc': if (!shot || shot.t > 1.3) throwAt(s); break;
+    case 'hoop': hoopTap(s); break;
+    case 'disc': hoopTap(s); break;
     case 'slide': me.slide = { s, t: 0 }; me.sit = null; G.sfx('jump'); break;
   }
 }
@@ -352,11 +354,13 @@ export function currentAction() {
     // visible tug even when the previous button is still on screen.
     return { label: 'Stop fishing', fn: () => me.fish?.state === 'bite' ? reel() : stopFishing() };
   }
+  { const sb = sportBusy(); if (sb) return sb; }
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', hot: true, fn: takeGear };
   if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, hot: true, fn: () => board(rd) }; }
   const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
+  { const sp = sportAction(); if (sp) return sp; }
   const act = nearAct();
   if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
     const ex = THINGS[act.k], n = (SPOT[act.k] ? 1 : 0) + (ex ? ex.list.length : 0), i = (thingIx['@' + act.k] || 0) % n;
@@ -389,7 +393,7 @@ export function currentAction() {
     me.loopUntil = G.t + LOOP_TIME;
     G.sfx('blip');
   } };
-  if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => doThing(q) }; }
+  if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => { if (zoneGame(q.kind, q.i)) thingIx[q.kind] = q.i + 1; else doThing(q); } }; }
   return { label: 'Wave', fn: () => emote(0) };
 }
 function mount(e) {
@@ -563,6 +567,7 @@ export function onNet(m) {
     case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = destinationName(s[9]); } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
     case 'fx': { const o = G.others.get(m.id); if (!o) break;
+      if (m.k >= 20 && m.k <= 29) { sportFx(o, m.k, m.d); break; }
       if (m.k === 8 && o.has && (m.d === 0 || m.d === 1)) launchPlane(o, m.d === 1);
       else if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && Number.isInteger(m.d) && ALL[m.d]) {
         const [name, icon, anim] = ALL[m.d].t;
@@ -571,7 +576,7 @@ export function onNet(m) {
         else if (!o.v && anim) o.emote = { anim, until: G.t + 2.2 };
       } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
-    case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
+    case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = m.vx || m.vz ? 3 : 0; e.mine = 0; e.back = 0; } break; }
     case 'deny': if (G.summon && G.summon.e.id === m.id) { G.summon.e.holder = -2; G.summon = null; G.toast('A friend took that Cybercab. Call another one.'); }
       if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
     case 'closed': G.online = false; for (const o of G.others.values()) dropOther(o); G.others.clear(); G.onPlayers(); G.toast('Lost the connection. You can keep exploring on your own.'); break;
@@ -778,7 +783,7 @@ function updateMe(dt) {
   if (me.item !== 1) me.loopUntil = 0;
   else if (!me.anim && me.loopUntil > G.t) me.anim = LOOP;
   // kick balls
-  for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
+  for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; kicked(b); G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
   poseGarden(me, G.t);
   // share my state 10x a second
   poseOptic(me, G.t);
@@ -936,7 +941,7 @@ function updateWalkers(dt) {
     if (w.dog) { const g = w.dog, u = g.userData, gx = w.x + Math.sin(w.h) * 1.1 + Math.cos(w.h) * .55, gz = w.z + Math.cos(w.h) * 1.1 - Math.sin(w.h) * .55; g.position.x += (gx - g.position.x) * k; g.position.z += (gz - g.position.z) * k; g.position.y = w.model.position.y; g.rotation.y = w.h; u.tail.rotation.y = Math.sin(G.t * 12 + i) * .7; const sw = near ? 0 : Math.sin(G.t * 11 + i) * .6; u.legs.forEach((l, j) => { l.rotation.x = j % 2 ? sw : -sw; }); }
   }
 }
-export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateIndoor(dt); updatePlayItems(dt); if (!G.in) updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; if (!G.in) lookAround(); } }
+export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateIndoor(dt); updatePlayItems(dt); updateSports(dt, balls); if (!G.in) updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; if (!G.in) lookAround(); } }
 
 // ---------- the self-driving cab ----------
 // The cab follows its route like a careful driver: it pulls away gently, slows for bends, steers round parked cars
