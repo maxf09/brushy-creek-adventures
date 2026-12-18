@@ -20,19 +20,38 @@
 <body>
 <div id="vig"></div>
 <div id="lobby" class="overlay">
+  <div id="portrait">
+    <h1>Brushy Creek <span>Adventures</span></h1>
+    <div id="preview">
+      <button id="turn" aria-label="Turn explorer around" aria-pressed="false" hidden>
+        <svg width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 9C-2 11 0 21 14 21S30 11 17 9m4-4-5 4 5 5"/>
+        </svg>
+      </button>
+    </div>
+    <p id="loadmsg" role="status">Loading the map…</p>
+  </div>
   <div class="card">
-    <h1>Brushy Creek Adventures</h1>
-    <p id="loadmsg" class="muted">Loading the map…</p>
-    <label class="row"><span>Your name</span>
-      <span class="grow namebox"><input id="nameIn" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Maya"><button id="btnRandom" class="mini" aria-label="Pick a random name">Surprise me</button></span></label>
-    <div class="row"><span>Skin</span><div id="lookSkin" class="sw grow"></div></div>
-    <div class="row"><span>Hair</span><div id="lookHair" class="sw grow"></div></div>
-    <div class="row"><span>Shirt</span><div id="lookShirt" class="sw grow"></div></div>
-    <div class="row"><span>Pants</span><div id="lookPants" class="sw grow"></div></div>
-    <div class="row"><span>Hat</span><div id="lookHat" class="sw grow"></div></div>
-    <button id="btnSolo" class="primary" disabled>Play alone</button>
-    <button id="btnOnline" class="blue" disabled>Play online with everyone</button>
-    <p id="err" class="err"></p>
+    <div class="outfitHead">
+      <h2>My explorer</h2>
+      <button id="mixLook">
+        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 6h3q3 0 7 6t7 6h3m-4-4 4 4-4 4M2 18h3q2 0 4-3m6-7q2-2 4-2h3m-4-4 4 4-4 4"/>
+        </svg>
+        Mix outfit
+      </button>
+    </div>
+    <div id="parts" role="group" aria-label="Choose what to change"></div>
+    <div id="palette" role="group"></div>
+    <div class="namebox">
+      <input id="nameIn" aria-label="Explorer nickname" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Nickname">
+      <button id="btnRandom" class="mini" aria-label="Pick a random name">Surprise me</button>
+    </div>
+    <div class="playModes">
+      <button id="btnSolo" class="primary" disabled>Play alone</button>
+      <button id="btnOnline" class="blue" disabled>Play online with everyone</button>
+    </div>
+    <p id="err" class="err" role="alert"></p>
     <p class="fine">A free community game, offered as is. The online world is public and not supervised. <a href="https://github.com/orzelig/brushy-creek-adventures#use-at-your-own-risk" target="_blank" rel="noopener">Parents: read this</a></p>
   </div>
 </div>

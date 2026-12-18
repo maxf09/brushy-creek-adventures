@@ -13,6 +13,7 @@ import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, te
 import { initTreasures } from './treasures.js';
 import { initBirdQuiz } from './birds.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
+import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
 import { initSums } from './sums.js';
@@ -117,14 +118,16 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-let look = store('bca_look') || { skin: 0, hair: 0, shirt: 0, pants: 0, hat: 0 }, playing = false, online = false;
-$('nameIn').value = store('bca_name') || '';
-function swatches(id, key, list, colors = true) {
-  const box = $(id); box.textContent = '';
-  list.forEach((v, i) => { const b = document.createElement('button'); if (colors) b.style.background = '#' + v.toString(16).padStart(6, '0'); else { b.className = 'txt'; b.textContent = v; } b.setAttribute('aria-label', key + ' ' + (i + 1)); if (look[key] === i) b.classList.add('on');
-    b.onclick = () => { look[key] = i; store('bca_look', look); for (const c of box.children) c.classList.remove('on'); b.classList.add('on'); if (G.me) setLook({ ...look }); }; box.append(b); });
-}
-swatches('lookSkin', 'skin', SKIN); swatches('lookHair', 'hair', HAIR); swatches('lookShirt', 'shirt', SHIRT); swatches('lookPants', 'pants', PANTS); swatches('lookHat', 'hat', HATS, false);
+const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
+const look = explorerLook(store('bca_look'), parts);
+const portrait = previewCamera(camera);
+let playing = false, online = false;
+const savedName = store('bca_name');
+$('nameIn').value = typeof savedName === 'string' ? savedName.slice(0, 12) : '';
+initOutfit(look, parts, () => {
+  store('bca_look', look);
+  if (G.me) setLook({ ...look });
+});
 $('btnRandom').onclick = () => { $('nameIn').value = randomName(); $('err').textContent = ''; };
 const net = new Net(m => { if (m.t === 'closed' && playing && online) retry(); onNet(m); });
 async function start(wantOnline) {
@@ -140,6 +143,7 @@ async function start(wantOnline) {
     if (r.t === 'err') { net.close(); $('err').textContent = r.m === 'offline' ? "Can't reach the online world right now. You can still play alone." : r.m; return; }
     joined = true;
   }
+  portrait.finish();
   online = joined; G.net = joined ? net : null; G.me.name = name; playing = true; $('lobby').hidden = true; $('hud').hidden = false; G.onPlayers();
   G.toast(joined ? 'You are in the online world. Say hi with the Say button!' : 'You are exploring on your own.');
   G.toast(touch ? 'Drag the arrows to move. Drag elsewhere to look around.' : 'Move with WASD or arrow keys. Drag to look around. E = action, Space = jump.');
@@ -426,7 +430,7 @@ function loop() {
   updateGame(dt); const at = mapAt(); updateWorld(at.x, at.z, G.t, !!G.forceWorld); G.forceWorld = false; ambience(dt);
   sky.material.uniforms.uT.value = G.t; sky.position.copy(camera.position);
   // camera
-  if (!playing) { const a = me.h + Math.sin(G.t * .3) * .25; camera.position.set(me.x + Math.sin(a) * 4.6, me.y + 1.7, me.z + Math.cos(a) * 4.6); const rx = Math.cos(me.h), rz = -Math.sin(me.h); const sh = innerWidth > 700 ? -1.5 : 0; camera.lookAt(me.x + rx * sh, me.y + 1.15, me.z + rz * sh); }
+  if (!playing) portrait.frame(me);
   else { const mag = hyp(G.input.x, G.input.y), cam = G.cam;
     // Walking is camera-relative. Turning the view into a held sideways
     // stick would make the explorer walk in circles. Keep vehicle steering.
@@ -472,6 +476,7 @@ function loop() {
     initCab({ W, places: PLACES, getPin: () => pin });
     updateTrail = initTrail(scene, resetControls);
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld };
+    $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
   } catch (err) { console.error(err); $('loadmsg').textContent = "The map didn't load. Check the connection and reload the page."; }
 })();
