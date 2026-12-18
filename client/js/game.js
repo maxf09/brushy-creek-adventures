@@ -1,0 +1,200 @@
+// Game logic: the local player, friends, rideable things, balls, backpack items and ambient life.
+import * as THREE from 'three';
+import { W, cell, nearest, textSprite, BOUNDS } from './world.js';
+import { makeKid, poseKid, VEH, makeVehicle, makeBall, makeCar, makeDuck, makeKite, makeRod, makeShovel } from './models.js';
+import { hyp, clamp, angDiff, rng, at } from './util.js';
+
+export const EMOTES = [
+  { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!' },
+  { icon: '🧭', label: 'Follow me', say: 'Follow me!' }, { icon: '👀', label: 'Look!', say: 'Look at this!' }, { icon: '🏁', label: 'Race you', say: 'Race you!' }, { icon: '💛', label: 'Thanks', say: 'Thank you!' },
+];
+export const ITEMS = [
+  { icon: '✋', label: 'Hands' }, { icon: '🪁', label: 'Kite' }, { icon: '🎣', label: 'Fishing rod' }, { icon: '⛏️', label: 'Shovel' }, { icon: '🌾', label: 'Duck food' }, { icon: '🫧', label: 'Bubbles' },
+];
+const FISH = ['Largemouth Bass', 'Bluegill', 'Channel Catfish', 'Guadalupe Bass', 'Sunfish', 'Rio Grande Cichlid', 'Tiny Minnow', 'Old Boot', 'Rubber Duck'];
+const FINDS = ['Shiny Rock', 'Arrowhead', 'Old Coin', 'Fossil Shell', 'Dinosaur Tooth', 'Wiggly Worm', 'Bottle Cap', 'Lost Marble', 'Acorn', 'Tiny Toy Car'];
+const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
+
+export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
+  toast: () => {}, sfx: () => {}, onPlayers: () => {}, journal: JSON.parse(localStorage.getItem('bca_journal') || '{}') };
+let scene, sendAcc = 0, entAcc = 0;
+const balls = [], ducks = [], cars = [], kites = new Map(), bubbles = [];
+let bubbleMesh, feedUntil = 0, bobber;
+
+// ---------- setup ----------
+export function initGame(sc) {
+  scene = sc;
+  G.me = { id: 0, name: 'Explorer', look: {}, x: W.spawn.x, z: W.spawn.z, y: .2, vy: 0, h: W.spawn.yaw + Math.PI, speed: 0, anim: 0, veh: null, item: 0, sit: null, fish: null, busy: 0, emote: null, model: null };
+  G.cam.yaw = W.spawn.yaw; setLook({ skin: 0, hair: 0, shirt: 0, pants: 0, hat: 0 });
+  // rideable things and balls come from fixed spots on the map, so every player agrees where they start
+  const S = W.seeds, seen = new Set();
+  const place = (id, type, x, z, h, kind) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k) || x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) return; if (type !== 'kayak' && (cell(x, z) === 1 || cell(x, z) === 2)) { const p = nearest(x, z, c => c === 0 || c === 3, 14); if (!p) return; x = p[0]; z = p[1]; } seen.add(k); const e = { id, type, x, z, h: h || 0, holder: 0, kind, n: G.ents.size, model: null }; G.ents.set(id, e); if (type === 'ball') { e.vx = e.vz = 0; e.by = 0; e.bvy = 0; balls.push(e); } };
+  S.wheels.forEach(([x, z], i) => { place('w' + i, i % 3 === 2 ? 'scooter' : 'bike', x, z, i); place('v' + i, i % 3 === 0 ? 'scooter' : 'bike', x + 1.6, z + .5, i + 1); });
+  S.carts.forEach(([x, z], i) => place('c' + i, 'cart', x, z, i));
+  S.kayaks.forEach(([x, z, h], i) => place('k' + i, 'kayak', x, z, h));
+  S.boards.forEach(([x, z], i) => place('b' + i, 'board', x, z, 0));
+  S.balls.forEach(([x, z, kind], i) => place('s' + i, 'ball', x, z, 0, kind));
+  place('s_home', 'ball', W.spawn.x + 4, W.spawn.z + 3, 0, 0); place('w_home', 'bike', W.spawn.x - 3, W.spawn.z + 4, 1); place('v_home', 'scooter', W.spawn.x - 5, W.spawn.z + 4, 1); place('c_home', 'cart', W.spawn.x - 9, W.spawn.z + 6, 1);
+  for (let i = 0; i < 6; i++) { const d = makeDuck(i); d.visible = false; scene.add(d); ducks.push({ m: d, x: 0, z: 0, tx: 0, tz: 0, h: 0, on: false, next: 0 }); }
+  for (let i = 0; i < 8; i++) { const m = makeCar(i); m.visible = false; scene.add(m); cars.push({ m, r: null, d: 0, dir: 1, v: 0, top: 6 + i % 4 }); }
+  bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: .55 }), 60); bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
+  bobber = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshLambertMaterial({ color: 0xff3b30 })); bobber.visible = false; scene.add(bobber);
+}
+export function setLook(look) {
+  const me = G.me; me.look = look; if (me.model) scene.remove(me.model);
+  me.model = makeKid(look); scene.add(me.model); me.vehModel = null; me.hand = null; if (me.veh) attachVeh(me, me.veh);
+}
+function attachVeh(p, ent) { detachVeh(p); if (!ent) return; const m = makeVehicle(ent.type, ent.n); m.position.y = -VEH[ent.type].seat; p.model.add(m); p.vehModel = m; p.vehType = ent.type; }
+function detachVeh(p) { if (p.vehModel) { p.model.remove(p.vehModel); p.vehModel = null; p.vehType = null; } }
+function setHand(p, item) { if (p.handItem === item) return; p.handItem = item; if (p.hand) { p.model.userData.arms[1].remove(p.hand); p.hand = null; } const m = item === 2 ? makeRod() : item === 3 ? makeShovel() : null; if (m) { m.position.set(0, -.4, .05); p.model.userData.arms[1].add(m); p.hand = m; } }
+const note = (name) => { G.journal[name] = (G.journal[name] || 0) + 1; localStorage.setItem('bca_journal', JSON.stringify(G.journal)); };
+
+// ---------- actions ----------
+const walkable = c => c === 0 || c === 3 || c === 5;
+function nearEnt() { const me = G.me; let best = null, bd = 2.8; for (const e of G.ents.values()) { if (e.holder || e.type === 'ball') continue; const d = hyp(e.x - me.x, e.z - me.z); if (d < bd) { bd = d; best = e; } } return best; }
+function nearSpot() { const me = G.me; let best = null, bd = 2.2; for (const s of W.sitSpots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < bd && !s.taken) { bd = d; best = s; } } return best; }
+export function currentAction() {
+  const me = G.me;
+  if (me.veh) return { label: 'Hop off', fn: dismount };
+  if (me.sit) return { label: 'Stand up', fn: () => { me.sit = null; } };
+  if (me.fish) return me.fish.state === 'bite' ? { label: 'Reel in!', hot: true, fn: reel } : { label: 'Stop fishing', fn: stopFishing };
+  const e = nearEnt(); if (e) return { label: VEH[e.type].label, fn: () => mount(e) };
+  const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; } };
+  if (me.item === 2) { const w = nearest(me.x + Math.sin(me.h) * 4, me.z + Math.cos(me.h) * 4, c => c === 2, 7); if (w) return { label: 'Cast line', fn: () => cast(w) }; return { label: 'Find water', fn: () => G.toast('Walk up to the lake or creek to fish.') }; }
+  if (me.item === 3) return { label: 'Dig', fn: dig };
+  if (me.item === 4) return { label: 'Feed ducks', fn: feed };
+  if (me.item === 5) return { label: 'Blow bubbles', fn: () => { blow(me); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); } };
+  return { label: 'Wave', fn: () => emote(0) };
+}
+function mount(e) {
+  const me = G.me;
+  if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); me.x = w[0]; me.z = w[1]; } else { me.x = e.x; me.z = e.z; }
+  me.h = e.h; me.veh = e; e.holder = me.id || -1; me.speed = 0; me.sit = null; attachVeh(me, e); G.sfx('pop'); G.net && G.net.send({ t: 'take', id: e.id });
+}
+function dismount(silent) {
+  const me = G.me, e = me.veh; if (!e) return true;
+  let land = null;
+  if (e.type === 'kayak') { land = nearest(me.x, me.z, walkable, 11); if (!land) { if (!silent) G.toast('Paddle closer to the shore first.'); return false; } }
+  e.x = me.x; e.z = me.z; e.h = me.h; e.holder = 0; me.veh = null; detachVeh(me);
+  if (land) { me.x = land[0]; me.z = land[1]; } else { const sx = me.x + Math.cos(me.h) * 1.1, sz = me.z - Math.sin(me.h) * 1.1; if (walkable(cell(sx, sz))) { me.x = sx; me.z = sz; } }
+  me.speed = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); return true;
+}
+export function emote(k) { const me = G.me, e = EMOTES[k]; if (!e) return; showEmote(me, k); G.net && G.net.send({ t: 'e', k }); }
+function showEmote(p, k) { const e = EMOTES[k]; if (!e) return; if (e.anim) p.emote = { anim: e.anim, until: G.t + 2.6 }; bubble(p, e.say || e.icon); G.sfx('blip'); }
+function bubble(p, text) { if (p.bub) p.model.remove(p.bub); const s = p.bub = textSprite(text, '#ffffff', '#33413a', 46); s.scale.multiplyScalar(.6); s.position.y = 2.95; p.model.add(s); p.bubUntil = G.t + 3; }
+export function setItem(i) { const me = G.me; me.item = i; stopFishing(); setHand(me, i); }
+function cast(w) { const me = G.me; me.h = Math.atan2(w[0] - me.x, w[1] - me.z); const dx = w[0] - me.x, dz = w[1] - me.z, l = hyp(dx, dz) || 1; me.fish = { state: 'wait', until: G.t + 2 + Math.random() * 4, x: w[0] + dx / l * 2.5, z: w[1] + dz / l * 2.5 }; if (cell(me.fish.x, me.fish.z) !== 2) { me.fish.x = w[0]; me.fish.z = w[1]; } G.sfx('plop'); }
+function stopFishing() { G.me.fish = null; bobber.visible = false; }
+function reel() { const me = G.me, i = Math.floor(Math.random() * Math.random() * FISH.length), big = i < 7 ? ` (${8 + Math.floor(Math.random() * 40)} cm)` : ''; G.toast(`You caught a ${FISH[i]}${big}! You let it swim away.`); note(FISH[i]); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; G.net && G.net.send({ t: 'fx', k: 1, d: i }); me.fish.state = 'wait'; me.fish.until = G.t + 2.5 + Math.random() * 4; }
+function dig() { const me = G.me, c = cell(me.x, me.z); if (c !== 0) return G.toast('Find some grass, sand or wood chips to dig in.'); me.busy = 1.3; me.digging = true; G.sfx('dig'); }
+function digDone() { const me = G.me; me.digging = false; if (Math.random() < .55) { const i = Math.floor(Math.random() * FINDS.length); G.toast(`You dug up a ${FINDS[i]}!`); note(FINDS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 2, d: i }); } else G.toast('Just dirt this time. Try another spot.'); }
+function feed() { const me = G.me; if (!nearest(me.x, me.z, c => c === 2, 14)) return G.toast('Ducks live on the water. Go closer to the lake or creek.'); feedUntil = G.t + 14; G.toast('Here, ducks!'); G.sfx('blip'); me.emote = { anim: 6, until: G.t + 1.2 }; }
+function blow(p) { for (let i = 0; i < 9; i++) bubbles.push({ x: p.x + Math.sin(p.h) * .5, y: p.y + 1.5, z: p.z + Math.cos(p.h) * .5, vx: Math.sin(p.h) * 1.5 + (Math.random() - .5) * 1.4, vy: .5 + Math.random() * .8, vz: Math.cos(p.h) * 1.5 + (Math.random() - .5) * 1.4, r: .08 + Math.random() * .14, life: 3 + Math.random() * 2 }); G.sfx('pop'); }
+export function teleport(x, z) {
+  const me = G.me; if (me.veh && !dismount(true)) { const e = me.veh; e.holder = 0; e.x = me.x; e.z = me.z; me.veh = null; detachVeh(me); G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: me.h }); }
+  const open = (px, pz) => { const c = cell(px, pz); if (c !== 0 && c !== 3) return false; for (let a = 0; a < 6.28; a += .785) for (const d of [3, 6, 9]) if (cell(px + Math.cos(a) * d, pz + Math.sin(a) * d) === 1) return false; return true; };
+  let p = null; for (let r = 0; r <= 70 && !p; r += 4) for (let a = 0; a < 6.28 && !p; a += r ? 4 / r : 7) if (open(x + Math.cos(a) * r, z + Math.sin(a) * r)) p = [x + Math.cos(a) * r, z + Math.sin(a) * r];
+  p = p || nearest(x, z, c => c === 3, 40) || nearest(x, z, walkable, 40) || [x, z]; me.x = p[0]; me.z = p[1]; me.sit = null; stopFishing(); me.speed = 0; W.tuftAt = [1e9, 1e9];
+  for (let i = 0; i < 8; i++) { const y = G.cam.yaw + i * .785; let ok = true; for (let d = 2; d <= 10; d += 2) if (cell(me.x + Math.sin(y) * d, me.z + Math.cos(y) * d) === 1) ok = false; if (ok) { G.cam.yaw = y; me.h = y + Math.PI; break; } }
+}
+
+// ---------- network ----------
+export function onNet(m) {
+  switch (m.t) {
+    case 'joined': G.me.id = m.id; G.me.name = m.name; G.online = true; for (const o of G.others.values()) dropOther(o); G.others.clear(); for (const p of m.players) addOther(p); for (const [id, e] of Object.entries(m.ents || {})) applyEnt(id, e); G.onPlayers(); break;
+    case 'in': addOther(m); G.toast(`${m.name} is here!`); G.sfx('win'); G.onPlayers(); break;
+    case 'out': { const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
+    case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; } } break;
+    case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
+    case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); break; }
+    case 'ent': applyEnt(m.id, m); break;
+    case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
+    case 'deny': if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
+    case 'closed': G.online = false; for (const o of G.others.values()) dropOther(o); G.others.clear(); G.onPlayers(); G.toast('Lost the connection. You can keep exploring on your own.'); break;
+  }
+}
+function applyEnt(id, s) { const e = G.ents.get(id); if (!e) return; if (typeof s.x === 'number') { e.x = s.x; e.z = s.z; if (typeof s.h === 'number') e.h = s.h; } if (typeof s.vx === 'number') { e.vx = s.vx; e.vz = s.vz; } if (s.holder !== undefined && !(G.me.veh === e && s.holder === G.me.id)) e.holder = s.holder; }
+function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: makeKid(p.look), x: 0, z: 0, y: 0, h: 0, tx: 0, tz: 0, ty: 0, th: 0, anim: 0, v: 0, item: 0, speed: 0, has: false }; const tag = textSprite(p.name, '#ffffff', '#3c3489'); tag.scale.multiplyScalar(.5); tag.position.y = 2.35; o.model.add(tag); o.model.visible = false; scene.add(o.model); G.others.set(p.id, o); if (p.s) onNet({ t: 'u', p: { [p.id]: p.s } }); }
+function dropOther(o) { scene.remove(o.model); const k = kites.get(o); if (k) { scene.remove(k.m, k.line); kites.delete(o); } }
+
+// ---------- per-frame ----------
+function canGo(x, z) {
+  if (x < B[0] + 4 || x > B[2] - 4 || z < B[1] + 4 || z > B[3] - 4) return false;
+  const c = cell(x, z), v = G.me.veh; if (v) return VEH[v.type].water ? c === 2 : c !== 1 && c !== 2; return c !== 1;
+}
+function updateMe(dt) {
+  const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
+  if (me.sit) { if (mag > .45 || inp.jump) { me.sit = null; } else mag = 0; }
+  if (me.fish && mag > .3) stopFishing();
+  if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); }
+  const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
+  const top = spec ? spec.speed : swimming ? SWIM : FOOT;
+  me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
+  if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
+  const sx = Math.sin(me.h) * me.speed * dt, sz = Math.cos(me.h) * me.speed * dt, pad = .45;
+  if (canGo(me.x + sx + Math.sign(sx) * pad, me.z)) me.x += sx; else me.speed *= .6;
+  if (canGo(me.x, me.z + sz + Math.sign(sz) * pad)) me.z += sz; else me.speed *= .6;
+  const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 : c === 3 ? .2 : c === 5 ? .67 : .02;
+  if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
+  me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
+  if (me.emote && (G.t > me.emote.until || mag > .2)) me.emote = null;
+  me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? 2 : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
+  me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
+  if (me.vehModel && me.vehModel.userData.paddle) me.vehModel.userData.paddle.rotation.z = Math.sin(G.t * 4) * .5 * Math.min(1, me.speed);
+  if (swimming && !me.wasSwim) G.sfx('plop'); me.wasSwim = swimming;
+  // fishing
+  if (me.fish) { const f = me.fish; bobber.visible = true; bobber.position.set(f.x, .2 + Math.sin(G.t * 3) * .03 - (f.state === 'bite' ? .1 + Math.abs(Math.sin(G.t * 14)) * .1 : 0), f.z); if (f.state === 'wait' && G.t > f.until) { f.state = 'bite'; f.until = G.t + 1.8; bubble(me, '❗'); G.sfx('bite'); } else if (f.state === 'bite' && G.t > f.until) { f.state = 'wait'; f.until = G.t + 2 + Math.random() * 4; G.toast('It got away! Keep waiting.'); } }
+  // kick balls
+  for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < .85 && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
+  // share my state 10x a second
+  sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed)] }); }
+}
+function updateOthers(dt) {
+  const k = 1 - Math.exp(-dt * 10);
+  for (const o of G.others.values()) { if (!o.has) continue;
+    if (hyp(o.tx - o.x, o.tz - o.z) > 30) { o.x = o.tx; o.z = o.tz; } o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k; o.y += (o.ty - o.y) * k; o.h += angDiff(o.th, o.h) * k;
+    const ent = o.v ? G.ents.get(o.v) : null, type = ent ? ent.type : null; if (type !== o.vehType) attachVeh(o, ent); if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; }
+    if (o.emote && G.t > o.emote.until) o.emote = null;
+    o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
+    if (o.bub && G.t > o.bubUntil) { o.model.remove(o.bub); o.bub = null; }
+  }
+  const me = G.me; if (me.bub && G.t > me.bubUntil) { me.model.remove(me.bub); me.bub = null; }
+}
+function updateEnts(dt) {
+  const me = G.me; entAcc += dt;
+  if (entAcc > .35) { entAcc = 0; for (const e of G.ents.values()) { const show = !e.holder && hyp(e.x - me.x, e.z - me.z) < 230; if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
+  for (const b of balls) { if (b.cool) b.cool = Math.max(0, b.cool - dt); const moving = Math.abs(b.vx) + Math.abs(b.vz) > .05 || b.by > 0 || b.bvy > 0;
+    if (moving) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (cell(nx, b.z) === 1) b.vx *= -.6; else b.x = nx; if (cell(b.x, nz) === 1) b.vz *= -.6; else b.z = nz; const f = Math.exp(-dt * (cell(b.x, b.z) === 2 ? 2.5 : 1.1)); b.vx *= f; b.vz *= f; b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
+    if (b.model && b.model.visible) { const r = b.model.userData.r; b.model.position.set(b.x, r + .05 + b.by + (cell(b.x, b.z) === 3 ? .18 : 0), b.z); if (moving) { b.model.rotation.x += b.vz * dt / r; b.model.rotation.z -= b.vx * dt / r; } } }
+}
+function updateKites(dt) {
+  const list = [G.me, ...G.others.values()];
+  for (const p of list) { let k = kites.get(p); const want = p.item === 1 && (p === G.me || p.has);
+    if (want && !k) { const m = makeKite(p.id || 0), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); line.frustumCulled = false; scene.add(m, line); kites.set(p, k = { m, line, x: p.x, y: 3, z: p.z }); }
+    if (!want && k) { scene.remove(k.m, k.line); kites.delete(p); continue; } if (!k) continue;
+    const up = 5 + Math.min(7, (p.speed || 0) * 1.1) + Math.sin(G.t * .9 + (p.id || 0)) * .6, tx = p.x - Math.sin(p.h) * 5 + Math.sin(G.t * .6) * 1.2, tz = p.z - Math.cos(p.h) * 5 + Math.cos(G.t * .5) * 1.2, f = 1 - Math.exp(-dt * 2);
+    k.x += (tx - k.x) * f; k.z += (tz - k.z) * f; k.y += (p.y + up - k.y) * f; k.m.position.set(k.x, k.y, k.z); k.m.rotation.set(-.5, p.h, Math.sin(G.t * .8) * .2);
+    const a = k.line.geometry.attributes.position; a.setXYZ(0, p.x + Math.cos(p.h) * .3, p.y + 1.1, p.z - Math.sin(p.h) * .3); a.setXYZ(1, k.x, k.y - 1.2, k.z); a.needsUpdate = true; }
+}
+const _o = {}, _d = new THREE.Object3D();
+function updateAmbient(dt) {
+  const me = G.me, t = G.t;
+  // ducks gather on the nearest water
+  for (let i = 0; i < ducks.length; i++) { const d = ducks[i];
+    if (t > d.next) { d.next = t + 2 + i * .37; const far = !d.on || hyp(d.x - me.x, d.z - me.z) > 90; if (far) { const w = nearest(me.x + Math.sin(i * 2.1) * 12, me.z + Math.cos(i * 2.1) * 12, c => c === 2, 60); if (w) { d.x = d.tx = w[0]; d.z = d.tz = w[1]; d.on = true; } else d.on = false; }
+      if (d.on) { const feeding = t < feedUntil, a = Math.random() * 6.28, r = feeding ? 2 + Math.random() * 3 : 4 + Math.random() * 8, bx = feeding ? me.x : d.x, bz = feeding ? me.z : d.z, w = nearest(bx + Math.cos(a) * r, bz + Math.sin(a) * r, c => c === 2, feeding ? 16 : 4); if (w) { d.tx = w[0]; d.tz = w[1]; } } }
+    d.m.visible = d.on; if (!d.on) continue; const dx = d.tx - d.x, dz = d.tz - d.z, l = hyp(dx, dz);
+    if (l > .3) { const sp = (t < feedUntil ? 2.4 : .9) * dt; d.x += dx / l * sp; d.z += dz / l * sp; d.h += angDiff(Math.atan2(dx, dz), d.h) * Math.min(1, dt * 4); }
+    d.m.position.set(d.x, .1 + Math.sin(t * 2 + i) * .02, d.z); d.m.rotation.y = d.h; }
+  // friendly traffic that always stops for kids
+  for (const c of cars) {
+    if (!c.r || hyp(c.m.position.x - me.x, c.m.position.z - me.z) > 420) { c.r = null; const list = W.driveRoads; for (let k = 0; k < 12 && !c.r; k++) { const r = list[Math.floor(Math.random() * list.length)]; if (me.x > r.b[0] - 300 && me.x < r.b[2] + 300 && me.z > r.b[1] - 300 && me.z < r.b[3] + 300) { const d = Math.random() * r.L; at(r.p, d, _o); const dd = hyp(_o.x - me.x, _o.z - me.z); if (dd > 60 && dd < 380) { c.r = r; c.d = d; c.dir = Math.random() < .5 ? 1 : -1; c.v = c.top; } } } c.m.visible = !!c.r; if (!c.r) continue; }
+    at(c.r.p, c.d, _o); const fx = _o.dx * c.dir, fz = _o.dz * c.dir, px = _o.x - fz * c.r.w * .24, pz = _o.z + fx * c.r.w * .24;
+    let stop = false; for (const p of [me, ...G.others.values()]) { const rx = p.x - px, rz = p.z - pz, ahead = rx * fx + rz * fz, side = Math.abs(-rx * fz + rz * fx); if (ahead > -2 && ahead < 11 && side < 3.2) stop = true; }
+    c.v += ((stop ? 0 : c.top) - c.v) * Math.min(1, dt * (stop ? 6 : 1.5)); c.d += c.v * c.dir * dt; if (c.d > c.r.L) { c.d = c.r.L; c.dir = -1; } else if (c.d < 0) { c.d = 0; c.dir = 1; }
+    c.m.position.set(px, .22, pz); c.m.rotation.y = Math.atan2(fx, fz); }
+  // bubbles
+  let n = 0; for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.life -= dt; if (b.life <= 0) { bubbles.splice(i, 1); continue; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vx *= .98; b.vz *= .98; if (n < 60) { _d.position.set(b.x, b.y, b.z); _d.scale.setScalar(b.r); _d.updateMatrix(); bubbleMesh.setMatrixAt(n++, _d.matrix); } }
+  bubbleMesh.count = n; bubbleMesh.instanceMatrix.needsUpdate = true;
+}
+export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateKites(dt); updateAmbient(dt); }

@@ -1,0 +1,17 @@
+# Render blueprint: runs the multiplayer server on Render's free plan.
+# The game page itself is published by GitHub Pages (see .github/workflows/pages.yml).
+services:
+  - type: web
+    name: brushy-creek-adventures
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # After GitHub Pages is live, set this in the Render dashboard to your Pages origin,
+      # for example https://yourname.github.io, so only your page can connect.
+      - key: ALLOWED_ORIGINS
+        sync: false

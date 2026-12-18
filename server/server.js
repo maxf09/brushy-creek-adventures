@@ -1,0 +1,131 @@
+// Brushy Creek Adventures – game server.
+// Serves the web client and relays multiplayer state between everyone in the one shared online world.
+// No accounts, no free-text chat: players only exchange positions, preset emotes and object states.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CLIENT = path.join(ROOT, 'client');
+const VENDOR = { '/vendor/three/': path.join(ROOT, 'node_modules', 'three') + path.sep };
+const PORT = Number(process.env.PORT) || 8080;
+const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 40, WORLD = 'WORLD', EMPTY_ROOM_TTL = 30 * 60 * 1000;
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+
+// ---------- static files ----------
+const cache = new Map();
+function serve(req, res) {
+  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  if (url === '/') url = '/index.html';
+  let file = null;
+  for (const [prefix, dir] of Object.entries(VENDOR)) if (url.startsWith(prefix)) { file = path.join(dir, url.slice(prefix.length)); if (!file.startsWith(dir)) file = null; }
+  if (!file && !url.startsWith('/vendor/')) { file = path.join(CLIENT, url); if (!file.startsWith(CLIENT + path.sep)) file = null; }
+  if (!file) { res.writeHead(404); return res.end('Not found'); }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
+    const type = MIME[path.extname(file)] || 'application/octet-stream';
+    const gz = /javascript|json|html|css|svg/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const key = file + (gz ? ':gz' : ''), hit = cache.get(key);
+    const send = buf => { res.writeHead(200, { 'content-type': type, 'content-length': buf.length, 'cache-control': 'no-cache', ...(gz ? { 'content-encoding': 'gzip' } : {}) }); res.end(buf); };
+    if (hit && hit.mtime === st.mtimeMs) return send(hit.buf);
+    fs.readFile(file, (e, data) => {
+      if (e) { res.writeHead(500); return res.end('Error'); }
+      const buf = gz ? zlib.gzipSync(data) : data; cache.set(key, { mtime: st.mtimeMs, buf }); send(buf);
+    });
+  });
+}
+const server = http.createServer(serve);
+
+// ---------- rooms ----------
+const rooms = new Map();
+const cleanName = n => (String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 12)) || 'Explorer';
+const cleanLook = l => { const o = {}; for (const k of ['skin', 'hair', 'shirt', 'pants', 'hat']) o[k] = Math.max(0, Math.min(15, (l && l[k]) | 0)); return o; };
+const num = v => typeof v === 'number' && Number.isFinite(v);
+const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
+const cast = (room, m, except) => { const s = JSON.stringify(m); for (const p of room.players.values()) if (p.ws !== except && p.ws.readyState === 1) p.ws.send(s); };
+
+function enter(ws, room, msg) {
+  const id = room.nextId++;
+  const me = { id, ws, name: cleanName(msg.name), look: cleanLook(msg.look), s: null };
+  const others = [...room.players.values()].map(p => ({ id: p.id, name: p.name, look: p.look, s: p.s }));
+  room.players.set(id, me); room.emptySince = 0; ws.room = room; ws.pid = id;
+  send(ws, { t: 'joined', code: room.code, id, name: me.name, players: others, ents: room.ents });
+  cast(room, { t: 'in', id, name: me.name, look: me.look }, ws);
+}
+function leave(ws) {
+  const room = ws.room; if (!room) return; ws.room = null;
+  room.players.delete(ws.pid);
+  for (const [id, e] of Object.entries(room.ents)) if (e.holder === ws.pid) { e.holder = 0; cast(room, { t: 'ent', id, holder: 0, x: e.x, z: e.z, h: e.h }); }
+  cast(room, { t: 'out', id: ws.pid });
+  if (!room.players.size) room.emptySince = Date.now();
+}
+function handle(ws, msg) {
+  const room = ws.room;
+  if (!room) {
+    if (msg.t === 'join' || msg.t === 'create') {            // everyone who plays online shares the one world
+      let r = rooms.get(WORLD);
+      if (!r) { r = { code: WORLD, players: new Map(), ents: {}, nextId: 1, emptySince: 0 }; rooms.set(WORLD, r); }
+      if (r.players.size >= MAX_PLAYERS) return send(ws, { t: 'err', m: 'The online world is full right now. Try again in a little while, or play alone.' });
+      enter(ws, r, msg);
+    }
+    return;
+  }
+  const me = room.players.get(ws.pid); if (!me) return;
+  switch (msg.t) {
+    case 's': if (Array.isArray(msg.s) && msg.s.length <= 10 && msg.s.every(v => num(v) || typeof v === 'string' && v.length <= 16)) me.s = msg.s; break;
+    case 'e': if (num(msg.k)) cast(room, { t: 'e', id: me.id, k: msg.k | 0 }, ws); break;
+    case 'fx': if (num(msg.k) && num(msg.d)) cast(room, { t: 'fx', id: me.id, k: msg.k | 0, d: msg.d | 0 }, ws); break;
+    case 'take': {
+      const id = String(msg.id || '').slice(0, 16), e = room.ents[id];
+      if (e && e.holder && room.players.has(e.holder) && e.holder !== me.id) return send(ws, { t: 'deny', id });
+      room.ents[id] = { ...(e || {}), holder: me.id }; cast(room, { t: 'ent', id, holder: me.id }, ws); break;
+    }
+    case 'drop': {
+      const id = String(msg.id || '').slice(0, 16), e = room.ents[id];
+      if (!e || e.holder !== me.id || !num(msg.x) || !num(msg.z) || !num(msg.h)) return;
+      room.ents[id] = { x: msg.x, z: msg.z, h: msg.h, holder: 0 }; cast(room, { t: 'ent', id, ...room.ents[id] }, ws); break;
+    }
+    case 'ball': {
+      const id = String(msg.id || '').slice(0, 16);
+      if (![msg.x, msg.z, msg.vx, msg.vz].every(num)) return;
+      room.ents[id] = { x: msg.x, z: msg.z, vx: msg.vx, vz: msg.vz, holder: 0 }; cast(room, { t: 'ball', id, x: msg.x, z: msg.z, vx: msg.vx, vz: msg.vz }, ws); break;
+    }
+  }
+}
+
+// When the page is hosted elsewhere (GitHub Pages), set ALLOWED_ORIGINS to its address, e.g. https://you.github.io
+const ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/\/+$/, '')).filter(Boolean);
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048, verifyClient: ({ origin }) => !ORIGINS.length || ORIGINS.includes(String(origin || '').replace(/\/+$/, '')) });
+wss.on('connection', ws => {
+  ws.alive = true; ws.count = 0;
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', data => {
+    if (++ws.count > 80) return;                       // per-second flood guard (reset below)
+    let msg; try { msg = JSON.parse(data); } catch { return; }
+    if (msg && typeof msg === 'object') handle(ws, msg);
+  });
+  ws.on('close', () => leave(ws));
+  ws.on('error', () => {});
+});
+setInterval(() => {                                    // 10 Hz world updates
+  for (const room of rooms.values()) {
+    if (room.players.size < 2) continue;
+    const p = {}; for (const pl of room.players.values()) if (pl.s) p[pl.id] = pl.s;
+    cast(room, { t: 'u', p });
+  }
+}, 100);
+setInterval(() => { for (const ws of wss.clients) ws.count = 0; }, 1000);
+setInterval(() => {
+  for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
+  const now = Date.now(); for (const [code, r] of rooms) if (!r.players.size && r.emptySince && now - r.emptySince > EMPTY_ROOM_TTL) rooms.delete(code);
+}, 30000);
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Brushy Creek Adventures running:\n  This computer:  http://localhost:${PORT}`);
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) console.log(`  iPads on Wi-Fi: http://${a.address}:${PORT}`);
+});

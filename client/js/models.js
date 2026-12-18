@@ -1,0 +1,119 @@
+// Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+export const SKIN = [0xf5c49c, 0xe0a878, 0xb9794c, 0x8a5633, 0xffd9b8];
+export const HAIR = [0x5a3418, 0x1c1c1c, 0xd9a441, 0xb5472a, 0x8a8a8a, 0xff7ab8, 0x3f8fe0];
+export const SHIRT = [0x19a37a, 0x7d6fe0, 0xffc93c, 0xff5a4f, 0x3fa7f0, 0xff8ad0, 0xf4f4f4, 0xff8a3c];
+export const PANTS = [0x3b5a9a, 0x8a5a3a, 0x444a52, 0xd8508a, 0x2f8f6a];
+export const HATS = ['None', 'Cap', 'Sun hat', 'Bow'];
+
+const mats = new Map();
+export const lam = color => { let m = mats.get(color); if (!m) mats.set(color, m = new THREE.MeshLambertMaterial({ color })); return m; };
+const geos = new Map();
+const geo = (key, make) => { let g = geos.get(key); if (!g) geos.set(key, g = make()); return g; };
+const cap = (r, l) => geo(`c${r},${l}`, () => new THREE.CapsuleGeometry(r, l, 5, 10));
+const sph = (r, w = 16, h = 12) => geo(`s${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h));
+const bx = (x, y, z) => geo(`b${x},${y},${z}`, () => new THREE.BoxGeometry(x, y, z));
+const cylg = (a, b, h, s = 12) => geo(`y${a},${b},${h},${s}`, () => new THREE.CylinderGeometry(a, b, h, s));
+const tor = (r, t) => geo(`t${r},${t}`, () => new THREE.TorusGeometry(r, t, 8, 20));
+const rbox = (x, y, z, r) => geo(`r${x},${y},${z},${r}`, () => new RoundedBoxGeometry(x, y, z, 3, r));
+function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
+
+// ---------- kid ----------
+export function makeKid(look = {}) {
+  const root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+  const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
+  const u = root.userData = { inner: g, legs: [], arms: [], look };
+  for (const s of [-1, 1]) {
+    const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.1, .26), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
+    const av = new THREE.Group(); av.position.set(s * .3, 1.02, 0); add(cap(.075, .26), skin, 0, -.2, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
+  }
+  add(cap(.23, .26), shirt, 0, .84, 0, g);
+  const head = new THREE.Group(); head.position.y = 1.5; g.add(head); u.head = head;
+  add(sph(.33, 24, 18), skin, 0, 0, 0, head);
+  add(geo('hair', () => new THREE.SphereGeometry(.35, 24, 18, 0, 6.2832, 0, 1.85)), hair, 0, .04, -.03, head).rotation.x = -.3;
+  for (const s of [-1, 1]) { add(sph(.045, 10, 8), lam(0x2a2019), s * .12, 0, .3, head).scale.z = .5; add(sph(.055, 10, 8), lam(0xf7a391), s * .2, -.09, .25, head).scale.set(1, .6, .4); }
+  add(geo('smile', () => new THREE.TorusGeometry(.07, .014, 6, 12, Math.PI)), lam(0x8a3a2a), 0, -.1, .305, head).rotation.z = Math.PI;
+  const hat = (look.hat || 0) % HATS.length;
+  if (hat === 1) { add(geo('capd', () => new THREE.SphereGeometry(.36, 20, 12, 0, 6.2832, 0, 1.3)), shirt, 0, .06, 0, head); add(cylg(.2, .2, .03, 14), shirt, 0, .13, .32, head).scale.set(1.2, 1, 1); }
+  else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
+  else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
+  add(cap(.16, .16), lam(0xff7a2f), 0, .87, -.27, g).scale.z = .75;                    // backpack
+  return root;
+}
+// anim: 0 walk/idle, 2 swim, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish
+export function poseKid(k, anim, t, speed = 0) {
+  const u = k.userData, g = u.inner, [l0, l1] = u.legs, [a0, a1] = u.arms;
+  g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); l0.rotation.set(0, 0, 0); l1.rotation.set(0, 0, 0); a0.rotation.set(0, 0, -.22); a1.rotation.set(0, 0, .22); u.head.rotation.set(0, 0, 0);
+  const amt = Math.min(1, speed / 4), ph = t * 9;
+  switch (anim) {
+    case 2: g.rotation.x = 1.15; g.position.y = -.75; a0.rotation.x = -2.6 + Math.sin(t * 5) * 1; a1.rotation.x = -2.6 - Math.sin(t * 5) * 1; l0.rotation.x = Math.sin(t * 8) * .4; l1.rotation.x = -Math.sin(t * 8) * .4; u.head.rotation.x = -.9; break;
+    case 3: case 9: l0.rotation.x = l1.rotation.x = -1.45; g.position.y = -.28; if (anim === 9) { a0.rotation.x = a1.rotation.x = -1.1; } break;
+    case 4: { const s = Math.sin(t * 2.2) * .5; l0.rotation.x = l1.rotation.x = -1.3 - s * .5; g.position.set(0, -.2 + Math.abs(s) * .25, s * 1.1); g.rotation.x = -s * .5; a0.rotation.x = a1.rotation.x = -2.4; break; }
+    case 5: g.rotation.y = Math.sin(t * 4) * .6; g.position.y = Math.abs(Math.sin(t * 8)) * .14; a0.rotation.z = -2.2 + Math.sin(t * 8) * .5; a1.rotation.z = 2.2 + Math.sin(t * 8) * .5; l0.rotation.x = Math.sin(t * 8) * .4; l1.rotation.x = -Math.sin(t * 8) * .4; break;
+    case 6: a1.rotation.z = 2.5 + Math.sin(t * 10) * .35; u.head.rotation.z = Math.sin(t * 5) * .08; break;
+    case 7: g.position.y = Math.abs(Math.sin(t * 7)) * .3; a0.rotation.z = -2.7; a1.rotation.z = 2.7; break;
+    case 8: g.rotation.x = .45; a0.rotation.x = a1.rotation.x = -1.2 + Math.sin(t * 9) * .5; break;
+    case 10: l0.rotation.x = l1.rotation.x = -1.5; g.position.y = -.3; a0.rotation.x = -1.2 + Math.sin(t * 4) * .5; a1.rotation.x = -1.2 - Math.sin(t * 4) * .5; break;
+    case 11: a1.rotation.x = -1.3; break;
+    default: l0.rotation.x = Math.sin(ph) * .8 * amt; l1.rotation.x = -Math.sin(ph) * .8 * amt; a0.rotation.x = -Math.sin(ph) * .6 * amt; a1.rotation.x = Math.sin(ph) * .6 * amt; g.position.y = Math.abs(Math.sin(ph)) * .05 * amt; if (!amt) g.position.y = Math.sin(t * 2) * .01;
+  }
+}
+
+// ---------- vehicles ----------
+// Each returns a Group with userData { seat: rider height, anim: rider pose, speed, turn, water }
+export const VEH = {
+  bike: { name: 'bike', label: 'Ride bike', seat: .32, anim: 9, speed: 12, turn: 4.5 },
+  scooter: { name: 'scooter', label: 'Ride scooter', seat: .12, anim: 0, speed: 9, turn: 5 },
+  board: { name: 'skateboard', label: 'Ride skateboard', seat: .14, anim: 0, speed: 10, turn: 4.5 },
+  cart: { name: 'golf cart', label: 'Drive golf cart', seat: .42, anim: 9, speed: 14, turn: 2.6 },
+  kayak: { name: 'kayak', label: 'Paddle kayak', seat: .02, anim: 10, speed: 6, turn: 2.6, water: true },
+};
+const VCOL = [0xe2392f, 0x3f8fe0, 0xffc93c, 0x4fb043, 0xff7ab8, 0x8a6fe0, 0xff8a3c, 0x3fd0c0];
+export function makeVehicle(type, n = 0) {
+  const g = new THREE.Group(), c = lam(VCOL[n % VCOL.length]), dark = lam(0x25252b), metal = lam(0x9aa0a8);
+  if (type === 'bike') {
+    for (const s of [-1, 1]) add(tor(.34, .06), dark, 0, .4, s * .55, g).rotation.y = Math.PI / 2;
+    add(bx(.07, .07, 1.0), c, 0, .62, 0, g).rotation.x = .25; add(bx(.07, .55, .07), c, 0, .78, -.2, g); add(bx(.07, .6, .07), c, 0, .8, .5, g).rotation.x = -.25;
+    add(bx(.5, .06, .06), dark, 0, 1.1, .44, g); add(bx(.16, .06, .26), dark, 0, 1.06, -.2, g); add(sph(.06, 8, 6), lam(0xffe27a), 0, 1.0, .55, g);
+  } else if (type === 'scooter') {
+    for (const s of [-1, 1]) add(cylg(.13, .13, .08, 12), dark, 0, .13, s * .42, g).rotation.z = Math.PI / 2;
+    add(bx(.2, .05, .8), c, 0, .14, 0, g); add(bx(.05, 1.0, .05), metal, 0, .62, .4, g); add(bx(.44, .05, .05), dark, 0, 1.12, .4, g);
+  } else if (type === 'board') {
+    add(rbox(.28, .05, .95, .02), c, 0, .14, 0, g); for (const s of [-1, 1]) for (const t of [-1, 1]) add(cylg(.05, .05, .05, 8), lam(0xffffff), t * .11, .06, s * .3, g).rotation.z = Math.PI / 2;
+  } else if (type === 'cart') {
+    add(rbox(1.3, .5, 2.3, .15), c, 0, .62, 0, g); add(rbox(1.1, .3, .7, .1), lam(0xf4f1e6), 0, .98, -.35, g); add(rbox(1.1, .7, .15, .06), lam(0xf4f1e6), 0, 1.3, -.72, g);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) { add(cylg(.3, .3, .22, 12), dark, s * .65, .32, t * .75, g).rotation.z = Math.PI / 2; add(cylg(.03, .03, 1.3, 6), metal, s * .6, 1.5, t * .78 - .05, g); }
+    add(rbox(1.45, .08, 2.0, .04), lam(0xf4f1e6), 0, 2.16, -.05, g); add(tor(.16, .03), dark, 0, 1.2, .35, g).rotation.x = -1; add(sph(.08, 8, 6), lam(0xffe27a), .45, .7, 1.16, g); add(sph(.08, 8, 6), lam(0xffe27a), -.45, .7, 1.16, g);
+  } else if (type === 'kayak') {
+    add(sph(1, 20, 12), c, 0, .2, 0, g).scale.set(.48, .3, 2.2); add(sph(1, 14, 8), dark, 0, .37, 0, g).scale.set(.3, .1, .65);
+    const pd = new THREE.Group(); add(cylg(.025, .025, 2.3, 6), dark, 0, 0, 0, pd).rotation.z = Math.PI / 2; for (const s of [-1, 1]) add(sph(.2, 10, 8), lam(0xffffff), s * 1.15, 0, 0, pd).scale.set(1.3, .7, .12); pd.position.set(0, .78, .35); g.add(pd); g.userData.paddle = pd;
+  }
+  g.userData.type = type; return g;
+}
+// ---------- other things ----------
+export function makeBall(kind) {                       // 0 soccer, 1 basketball, 2 beach ball
+  const r = kind === 2 ? .32 : .22, g = new THREE.Group(), m = add(geo('ball' + r, () => new THREE.IcosahedronGeometry(r, 1)), lam(kind === 1 ? 0xff8a2c : kind === 2 ? 0xff5a8a : 0xffffff), 0, 0, 0, g);
+  if (kind !== 1) add(tor(r * 1.0, r * .12), lam(kind === 2 ? 0x3fa7f0 : 0x222222), 0, 0, 0, g); g.userData.r = r; g.userData.ball = m; return g;
+}
+export function makeCar(n) {
+  const g = new THREE.Group(), color = lam([0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0][n % 8]), tire = lam(0x25252b);
+  add(rbox(1.95, .75, 4.3, .28), color, 0, .72, 0, g); add(rbox(1.75, .72, 2.3, .3), lam(0x35485c), 0, 1.32, -.15, g); add(rbox(1.8, .16, 2.05, .08), color, 0, 1.68, -.15, g);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(cylg(.4, .4, .3, 14), tire, sx * .9, .4, sz * 1.35, g).rotation.z = Math.PI / 2;
+  for (const sx of [-1, 1]) { add(sph(.16, 8, 6), lam(0xfff2a8), sx * .62, .8, 2.12, g); add(sph(.13, 8, 6), lam(0xff5544), sx * .66, .82, -2.12, g); }
+  return g;
+}
+export function makeDuck(n) {
+  const g = new THREE.Group(), body = lam(n % 3 ? 0xfff6dc : n % 2 ? 0x8a6a48 : 0xffd23f);
+  add(sph(1, 14, 10), body, 0, .2, 0, g).scale.set(.24, .24, .34); add(sph(.15, 12, 10), n % 3 === 1 ? lam(0x1f6a4a) : body, 0, .46, .26, g); add(geo('beak', () => new THREE.ConeGeometry(.06, .16, 8)), lam(0xff8a1c), 0, .44, .44, g).rotation.x = Math.PI / 2;
+  return g;
+}
+export function makeKite(n = 0) {
+  const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, 1.1); s.lineTo(.75, 0); s.lineTo(0, -1.4); s.lineTo(-.75, 0); s.closePath();
+  const m = new THREE.Mesh(geo('kite', () => new THREE.ShapeGeometry(s)), new THREE.MeshLambertMaterial({ color: VCOL[(n + 4) % VCOL.length], side: THREE.DoubleSide })); g.add(m);
+  for (let i = 1; i < 6; i++) { const t = new THREE.Mesh(geo('ktail', () => new THREE.PlaneGeometry(.35, .22)), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffd23f : 0x3fb8ff, side: THREE.DoubleSide })); t.position.set(Math.sin(i) * .15, -1.4 - i * .5, 0); g.add(t); }
+  return g;
+}
+export function makeRod() { const g = new THREE.Group(); add(cylg(.015, .03, 2.4, 6), lam(0x6b4423), 0, 1.2, 0, g); g.rotation.x = .9; return g; }
+export function makeShovel() { const g = new THREE.Group(); add(cylg(.03, .03, 1.1, 6), lam(0x8a5d3b), 0, .55, 0, g); add(bx(.26, .32, .04), lam(0x9aa0a8), 0, -.1, 0, g); return g; }

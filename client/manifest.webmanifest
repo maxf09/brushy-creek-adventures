@@ -1,0 +1,1 @@
+{ "name": "Brushy Creek Adventures", "short_name": "Brushy Creek", "start_url": ".", "display": "fullscreen", "orientation": "landscape", "background_color": "#bfe4ff", "theme_color": "#4fb043", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
