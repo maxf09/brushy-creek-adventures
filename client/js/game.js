@@ -770,9 +770,37 @@ function updateOthers(dt) {
   const me = G.me; if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }
 }
 const inUse = new Set();                                    // vehicles somebody is sitting in right now
+// Three.js hides a mesh only for literal false. A missing summon used to
+// leave a second copy of the vehicle at the curb while the driver moved.
+export function showParked(e, summon, occupied) {
+  return (!e.holder || summon?.e === e) && !occupied.has(e.id);
+}
+
 function updateEnts(dt) {
   const me = G.me; entAcc += dt;
-  if (entAcc > .35) { entAcc = 0; nearEnts = []; inUse.clear(); if (me.veh) inUse.add(me.veh.id); for (const o of G.others.values()) if (o.has && o.v) inUse.add(o.v); const hm = G.in ? G.in.back : me; for (const e of G.ents.values()) { tidy(e, hm.x, hm.z); if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e); const show = (!e.holder || G.summon && G.summon.e === e) && !inUse.has(e.id) && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
+  if (entAcc > .35) {
+    entAcc = 0;
+    nearEnts = [];
+    inUse.clear();
+    if (me.veh) inUse.add(me.veh.id);
+    for (const o of G.others.values()) if (o.has && o.v) inUse.add(o.v);
+    const hm = G.in ? G.in.back : me;
+    for (const e of G.ents.values()) {
+      tidy(e, hm.x, hm.z);
+      if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e);
+      const show = showParked(e, G.summon, inUse)
+        && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type]?.big ? 170 : 230);
+      if (show && !e.model) {
+        e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n);
+        scene.add(e.model);
+      }
+      if (e.model) e.model.visible = show;
+      if (show && e.type !== 'ball') {
+        e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z);
+        e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0);
+      }
+    }
+  }
   for (const b of balls) { if (b.cool) b.cool = Math.max(0, b.cool - dt); const moving = Math.abs(b.vx) + Math.abs(b.vz) > .05 || b.by > 0 || b.bvy > 0;
     if (moving) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (cell(nx, b.z) === 1) b.vx *= -.6; else b.x = nx; if (cell(b.x, nz) === 1) b.vz *= -.6; else b.z = nz; const f = Math.exp(-dt * (cell(b.x, b.z) === 2 ? 2.5 : 1.1)); b.vx *= f; b.vz *= f; if (b.by < 1.2) for (const e of nearEnts) { if (!VEH[e.type].big || e.holder || Math.abs(e.x - b.x) > 3.2 || Math.abs(e.z - b.z) > 3.2) continue; const sx = Math.sin(e.h) * 1.35, sz = Math.cos(e.h) * 1.35; for (let k = -1; k <= 1; k++) { const dx = b.x - e.x - sx * k, dz = b.z - e.z - sz * k, d = hyp(dx, dz); if (d < 1.2 && d > .01) { const nx = dx / d, nz = dz / d, vn = b.vx * nx + b.vz * nz; b.x += nx * (1.2 - d); b.z += nz * (1.2 - d); if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vz -= 1.6 * vn * nz; } } } }
       b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
