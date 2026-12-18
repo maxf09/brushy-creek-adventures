@@ -1,5 +1,7 @@
 // Small enamel pins for the backpack. A pin is a view of an existing scrapbook
 // entry, so old explorers get credit too and there is nothing extra to save.
+import { initPatches } from './patches.js';
+
 const pins = [
   { kind: 'dig', name: 'Sunstone', label: 'Dig', item: 3,
     clue: 'Stand on grass and tap “Dig” with your shovel.',
@@ -59,7 +61,13 @@ export function initTreasures(game, groups, items, equip, openMap) {
     b.onclick = () => { show(i); game.sfx('blip'); };
     buttons.append(b);
   }
+  const updatePatches = initPatches(game, i => {
+    show(i);
+    buttons.children[i].focus();
+    action.scrollIntoView({ block: 'nearest' });
+  });
   function update() {
+    updatePatches(progress);
     $('tally').textContent = `${count()}/${pins.length}`;
     $('treasureCount').textContent = count() === pins.length ? 'You found every treasure!' : `${count()} of ${pins.length} found · Tap a mystery for a clue`;
     progress.forEach((p, i) => {
