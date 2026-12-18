@@ -153,6 +153,11 @@ const PLACES = ['Brushy Creek Lake Park', 'Champion Park', 'Brushy Creek Communi
 let pin = null;
 $('bigMap').addEventListener('pointerdown', e => { const cv = $('bigMap'), mm = W.minimap, r = cv.getBoundingClientRect(), k = cv.width / mm.canvas.width * mm.MS, x = (e.clientX - r.left) * cv.width / r.width / k + W.grid.GX, z = (e.clientY - r.top) * cv.height / r.height / k + W.grid.GZ, B = W.BOUNDS;
   if (x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) { G.toast('That spot is outside the play area.'); return; } pin = { x, z }; G.sfx('pop'); drawBigMap(); });
+// Indoor rooms sit beyond the outdoor map. Never draw or travel to their raw coordinates.
+function onMap(x, z, margin = 0) {
+  return Number.isFinite(x) && Number.isFinite(z) && x >= BOUNDS[0] + margin && x <= BOUNDS[2] - margin
+    && z >= BOUNDS[1] + margin && z <= BOUNDS[3] - margin;
+}
 // Size pins and labels in displayed pixels, even when the world map shrinks
 // from 1200 pixels to the width of a phone. Keep names inside its edges.
 function paintMap() {
@@ -172,7 +177,7 @@ function paintMap() {
     c.lineWidth = 4 * unit; c.strokeText(name, tx, ty);
     c.fillStyle = '#17384a'; c.fillText(name, tx, ty);
   };
-  for (const o of G.others.values()) if (o.has && o.x < BOUNDS[2]) dot(o.x, o.z, '#6240b2', o.name);
+  for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) dot(o.x, o.z, '#6240b2', o.name);
   const at = mapAt();
   dot(at.x, at.z, '#e4481b', 'You');
   if (pin) dot(pin.x, pin.z, '#145ebe', 'Pin');
@@ -182,7 +187,17 @@ function drawBigMap() {
   paintMap();
   const pl = $('places'); pl.textContent = ''; { const b = document.createElement('button'); b.className = 'pin'; b.textContent = pin ? '📍 Go to my pin' : '📍 Tap the map to drop a pin'; b.disabled = !pin; b.onclick = () => { teleport(pin.x, pin.z); pin = null; $('mapPanel').hidden = true; G.toast('Here you are!'); }; pl.append(b); } for (const n of PLACES) { const l = W.labels.find(v => v.n === n); if (!l) continue; const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const d = W.doors.get(n); teleport(d ? d[0] : l.x, d ? d[1] : l.z); $('mapPanel').hidden = true; G.toast('Welcome to ' + n + '!'); }; pl.append(b); }
   const fl = $('friendList'); fl.textContent = ''; if (!G.others.size) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = online ? 'Nobody else is online right now.' : 'You are playing alone.'; fl.append(p); }
-  for (const o of G.others.values()) { const b = document.createElement('button'); b.textContent = o.name; b.onclick = () => { if (o.has) teleport(o.x + 2, o.z + 2); $('mapPanel').hidden = true; }; fl.append(b); }
+  for (const o of G.others.values()) {
+    const b = document.createElement('button'); b.textContent = o.name;
+    b.onclick = () => {
+      $('mapPanel').hidden = true;
+      if (G.others.get(o.id) !== o) return G.toast('Your friend has left the game.');
+      // Check the latest position when tapped. Allow for the 2 m offset and teleport's 70 m search for open ground.
+      if (!o.has || !onMap(o.tx, o.tz, 80)) return G.toast('Try meeting outside, away from the edge of the map.');
+      teleport(o.tx + 2, o.tz + 2);
+    };
+    fl.append(b);
+  }
 }
 
 // Scale the dock label in screen pixels so it is readable from the path
@@ -213,7 +228,7 @@ function drawMinimap(c, me, at) {
   c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 112, -Math.PI / 2 - spread, -Math.PI / 2 + spread); c.closePath();
   c.fillStyle = 'rgba(20,69,98,.24)'; c.fill();
   c.restore();
-  for (const o of G.others.values()) if (o.has && o.x < BOUNDS[2]) {
+  for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) {
     const dx = o.x - at.x, dz = o.z - at.z, k = Math.min(150 / radius, 130 / hyp(dx, dz));
     c.fillStyle = '#6240b2'; c.strokeStyle = '#fff'; c.lineWidth = 5;
     c.beginPath(); c.arc(150 + dx * k, 150 + dz * k, 13, 0, 2 * Math.PI); c.fill(); c.stroke();
