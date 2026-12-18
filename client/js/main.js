@@ -459,12 +459,14 @@ function loop() {
   // camera
   if (!playing) portrait.frame(me);
   else { const mag = hyp(G.input.x, G.input.y), cam = G.cam;
-    // Keep the stick's reference frame still on foot and on small rides.
+    // The camera swings round behind you as you go, so the way you are heading is always "up".
+    // On foot that happens with the keyboard only: under a thumb, the stick's directions stay still.
     // A driver steers independently of the view, even while backing up.
     if (G.t - lastDrag > 1.5 && !ptrs.size) {
       const dy = angDiff(me.h + Math.PI, cam.yaw);
       if (isDriver(me.veh?.type)) cam.yaw += dy * Math.min(1, dt * 3);
-      else if (!me.veh && !me.ride && joy.id === null && mag > .2 && Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * 1.1);
+      else if (me.veh && !me.auto && me.veh.type !== 'cab' && mag > .2 && Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * 2);       // bikes, scooters, boards, kayaks
+      else if (!me.veh && !me.ride && joy.id === null && mag > .2 && Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.speed > 7 ? 2 : 1.1));      // a runner covers ground fast, so the view keeps up
     }
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const ride = me.veh?.type || me.ride?.type;
