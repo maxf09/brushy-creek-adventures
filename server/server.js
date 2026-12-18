@@ -10,6 +10,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { nameOk, randomName } from '../client/js/names.js';
+import { destinationName } from '../client/js/destinations.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENT = path.join(ROOT, 'client');
@@ -95,7 +96,13 @@ function handle(ws, msg) {
   }
   const me = room.players.get(ws.pid); if (!me) return;
   switch (msg.t) {
-    case 's': if (Array.isArray(msg.s) && msg.s.length <= 10 && msg.s.every(v => num(v) || typeof v === 'string' && v.length <= 16)) me.s = msg.s; break;
+    case 's':
+      if (Array.isArray(msg.s) && msg.s.length <= 10 && msg.s.every(v => num(v) || typeof v === 'string' && v.length <= 16)) {
+        // Slot 9 holds a passenger's seat number or a driver's preset destination.
+        if (typeof msg.s[9] === 'string' && !destinationName(msg.s[9])) msg.s[9] = 0;
+        me.s = msg.s;
+      }
+      break;
     case 'e': if (num(msg.k)) cast(room, { t: 'e', id: me.id, k: msg.k | 0 }, ws); break;
     case 'fx': if (num(msg.k) && num(msg.d)) cast(room, { t: 'fx', id: me.id, k: msg.k | 0, d: msg.d | 0 }, ws); break;
     case 'take': {
