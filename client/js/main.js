@@ -9,6 +9,7 @@ import { initIndoor, mapAt } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
 import { initTreasures } from './treasures.js';
+import { initBirdQuiz } from './birds.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
@@ -141,6 +142,7 @@ $('map').onkeydown = e => {
   if (!e.repeat) openPanel('mapPanel');
 };
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
+initBirdQuiz(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };

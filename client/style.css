@@ -106,7 +106,7 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .packHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
 .packHead h2 { margin: 0; }
 .packHead button, #tryClue { border-radius: 14px; min-height: 44px; padding: 8px 12px; font-size: 15px; font-weight: 800; }
-#packMenu:has(+ #treasures[open]) { visibility: hidden; }
+#packMenu:has(+ #treasures[open]), #packMenu:has(~ #birdBook[open]) { visibility: hidden; }
 #pocket { background: #184a62; color: #fff; }
 #tally { color: #ffe58b; }
 #treasures { width: min(398px, 94vw); max-height: 92vh; max-height: 92dvh; border: 0; border-radius: 26px; background: #184a62; color: #fff; padding: 20px; outline: 2px dashed #82b6c6; outline-offset: -8px; box-shadow: 0 8px 0 #0f3147; touch-action: pan-y; }
@@ -152,7 +152,36 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 @media (prefers-reduced-motion: reduce) { #cab, #cab .vw { animation: none; } }
 /* under the water everything is tinted blue, darker towards the edges */
 #vig::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 38%, rgba(60,170,225,.10) 0%, rgba(8,60,120,.50) 100%); opacity: 0; transition: opacity .45s ease; } body.under #vig::after { opacity: 1; }
-.callcab { display: block; width: 100%; margin: 0 0 10px; background: #ffd23f; border-radius: 16px; padding: 14px 8px; font-size: 17px; font-weight: 800; }
+/* A field guide in the backpack. Keep all three pictures together for comparison. */
+.packActions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-bottom: 10px; }
+.packActions button { background: #ffd23f; border-radius: 16px; padding: 10px 4px; min-height: 46px; font-size: 15px; font-weight: 800; }
+#birdQuiz { background: #176655; color: white; }
+#birdBook { width: min(610px, 96vw); max-height: 94vh; max-height: 94dvh; padding: clamp(10px, 3vw, 20px); border: 0; border-radius: 26px; color: white; background: #125447; box-shadow: 0 7px 0 #0b3a36; touch-action: pan-y; }
+#birdBook::backdrop { background: #10294391; }
+#birdBook .packHead { margin: 0; gap: 10px; }
+#birdTitle { font-size: clamp(18px, 5vw, 24px); color: #ffe588; }
+#birdRound { margin-left: auto; font-size: 14px; font-weight: 800; }
+#closeBirds { width: 44px; background: #093b36; }
+#birdQuestion { text-align: center; text-wrap: balance; font-size: clamp(18px, 4vw, 23px); line-height: 1.25; margin: 12px 0 18px; outline: none; }
+#birdChoices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(7px, 2vw, 12px); }
+#birdChoices button { display: flex; flex-direction: column; align-items: center; position: relative; border-radius: 16px; padding: 4px 4px 8px; color: #143c48; background: #fffdf5; box-shadow: 0 4px 0 #b2d4bf; font-size: clamp(13px, 3.6vw, 16px); font-weight: 800; line-height: 1.15; text-wrap: balance; }
+#birdChoices svg { display: block; width: min(100%, 32vh); border-radius: 12px; margin-bottom: 6px; }
+#birdChoices span { margin: auto; }
+#birdChoices .spotted { opacity: 1; background: #ffe589; box-shadow: 0 4px 0 #dc9d2e; }
+#birdChoices .spotted::after { content: '✓'; position: absolute; right: 2px; top: 2px; background: #125447; border: 2px solid #ffe589; color: white; width: 25px; line-height: 25px; border-radius: 50%; }
+#birdBook button:focus-visible { outline: 3px solid #1374be; outline-offset: -4px; }
+.birdNotes { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 18px; padding: 10px 10px 10px 14px; border-radius: 16px; background: #e0f5dc; color: #123e38; min-height: 64px; }
+#birdTip { margin: 0; font-weight: 650; line-height: 1.25; font-size: clamp(14px, 3.7vw, 16px); }
+#birdAction { flex: none; padding: 8px 14px; min-height: 44px; background: #ffd23f; color: #39300b; border-radius: 12px; font-weight: 800; }
+@media (max-height: 450px) {
+  #birdBook { padding: 6px 12px 10px; }
+  #birdTitle { font-size: 19px; }
+  #birdQuestion { font-size: 18px; margin: 0 0 8px; }
+  #birdChoices svg { width: min(100%, 31vh); margin-bottom: 3px; }
+  #birdChoices button { padding-bottom: 5px; font-size: 14px; }
+  .birdNotes { margin-top: 10px; padding: 4px 6px 4px 12px; min-height: 52px; }
+  #birdTip { font-size: 14px; }
+}
 
 /* Stack the buttons on narrow phones so the stick stays clear. */
 #act { overflow-wrap: anywhere; text-wrap: balance; color: #3d210c; font-size: 16px; }
