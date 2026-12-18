@@ -20,7 +20,9 @@ const FINDS = ['Shiny Rock', 'Arrowhead', 'Old Coin', 'Fossil Shell', 'Dinosaur 
 const BUGS = ['Ladybug', 'Grasshopper', 'Monarch Butterfly', 'Roly-Poly', 'Honeybee', 'Dragonfly', 'Fuzzy Caterpillar', 'Cicada', 'Firefly', 'Walking Stick'];
 const BIRDS = ['Mockingbird', 'Northern Cardinal', 'Blue Jay', 'Carolina Chickadee', 'Red-tailed Hawk', 'Roadrunner', 'Scissor-tailed Flycatcher', 'Painted Bunting', 'Barn Owl'];
 const WATERBIRDS = ['Mallard', 'Great Egret', 'Great Blue Heron', 'Turtle on a Log', 'Belted Kingfisher', 'Osprey'];
-export const DISCOVERIES = { dig: FINDS, bug: BUGS, bird: [...BIRDS, ...WATERBIRDS], fish: FISH };
+// Keep the turtle in the shared sighting list for older players' network indexes.
+const WET_BIRDS = WATERBIRDS.filter(name => name !== 'Turtle on a Log');
+export const DISCOVERIES = { dig: FINDS, bug: BUGS, bird: [...BIRDS, ...WET_BIRDS], fish: FISH };
 // The first valid try always finds something. Later visits keep their usual odds.
 const firstTry = kind => !DISCOVERIES[kind].some(name => G.journal[name]);
 // Things you can get at the door of a real place, and the button label for each kind of spot (spots are set out in places.js).
@@ -155,7 +157,17 @@ function updateShot(dt) {
   if (q.t > 2.4) { scene.remove(q.m); q.m.geometry.dispose(); shot = null; }
 }
 function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
-function birds() { const me = G.me; me.busy = 1.4; bubble(me, '🔭'); me.then = () => { const wet = !!nearest(me.x, me.z, c => c === 2, 40) && Math.random() < .6, list = wet ? WATERBIRDS : BIRDS, i = Math.floor(Math.random() * Math.random() * list.length); if (firstTry('bird') || Math.random() < .75) { G.toast(`You spotted a ${list[i]}!`); note(list[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 5, d: wet ? 100 + i : i }); } else G.toast('Nothing yet. Keep looking, or try near the water.'); }; }
+function birds() {
+  const me = G.me; me.busy = 1.4; bubble(me, '🔭');
+  me.then = () => {
+    const first = firstTry('bird'), wet = !!nearest(me.x, me.z, c => c === 2, 40) && Math.random() < .6;
+    const list = wet ? (first ? WET_BIRDS : WATERBIRDS) : BIRDS;
+    const i = Math.floor(Math.random() * Math.random() * list.length), sighting = list[i];
+    if (!first && Math.random() >= .75) return G.toast('Nothing yet. Keep looking, or try near the water.');
+    G.toast(`You spotted a ${sighting}!`); note(sighting); G.sfx('win');
+    G.net && G.net.send({ t: 'fx', k: 5, d: wet ? 100 + WATERBIRDS.indexOf(sighting) : i });
+  };
+}
 // the passport: walking up to a real place for the first time adds it to the scrapbook
 function found(n) { const k = '📍 ' + n; if (!n || G.journal[k] || !W.placeNames.has(n)) return; note(k); G.toast(`New place found: ${n}! (${Object.keys(G.journal).filter(v => v.startsWith('📍')).length} of ${W.placeNames.size})`); G.sfx('win'); }
 function lookAround() { const me = G.me; for (const l of W.labels) { const r = l.k === 'building' ? 60 : 75; if (Math.abs(l.x - me.x) < r && Math.abs(l.z - me.z) < r) found(l.n); } found(parkAt(me.x, me.z)); }
