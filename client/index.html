@@ -41,7 +41,12 @@
   <div id="tl"><button id="friendsPill" class="pill">Just you</button></div>
   <div id="place" class="pill">Brushy Creek</div>
   <div id="tr"><canvas id="map" width="300" height="300" aria-label="Open the map"></canvas><button id="gear" class="round small" aria-label="Settings">⚙︎</button></div>
-  <div id="joy"><div id="knob"></div></div>
+  <div id="joy" role="group" aria-label="Move with the stick, arrow keys or W A S D">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M43 16l7-7 7 7M84 43l7 7-7 7M57 84l-7 7-7-7M16 57l-7-7 7-7"/>
+    </svg>
+    <div id="knob"></div>
+  </div>
   <div id="btns">
     <button id="packBtn" class="round">Backpack</button>
     <button id="emoteBtn" class="round">Say</button>

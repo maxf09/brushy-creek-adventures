@@ -120,14 +120,14 @@ async function start(wantOnline) {
   }
   online = joined; G.net = joined ? net : null; G.me.name = name; playing = true; $('lobby').hidden = true; $('hud').hidden = false; G.onPlayers();
   G.toast(joined ? 'You are in the online world. Say hi with the Say button!' : 'You are exploring on your own.');
-  G.toast(touch ? 'Left thumb moves. Drag the screen to look around.' : 'Move with WASD or arrow keys. Drag to look around. E = action, Space = jump.');
+  G.toast(touch ? 'Drag the arrows to move. Drag elsewhere to look around.' : 'Move with WASD or arrow keys. Drag to look around. E = action, Space = jump.');
 }
 let retries = 0;
 function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1 }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
 
 // ---------- panels ----------
-function openPanel(id) { for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(); if (id === 'codePanel') G.onPlayers(); }
+function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(); if (id === 'codePanel') G.onPlayers(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.overlay').hidden = true; };
 $('friendsPill').onclick = () => openPanel('codePanel'); $('map').onclick = () => openPanel('mapPanel'); $('gear').onclick = () => openPanel('settings');
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
@@ -158,16 +158,50 @@ function drawBigMap() {
 const keys = {}, joy = { x: 0, y: 0, id: null }, joyEl = $('joy'), knob = $('knob');
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = true; if (!playing) return; if (e.code === 'Space') { G.input.jump = true; e.preventDefault(); } if (e.code === 'KeyE' && !e.repeat) doAction(); if (e.code === 'KeyM' && !e.repeat) openPanel('mapPanel'); });
 addEventListener('keyup', e => { keys[e.code] = false; });
-const jmove = e => { const r = joyEl.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * .7), y = (e.clientY - r.top - R) / (R * .7); const l = hyp(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; knob.style.transform = `translate(${x * R * .55}px,${y * R * .55}px)`; };
-joyEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); jmove(e); e.preventDefault(); });
-joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) jmove(e); });
-const jend = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } }; joyEl.addEventListener('pointerup', jend); joyEl.addEventListener('pointercancel', jend);
+// Grab anywhere on the thumb pad without drifting. Press a rim arrow for
+// immediate movement. Only the finger that started the drag can steer or stop.
+function steer(e) {
+  if (e.pointerId !== joy.id) return;
+  const dx = e.clientX - joy.cx, dy = e.clientY - joy.cy, distance = hyp(dx, dy);
+  const speed = clamp((distance - 5) / (joy.radius * .7 - 5), 0, 1);
+  joy.x = speed * dx / (distance || 1); joy.y = speed * dy / (distance || 1);
+  knob.style.transform = `translate(${joy.x * joy.travel}px,${joy.y * joy.travel}px)`;
+}
+function releaseStick() {
+  joy.id = null; joy.x = joy.y = 0;
+  joyEl.classList.remove('held'); knob.style.transform = '';
+}
+joyEl.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (joy.id !== null) return;
+  const r = joyEl.getBoundingClientRect(), pad = knob.offsetWidth / 2;
+  joyEl.setPointerCapture(e.pointerId); joy.id = e.pointerId;
+  joy.radius = r.width / 2; joy.travel = joy.radius - pad - 3;
+  joy.cx = r.left + joy.radius; joy.cy = r.top + joy.radius;
+  if (hyp(e.clientX - joy.cx, e.clientY - joy.cy) <= pad) {
+    joy.cx = e.clientX; joy.cy = e.clientY;
+  }
+  joyEl.classList.add('held'); steer(e);
+});
+joyEl.addEventListener('pointermove', steer);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  joyEl.addEventListener(type, e => { if (e.pointerId === joy.id) releaseStick(); });
 const cv = renderer.domElement, ptrs = new Map(); let lastDrag = -9, pinch = 0;
 cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); $('emoteMenu').hidden = $('packMenu').hidden = true; });
 cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p || !playing) return;
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; p.x = e.clientX; p.y = e.clientY; const d = hyp(a.x - b.x, a.y - b.y); if (pinch) G.cam.dist = clamp(G.cam.dist * pinch / d, 4.5, 18); pinch = d; return; }
   G.cam.yaw -= (e.clientX - p.x) * .006; G.cam.pitch = clamp(G.cam.pitch + (e.clientY - p.y) * .004, .06, 1.25); p.x = e.clientX; p.y = e.clientY; lastDrag = G.t; });
-const pend = e => { ptrs.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', pend);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  cv.addEventListener(type, e => { ptrs.delete(e.pointerId); pinch = 0; });
+function resetControls() {
+  releaseStick(); ptrs.clear(); pinch = 0;
+  for (const key in keys) keys[key] = false;
+  G.input.x = G.input.y = 0; G.input.jump = false;
+}
+addEventListener('blur', resetControls);
+addEventListener('pagehide', resetControls);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetControls(); });
+matchMedia('(orientation: portrait)').addEventListener('change', resetControls);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 4.5, 18); e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 let camDist = 8.5, action = null; function doAction() { if (action) action.fn(); }
@@ -184,7 +218,9 @@ function loop() {
   // camera
   if (!playing) { const a = me.h + Math.sin(G.t * .3) * .25; camera.position.set(me.x + Math.sin(a) * 4.6, me.y + 1.7, me.z + Math.cos(a) * 4.6); const rx = Math.cos(me.h), rz = -Math.sin(me.h); const sh = innerWidth > 700 ? -1.5 : 0; camera.lookAt(me.x + rx * sh, me.y + 1.15, me.z + rz * sh); }
   else { const mag = hyp(G.input.x, G.input.y), cam = G.cam;
-    if (mag > .2 && G.t - lastDrag > 1.5 && !ptrs.size) { const dy = angDiff(me.h + Math.PI, cam.yaw); if (Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.veh ? 2 : 1.1)); }
+    // Walking is camera-relative. Turning the view into a held sideways
+    // stick would make the explorer walk in circles. Keep vehicle steering.
+    if ((joy.id === null || me.veh) && mag > .2 && G.t - lastDrag > 1.5 && !ptrs.size) { const dy = angDiff(me.h + Math.PI, cam.yaw); if (Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.veh ? 2 : 1.1)); }
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const want = cam.dist + (me.veh ? (me.veh.type === 'bus' || me.veh.type === 'firetruck' ? 11 : me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
