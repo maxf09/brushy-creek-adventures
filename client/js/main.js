@@ -55,10 +55,39 @@ function applyQuality(name) {
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 // ---------- sound (tiny synth, no audio files) ----------
-let actx = null, soundOn = store('bca_sound') !== false;
-const SFX = { pop: [520, 760, .09, 'sine'], blip: [660, 880, .1, 'triangle'], jump: [300, 520, .12, 'sine'], kick: [180, 90, .1, 'triangle'], plop: [420, 160, .16, 'sine'], bite: [880, 1320, .22, 'square'], win: [660, 1320, .3, 'triangle'], dig: [140, 90, .25, 'sawtooth'], bell: [1568, 1540, .7, 'sine'], horn: [233, 220, .4, 'sawtooth'], do: [523, 523, .18, 'triangle'], re: [587, 587, .18, 'triangle'], mi: [659, 659, .18, 'triangle'], sol: [784, 784, .18, 'triangle'], la: [880, 880, .18, 'triangle'] };
-G.sfx = name => { if (!soundOn || !actx) return; const s = SFX[name]; if (!s) return; const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.type = s[3]; o.frequency.setValueAtTime(s[0], t); o.frequency.exponentialRampToValueAtTime(s[1], t + s[2]); g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + s[2] + .05); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + s[2] + .06); };
-addEventListener('pointerdown', () => { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } else if (actx.state === 'suspended') actx.resume(); }, { passive: true });
+// Phones only allow sound after a tap, and iPhones also mute web sound when the ring switch is off unless the page
+// says it is playing media. So: start (or wake) the sound engine on every kind of tap, and ask for "playback".
+let actx = null, master = null, noiseBuf = null, silent = null, eng = null, soundOn = store('bca_sound') !== false;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+function silentWav() { const n = 2205, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, t) => { for (let k = 0; k < t.length; k++) b[o + k] = t.charCodeAt(k); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 22050, true); v.setUint32(28, 22050, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); }
+function wakeSound() {
+  if (!soundOn) return;
+  try {
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC();
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+      master = actx.createGain(); master.gain.value = 1; const comp = actx.createDynamicsCompressor(); master.connect(comp); comp.connect(actx.destination);
+      const len = Math.floor(actx.sampleRate * .3); noiseBuf = actx.createBuffer(1, len, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1; }
+    if (actx.state !== 'running') { actx.resume(); const b = actx.createBufferSource(); b.buffer = actx.createBuffer(1, 1, 22050); b.connect(actx.destination); b.start(0); }
+    if (IOS && !navigator.audioSession) { if (!silent) { silent = new Audio(silentWav()); silent.loop = true; silent.setAttribute('playsinline', ''); } if (silent.paused) silent.play().catch(() => {}); }
+  } catch {}
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wakeSound, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (silent) silent.pause(); if (eng) eng.g.gain.value = 0; } });
+const SFX = { pop: [520, 760, .09, 'sine'], blip: [660, 880, .1, 'triangle'], jump: [330, 560, .12, 'triangle'], kick: [300, 150, .1, 'square'], plop: [520, 220, .16, 'sine'], bite: [880, 1320, .22, 'square'], win: [660, 1320, .3, 'triangle'], dig: [260, 150, .25, 'sawtooth'], bell: [1568, 1540, .7, 'sine'], horn: [392, 370, .4, 'sawtooth'], do: [523, 523, .18, 'triangle'], re: [587, 587, .18, 'triangle'], mi: [659, 659, .18, 'triangle'], sol: [784, 784, .18, 'triangle'], la: [880, 880, .18, 'triangle'], chirp: [2700, 3700, .07, 'sine'] };
+const NOISE = { step: [1400, .05, .1], bump: [500, .2, .7], splash: [2400, .3, .3] };          // filter, length, loudness
+G.sfx = (name, vol = 1) => { if (!soundOn || !actx || actx.state !== 'running') return; const t = actx.currentTime, g = actx.createGain(); g.connect(master);
+  const nz = NOISE[name]; if (nz) { const src = actx.createBufferSource(), f = actx.createBiquadFilter(); src.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = nz[0]; g.gain.setValueAtTime(nz[2] * vol, t); g.gain.exponentialRampToValueAtTime(.001, t + nz[1]); src.connect(f); f.connect(g); src.start(t, Math.random() * .2, nz[1] + .02); if (name !== 'bump') return; }
+  const s = nz ? [190, 80, .16, 'triangle'] : SFX[name]; if (!s) return; const o = actx.createOscillator(), og = nz ? actx.createGain() : g; if (nz) og.connect(master); const k = (s[3] === 'sine' || s[3] === 'triangle' ? .3 : .16) * vol;
+  o.type = s[3]; o.frequency.setValueAtTime(s[0], t); o.frequency.exponentialRampToValueAtTime(s[1], t + s[2]); og.gain.setValueAtTime(k, t); og.gain.exponentialRampToValueAtTime(.001, t + s[2] + .05); o.connect(og); o.start(t); o.stop(t + s[2] + .06); };
+// the soft whirr of an electric car, steps on the path and birds in the trees
+function hum(v, on) { if (!actx || actx.state !== 'running') return; if (!eng) { if (!on) return; const g = actx.createGain(), a = actx.createOscillator(), b = actx.createOscillator(), f = actx.createBiquadFilter(); g.gain.value = 0; a.type = 'sawtooth'; b.type = 'sine'; f.type = 'lowpass'; f.frequency.value = 900; a.connect(f); b.connect(f); f.connect(g); g.connect(master); a.start(); b.start(); eng = { g, a, b }; }
+  const t = actx.currentTime, sp = Math.min(1, Math.abs(v) / 20); eng.g.gain.setTargetAtTime(on && soundOn ? .025 + sp * .06 : 0, t, .12); eng.a.frequency.setTargetAtTime(110 + sp * 170, t, .1); eng.b.frequency.setTargetAtTime(420 + sp * 900, t, .1); }
+let stepT = 0, birdT = 6;
+function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === 'car' || me.veh.type === 'cab' || me.veh.type === 'cart')); hum(me.auto ? me.auto.v : me.speed, playing && drive);
+  if (!playing) return; if (!me.veh && !me.sit && me.speed > 1.5 && me.y < .8 && cell(me.x, me.z) !== 2) { stepT -= dt * me.speed / 6.2; if (stepT <= 0) { stepT = .3; G.sfx('step'); } }
+  birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; const n = 2 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) setTimeout(() => G.sfx('chirp', .35), k * 120); } }
 
 // ---------- toasts ----------
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
@@ -105,7 +134,7 @@ ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.innerHT
 $('emoteBtn').onclick = () => { $('packMenu').hidden = true; $('emoteMenu').hidden = !$('emoteMenu').hidden; };
 $('packBtn').onclick = () => { $('emoteMenu').hidden = true; const box = $('journal'); box.textContent = ''; const all = Object.keys(G.journal), found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !k.startsWith('📍') && !k.startsWith('✅')); { const s = document.createElement('span'); s.className = 'head'; s.textContent = `Things done: ${thingsDone()} of ${TOTAL}`; box.append(s); const left = ALL.filter(a => !G.journal['✅ ' + a.t[0]]), off = Math.floor(Math.random() * Math.max(1, left.length)), kinds = new Set(); for (let j = 0; j < left.length && kinds.size < 3; j++) { const a = left[(off + j * 7) % left.length]; if (kinds.has(a.k)) continue; kinds.add(a.k); const h = document.createElement('span'); h.className = 'hint'; h.textContent = `Try: ${a.t[0]} (${THINGS[a.k].where})`; box.append(h); } } { const s = document.createElement('span'); s.className = 'head'; s.textContent = `Places found: ${found.length} of ${W.placeNames.size}`; box.append(s); } if (!keys.length) { const s = document.createElement('span'); s.textContent = 'Go fishing, digging or exploring to fill your scrapbook.'; box.append(s); } for (const k of keys) { const s = document.createElement('span'); s.textContent = `${k} × ${G.journal[k]}`; box.append(s); } for (const k of found) { const s = document.createElement('span'); s.textContent = k; box.append(s); } $('packMenu').hidden = !$('packMenu').hidden; };
 for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement('button'); b.textContent = q.label; b.dataset.q = n; b.onclick = () => { qManual = true; store('bca_quality', n); applyQuality(n); }; $('qual').append(b); }
-for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); }; $('snd').append(b); }
+for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }
 $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hidden = true; };
 $('leave').onclick = () => location.reload();
 const PLACES = ['Brushy Creek Lake Park', 'Champion Park', 'Brushy Creek Community Center', 'Great Oaks Elementary School', 'H-E-B', 'Cedar Valley Middle School', 'Sam Bass Fire Department Station 2', 'Granite for the State Capitol', 'Cat Hollow Park', 'Brushy Creek Sports Park', 'Olson Meadows Park', 'Creekside Park', 'Brushy Creek Community Park'];
@@ -147,7 +176,7 @@ const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN =
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
   if (playing) { G.input.x = clamp(joy.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), -1, 1); G.input.y = clamp(-joy.y + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), -1, 1); } else G.input.x = G.input.y = 0;
-  updateGame(dt); updateWorld(me.x, me.z, G.t);
+  updateGame(dt); updateWorld(me.x, me.z, G.t); ambience(dt);
   sky.material.uniforms.uT.value = G.t; sky.position.copy(camera.position);
   // camera
   if (!playing) { const a = me.h + Math.sin(G.t * .3) * .25; camera.position.set(me.x + Math.sin(a) * 4.6, me.y + 1.7, me.z + Math.cos(a) * 4.6); const rx = Math.cos(me.h), rz = -Math.sin(me.h); const sh = innerWidth > 700 ? -1.5 : 0; camera.lookAt(me.x + rx * sh, me.y + 1.15, me.z + rz * sh); }

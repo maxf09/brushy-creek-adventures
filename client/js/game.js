@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL } from './things.js';
 import { route } from './roads.js';
-import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeKite, makeRod, makeShovel, makeNet } from './models.js';
+import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 
 export const EMOTES = [
@@ -29,7 +29,8 @@ const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
 export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
   toast: () => {}, sfx: () => {}, onPlayers: () => {}, journal: JSON.parse(localStorage.getItem('bca_journal') || '{}') };
 let scene, sendAcc = 0, entAcc = 0;
-const balls = [], ducks = [], cars = [], kites = new Map(), bubbles = [];
+const balls = [], ducks = [], cars = [], walkers = [], bigEnts = [], kites = new Map(), bubbles = [];
+let nearEnts = [];
 let bubbleMesh, feedUntil = 0, bobber, shot = null, lookAcc = 0;
 
 // ---------- setup ----------
@@ -39,7 +40,7 @@ export function initGame(sc) {
   G.cam.yaw = W.spawn.yaw; setLook({ skin: 0, hair: 0, shirt: 0, pants: 0, hat: 0 });
   // rideable things and balls come from fixed spots on the map, so every player agrees where they start
   const S = W.seeds, seen = new Set();
-  const place = (id, type, x, z, h, kind) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k) || x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) return; if (type !== 'kayak' && (cell(x, z) === 1 || cell(x, z) === 2)) { const p = nearest(x, z, c => c === 0 || c === 3, 14); if (!p) return; x = p[0]; z = p[1]; } seen.add(k); const e = { id, type, x, z, h: h || 0, holder: 0, kind, n: G.ents.size, model: null }; G.ents.set(id, e); if (type === 'ball') { e.vx = e.vz = 0; e.by = 0; e.bvy = 0; balls.push(e); } };
+  const place = (id, type, x, z, h, kind) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k) || x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) return; if (type !== 'kayak' && (cell(x, z) === 1 || cell(x, z) === 2)) { const p = nearest(x, z, c => c === 0 || c === 3, 14); if (!p) return; x = p[0]; z = p[1]; } seen.add(k); const e = { id, type, x, z, h: h || 0, holder: 0, kind, n: G.ents.size, model: null }; G.ents.set(id, e); if (type === 'ball') { e.vx = e.vz = 0; e.by = 0; e.bvy = 0; balls.push(e); } else if (VEH[type].big) bigEnts.push(e); };
   S.wheels.forEach(([x, z], i) => { place('w' + i, i % 3 === 2 ? 'scooter' : 'bike', x, z, i); place('v' + i, i % 3 === 0 ? 'scooter' : 'bike', x + 1.6, z + .5, i + 1); });
   S.carts.forEach(([x, z], i) => place('c' + i, 'cart', x, z, i));
   S.cars.forEach(([x, z, h], i) => place('a' + i, 'car', x, z, h));
@@ -50,7 +51,8 @@ export function initGame(sc) {
   S.balls.forEach(([x, z, kind], i) => place('s' + i, 'ball', x, z, 0, kind));
   place('s_home', 'ball', W.spawn.x + 4, W.spawn.z + 3, 0, 0); place('w_home', 'bike', W.spawn.x - 3, W.spawn.z + 4, 1); place('v_home', 'scooter', W.spawn.x - 5, W.spawn.z + 4, 1); place('c_home', 'cart', W.spawn.x - 9, W.spawn.z + 6, 1);
   for (let i = 0; i < 6; i++) { const d = makeDuck(i); d.visible = false; scene.add(d); ducks.push({ m: d, x: 0, z: 0, tx: 0, tz: 0, h: 0, on: false, next: 0 }); }
-  for (let i = 0; i < 8; i++) { const m = makeCar(i); m.visible = false; scene.add(m); cars.push({ m, r: null, d: 0, dir: 1, v: 0, top: 6 + i % 4 }); }
+  for (let i = 0; i < 8; i++) { const m = makeCar(i); m.visible = false; scene.add(m); cars.push({ m, r: null, d: 0, dir: 1, v: 0, top: 6 + i % 4, off: .24, x: 0, z: 0, h: 0, fx: 0, fz: 1 }); }
+  for (let i = 0; i < 7; i++) { const grown = i % 3 !== 0, m = makeKid({ skin: (i * 2) % 5, hair: (i * 3) % 5, shirt: (i * 5 + 1) % 8, pants: (i + 2) % 5, hat: i % 4 === 1 ? 2 : i % 4 === 3 ? 1 : 0 }, grown); m.visible = false; scene.add(m); let dog = null; if (i % 2 === 0) { dog = makeDog(i); dog.visible = false; scene.add(dog); } walkers.push({ model: m, dog, r: null, d: 0, dir: 1, x: 0, z: 0, h: 0, v: 1.2 + (i % 3) * .25, on: false, hi: 0 }); }
   bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: .55 }), 60); bubbleMesh.count = 0; bubbleMesh.frustumCulled = false; scene.add(bubbleMesh);
   bobber = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshLambertMaterial({ color: 0xff3b30 })); bobber.visible = false; scene.add(bobber);
 }
@@ -221,6 +223,35 @@ function canGo(x, z) {
   if (x < B[0] + 4 || x > B[2] - 4 || z < B[1] + 4 || z > B[3] - 4) return false;
   const c = cell(x, z), v = G.me.veh; if (v) return VEH[v.type].water ? c === 2 : c !== 1 && c !== 2; return c !== 1;
 }
+// ---------- bumping into things ----------
+// Everything solid is treated as one or more circles on the ground: tree trunks, lamp posts, parked cars, traffic, friends…
+const _cs = [];
+function vehCircles(type, x, z, h) {
+  if (VEH[type].big) { const sx = Math.sin(h) * 1.35, sz = Math.cos(h) * 1.35; _cs.push(x - sx, z - sz, 1, x, z, 1, x + sx, z + sz, 1); }
+  else if (type === 'trolley') _cs.push(x + Math.sin(h), z + Math.cos(h), .45); else _cs.push(x, z, type === 'cart' ? .85 : type === 'kayak' ? .6 : .38);
+}
+function gather(x, z, R) {
+  _cs.length = 0; const me = G.me, CH = W.CH;
+  for (let cz = Math.floor((z - R) / CH); cz <= Math.floor((z + R) / CH); cz++) for (let cx = Math.floor((x - R) / CH); cx <= Math.floor((x + R) / CH); cx++) { const a = W.solids.get(cx + ',' + cz); if (a) for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - x) < R && Math.abs(a[i + 1] - z) < R) _cs.push(a[i], a[i + 1], a[i + 2]); }
+  for (const e of nearEnts) if (!e.holder && e !== me.veh && Math.abs(e.x - x) < R + 3 && Math.abs(e.z - z) < R + 3) vehCircles(e.type, e.x, e.z, e.h);
+  for (const c of cars) if (c.r && Math.abs(c.x - x) < R + 3 && Math.abs(c.z - z) < R + 3) vehCircles('car', c.x, c.z, c.h);
+  for (const o of G.others.values()) if (o.has && Math.abs(o.x - x) < R + 3 && Math.abs(o.z - z) < R + 3) { const ent = o.v ? G.ents.get(o.v) : null; if (ent) vehCircles(ent.type, o.x, o.z, o.h); else _cs.push(o.x, o.z, .33); }
+  for (const w of walkers) if (w.on) { _cs.push(w.x, w.z, .36); if (w.dog) _cs.push(w.dog.position.x, w.dog.position.z, .3); }
+}
+function fits(x, z, h) { const fx = Math.sin(h), fz = Math.cos(h); for (const k of [-1.7, 0, 1.7]) for (const s of [-.8, .8]) if (!canGo(x + fx * k + fz * s, z + fz * k - fx * s)) return false; return true; }
+function thud(v) { const me = G.me; if (G.t < (me.thudT || 0)) return; me.thudT = G.t + .45; G.sfx('bump', Math.min(1, v / 12)); }
+const ONE = [0], LONG = [-1.35, 0, 1.35];
+function bump() {
+  const me = G.me, type = me.veh ? me.veh.type : '', big = !!type && VEH[type].big, offs = big ? LONG : ONE, r = big ? 1 : type === 'cart' ? .85 : type ? .42 : .33;
+  gather(me.x, me.z, 7); if (!_cs.length) return; const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
+  for (let pass = 0; pass < 2; pass++) for (const k of offs) { const cx = me.x + fx * k, cz = me.z + fz * k;
+    for (let i = 0; i < _cs.length; i += 3) { const dx = cx - _cs[i], dz = cz - _cs[i + 1], rr = r + _cs[i + 2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
+      if (!type && me.y > .9 && _cs[i + 2] < .3) continue;                     // you can jump over small things
+      const d = Math.sqrt(d2) || .001, nx = dx / d, nz = dz / d, push = Math.min(rr - d, .6), into = -(fx * nx + fz * nz);
+      if (canGo(me.x + nx * push, me.z + nz * push)) { me.x += nx * push; me.z += nz * push; }
+      if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
+  if (hard > 4) thud(hard);
+}
 function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed)] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
@@ -238,10 +269,20 @@ function updateMe(dt) {
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }
   const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? SWIM : FOOT;
   me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
+  const h0 = me.h;
   if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
-  const sx = Math.sin(me.h) * me.speed * dt, sz = Math.cos(me.h) * me.speed * dt, pad = spec && spec.big ? 1.2 : .45;
-  if (canGo(me.x + sx + Math.sign(sx) * pad, me.z)) me.x += sx; else me.speed *= .6;
-  if (canGo(me.x, me.z + sz + Math.sign(sz) * pad)) me.z += sz; else me.speed *= .6;
+  const sx = Math.sin(me.h) * me.speed * dt, sz = Math.cos(me.h) * me.speed * dt, pad = .45;
+  if (spec && spec.big) {                                     // a car is long: its nose and tail must fit too
+    const free = !fits(me.x, me.z, me.h), v0 = me.speed;
+    if (fits(me.x + sx, me.z, me.h) || free && canGo(me.x + sx, me.z)) me.x += sx; else me.speed *= .5;
+    if (fits(me.x, me.z + sz, me.h) || free && canGo(me.x, me.z + sz)) me.z += sz; else me.speed *= .5;
+    if (!free && !fits(me.x, me.z, me.h)) me.h = h0;          // do not swing the nose into a wall
+    if (v0 > 5 && me.speed < v0 * .6) thud(v0);
+  } else {
+    if (canGo(me.x + sx + Math.sign(sx) * pad, me.z)) me.x += sx; else me.speed *= .6;
+    if (canGo(me.x, me.z + sz + Math.sign(sz) * pad)) me.z += sz; else me.speed *= .6;
+  }
+  if (!me.sit && !(spec && spec.auto)) bump();
   const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 : c === 3 ? .2 : c === 5 ? .67 : .02;
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type); if (q) { doThing(q, true); if (!spec.water && !spec.big) me.vy = 4.6; } }
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
@@ -254,7 +295,7 @@ function updateMe(dt) {
   // fishing
   if (me.fish) { const f = me.fish; bobber.visible = true; bobber.position.set(f.x, .2 + Math.sin(G.t * 3) * .03 - (f.state === 'bite' ? .1 + Math.abs(Math.sin(G.t * 14)) * .1 : 0), f.z); if (f.state === 'wait' && G.t > f.until) { f.state = 'bite'; f.until = G.t + 1.8; bubble(me, '❗'); G.sfx('bite'); } else if (f.state === 'bite' && G.t > f.until) { f.state = 'wait'; f.until = G.t + 2 + Math.random() * 4; G.toast('It got away! Keep waiting.'); } }
   // kick balls
-  for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < .85 && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
+  for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < (spec && spec.big ? 2.3 : .85) && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
   // share my state 10x a second
   share(dt);
 }
@@ -271,9 +312,10 @@ function updateOthers(dt) {
 }
 function updateEnts(dt) {
   const me = G.me; entAcc += dt;
-  if (entAcc > .35) { entAcc = 0; for (const e of G.ents.values()) { const show = !e.holder && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
+  if (entAcc > .35) { entAcc = 0; nearEnts = []; for (const e of G.ents.values()) { if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e); const show = !e.holder && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
   for (const b of balls) { if (b.cool) b.cool = Math.max(0, b.cool - dt); const moving = Math.abs(b.vx) + Math.abs(b.vz) > .05 || b.by > 0 || b.bvy > 0;
-    if (moving) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (cell(nx, b.z) === 1) b.vx *= -.6; else b.x = nx; if (cell(b.x, nz) === 1) b.vz *= -.6; else b.z = nz; const f = Math.exp(-dt * (cell(b.x, b.z) === 2 ? 2.5 : 1.1)); b.vx *= f; b.vz *= f; b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
+    if (moving) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (cell(nx, b.z) === 1) b.vx *= -.6; else b.x = nx; if (cell(b.x, nz) === 1) b.vz *= -.6; else b.z = nz; const f = Math.exp(-dt * (cell(b.x, b.z) === 2 ? 2.5 : 1.1)); b.vx *= f; b.vz *= f; if (b.by < 1.2) for (const e of nearEnts) { if (!VEH[e.type].big || e.holder || Math.abs(e.x - b.x) > 3.2 || Math.abs(e.z - b.z) > 3.2) continue; const sx = Math.sin(e.h) * 1.35, sz = Math.cos(e.h) * 1.35; for (let k = -1; k <= 1; k++) { const dx = b.x - e.x - sx * k, dz = b.z - e.z - sz * k, d = hyp(dx, dz); if (d < 1.2 && d > .01) { const nx = dx / d, nz = dz / d, vn = b.vx * nx + b.vz * nz; b.x += nx * (1.2 - d); b.z += nz * (1.2 - d); if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vz -= 1.6 * vn * nz; } } } }
+      b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
     if (b.model && b.model.visible) { const r = b.model.userData.r; b.model.position.set(b.x, r + .05 + b.by + (cell(b.x, b.z) === 3 ? .18 : 0), b.z); if (moving) { b.model.rotation.x += b.vz * dt / r; b.model.rotation.z -= b.vx * dt / r; } } }
 }
 function updateKites(dt) {
@@ -298,20 +340,42 @@ function updateAmbient(dt) {
   // friendly traffic that always stops for kids
   for (const c of cars) {
     if (!c.r || hyp(c.m.position.x - me.x, c.m.position.z - me.z) > 420) { c.r = null; const list = W.driveRoads; for (let k = 0; k < 12 && !c.r; k++) { const r = list[Math.floor(Math.random() * list.length)]; if (me.x > r.b[0] - 300 && me.x < r.b[2] + 300 && me.z > r.b[1] - 300 && me.z < r.b[3] + 300) { const d = Math.random() * r.L; at(r.p, d, _o); const dd = hyp(_o.x - me.x, _o.z - me.z); if (dd > 60 && dd < 380) { c.r = r; c.d = d; c.dir = Math.random() < .5 ? 1 : -1; c.v = c.top; } } } c.m.visible = !!c.r; if (!c.r) continue; }
-    at(c.r.p, c.d, _o); const fx = _o.dx * c.dir, fz = _o.dz * c.dir, px = _o.x - fz * c.r.w * .24, pz = _o.z + fx * c.r.w * .24;
-    let stop = false; for (const p of [me, ...G.others.values()]) { const rx = p.x - px, rz = p.z - pz, ahead = rx * fx + rz * fz, side = Math.abs(-rx * fz + rz * fx); if (ahead > -2 && ahead < 11 && side < 3.2) stop = true; }
+    at(c.r.p, c.d, _o); const fx = _o.dx * c.dir, fz = _o.dz * c.dir, lx = _o.x - fz * c.r.w * .24, lz = _o.z + fx * c.r.w * .24;
+    let dodge = false; for (const e of bigEnts) { if (e.holder || Math.abs(e.x - lx) > 16 || Math.abs(e.z - lz) > 16) continue; const rx = e.x - lx, rz = e.z - lz, ahead = rx * fx + rz * fz, side = Math.abs(-rx * fz + rz * fx); if (ahead > -7 && ahead < 15 && side < 2.5) dodge = true; }
+    c.off += ((dodge ? -.13 : .24) - c.off) * Math.min(1, dt * 1.8); const px = _o.x - fz * c.r.w * c.off, pz = _o.z + fx * c.r.w * c.off;
+    let stop = false; const wait = (qx, qz, far, wide) => { const rx = qx - px, rz = qz - pz, ahead = rx * fx + rz * fz, side = Math.abs(-rx * fz + rz * fx); if (ahead > -2 && ahead < far && side < wide) stop = true; };
+    wait(me.x, me.z, me.veh && VEH[me.veh.type].big ? 13 : 11, 3.2); for (const p of G.others.values()) wait(p.x, p.z, 11, 3.2); for (const w of walkers) if (w.on) wait(w.x, w.z, 9, 2.6);
+    for (const o of cars) if (o !== c && o.r && o.fx * fx + o.fz * fz > 0) { const rx = o.x - px, rz = o.z - pz, ahead = rx * fx + rz * fz; if (ahead > .5 && ahead < 11 && Math.abs(-rx * fz + rz * fx) < 2.2) stop = true; }
     c.v += ((stop ? 0 : c.top) - c.v) * Math.min(1, dt * (stop ? 6 : 1.5)); c.d += c.v * c.dir * dt; if (c.d > c.r.L) { c.d = c.r.L; c.dir = -1; } else if (c.d < 0) { c.d = 0; c.dir = 1; }
-    c.m.position.set(px, .22, pz); c.m.rotation.y = Math.atan2(fx, fz); }
+    c.x = px; c.z = pz; c.fx = fx; c.fz = fz; c.h = Math.atan2(fx, fz); c.m.position.set(px, .22, pz); c.m.rotation.y = c.h; }
+  updateWalkers(dt);
   // bubbles
   let n = 0; for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.life -= dt; if (b.life <= 0) { bubbles.splice(i, 1); continue; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vx *= .98; b.vz *= .98; if (n < 60) { _d.position.set(b.x, b.y, b.z); _d.scale.setScalar(b.r); _d.updateMatrix(); bubbleMesh.setMatrixAt(n++, _d.matrix); } }
   bubbleMesh.count = n; bubbleMesh.instanceMatrix.needsUpdate = true;
+}
+// neighbours out for a walk, some with a dog. They wave when you come close.
+function updateWalkers(dt) {
+  const me = G.me, list = W.walkRoads; if (!list || !list.length) return;
+  for (let i = 0; i < walkers.length; i++) { const w = walkers[i];
+    if (!w.r || hyp(w.x - me.x, w.z - me.z) > 240) { w.r = null; w.on = false; for (let k = 0; k < 10 && !w.r; k++) { const r = list[Math.floor(Math.random() * list.length)]; if (me.x > r.b[0] - 200 && me.x < r.b[2] + 200 && me.z > r.b[1] - 200 && me.z < r.b[3] + 200) { const d = Math.random() * r.L; at(r.p, d, _o); const dd = hyp(_o.x - me.x, _o.z - me.z); if (dd > 35 && dd < 200) { w.r = r; w.d = d; w.dir = Math.random() < .5 ? 1 : -1; w.side = Math.random() < .5 ? 1 : -1; w.on = true; w.x = _o.x; w.z = _o.z; } } } w.model.visible = w.on; if (w.dog) w.dog.visible = w.on; if (!w.on) continue; }
+    at(w.r.p, w.d, _o); const fx = _o.dx * w.dir, fz = _o.dz * w.dir, off = w.r.off ? w.r.off * w.side : .5, tx = _o.x - fz * off * w.dir, tz = _o.z + fx * off * w.dir, dm = hyp(me.x - w.x, me.z - w.z), near = dm < 4.5 && !me.veh;
+    if (!near) { w.d += w.v * w.dir * dt; if (w.d > w.r.L) { w.d = w.r.L; w.dir = -1; } else if (w.d < 0) { w.d = 0; w.dir = 1; } w.hi = Math.max(0, w.hi - dt); }
+    else if (!w.hi) { w.hi = 12; bubble(w, ['Hi!', 'Howdy!', 'Nice day!', 'Hello!', '👋'][i % 5]); w.bubUntil = G.t + 2.5; }
+    const k = Math.min(1, dt * 4); w.x += (tx - w.x) * k; w.z += (tz - w.z) * k; w.h += angDiff(near ? Math.atan2(me.x - w.x, me.z - w.z) : Math.atan2(fx, fz), w.h) * Math.min(1, dt * 5);
+    const c = cell(w.x, w.z); w.model.position.set(w.x, c === 3 ? .2 : c === 5 ? .67 : .03, w.z); w.model.rotation.y = w.h; poseKid(w.model, near ? 6 : 0, G.t + i, near ? 0 : w.v * 2.6);
+    if (w.bub && G.t > w.bubUntil) { w.model.remove(w.bub); w.bub = null; }
+    if (w.dog) { const g = w.dog, u = g.userData, gx = w.x + Math.sin(w.h) * 1.1 + Math.cos(w.h) * .55, gz = w.z + Math.cos(w.h) * 1.1 - Math.sin(w.h) * .55; g.position.x += (gx - g.position.x) * k; g.position.z += (gz - g.position.z) * k; g.position.y = w.model.position.y; g.rotation.y = w.h; u.tail.rotation.y = Math.sin(G.t * 12 + i) * .7; const sw = near ? 0 : Math.sin(G.t * 11 + i) * .6; u.legs.forEach((l, j) => { l.rotation.x = j % 2 ? sw : -sw; }); }
+  }
 }
 export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateKites(dt); updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; lookAround(); } }
 
 // ---------- the self-driving cab ----------
 function autoStep(dt) {
   const me = G.me, a = me.auto, left = a.L - a.d; a.v += (Math.min(a.top, Math.max(2.5, left * .8)) - a.v) * Math.min(1, dt * 1.2); a.d = Math.min(a.L, a.d + a.v * dt);
-  at(a.p, a.d, _o); const k = Math.min(1, dt * 5); me.x += (_o.x - _o.dz * 1.5 - me.x) * k; me.z += (_o.z + _o.dx * 1.5 - me.z) * k; me.h += angDiff(Math.atan2(_o.dx, _o.dz), me.h) * Math.min(1, dt * 4);
+  at(a.p, a.d, _o); const k = Math.min(1, dt * 5), lx = _o.x - _o.dz * 1.5, lz = _o.z + _o.dx * 1.5; let dodge = false;
+  const chk = (qx, qz) => { const rx = qx - lx, rz = qz - lz, ahead = rx * _o.dx + rz * _o.dz; if (ahead > -6 && ahead < 16 && Math.abs(-rx * _o.dz + rz * _o.dx) < 2.4) dodge = true; };
+  for (const e of bigEnts) if (!e.holder && e !== me.veh && Math.abs(e.x - lx) < 18 && Math.abs(e.z - lz) < 18) chk(e.x, e.z); for (const c of cars) if (c.r && c.fx * _o.dx + c.fz * _o.dz > 0 && c.v < 2) chk(c.x, c.z);
+  a.off = (a.off === undefined ? 1.5 : a.off) + ((dodge ? -1.7 : 1.5) - a.off) * Math.min(1, dt * 1.6); me.x += (_o.x - _o.dz * a.off - me.x) * k; me.z += (_o.z + _o.dx * a.off - me.z) * k; me.h += angDiff(Math.atan2(_o.dx, _o.dz), me.h) * Math.min(1, dt * 4);
   if (left < .1) { me.auto = null; G.sfx('win'); const t = THINGS.cab.list[0]; ticked(t[0], `You have arrived at ${a.name}. ${t[3]}`); }
 }
 export function cabGo(x, z, name) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; } me.auto = { p: r.p, L: r.L, d: 0, v: 0, top: r.L > 1500 ? 40 : 24, name }; return true; }

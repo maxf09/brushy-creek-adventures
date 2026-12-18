@@ -18,11 +18,13 @@ const bx = (x, y, z) => geo(`b${x},${y},${z}`, () => new THREE.BoxGeometry(x, y,
 const cylg = (a, b, h, s = 12) => geo(`y${a},${b},${h},${s}`, () => new THREE.CylinderGeometry(a, b, h, s));
 const tor = (r, t) => geo(`t${r},${t}`, () => new THREE.TorusGeometry(r, t, 8, 20));
 const rbox = (x, y, z, r) => geo(`r${x},${y},${z},${r}`, () => new RoundedBoxGeometry(x, y, z, 3, r));
+// A rounded box whose top is narrower and pulled back, for car bodies and glass cabins: f = how far the front top leans back, b = the back top leans forward, n = how much narrower the top is, d = how far the nose drops.
+const shaped = (x, y, z, r, f, b, n, d = 0) => geo(`h${x},${y},${z},${r},${f},${b},${n},${d}`, () => { const q = new RoundedBoxGeometry(x, y, z, 4, r), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const t = Math.max(0, P.getY(i) / y + .5), pz = P.getZ(i), e = Math.max(0, Math.abs(pz) / (z / 2) - .45) / .55; P.setXYZ(i, P.getX(i) * (1 - n * t), P.getY(i) - d * e * e * t * (pz > 0 ? 1 : .5), pz > 0 ? pz - f * t * (pz / (z / 2)) : pz - b * t * (pz / (z / 2))); } q.computeVertexNormals(); return q; });
 function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
 // ---------- kid ----------
-export function makeKid(look = {}) {
-  const root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+export function makeKid(look = {}, grown = false) {
+  const root = new THREE.Group(), g = new THREE.Group(); root.add(g); if (grown) root.scale.set(1.12, 1.3, 1.12);
   const skin = lam(SKIN[look.skin % SKIN.length || 0]), hair = lam(HAIR[look.hair % HAIR.length || 0]), shirt = lam(SHIRT[look.shirt % SHIRT.length || 0]), pants = lam(PANTS[look.pants % PANTS.length || 0]);
   const u = root.userData = { inner: g, legs: [], arms: [], look };
   for (const s of [-1, 1]) {
@@ -94,7 +96,8 @@ function tesla(g, kind, n) {
     for (const z of [-1.75, 1.75]) add(cylg(.44, .44, 2.06, 14), tire, 0, .44, z, g).rotation.z = Math.PI / 2; return;
   }
   const cab = v === 5, tall = v === 1 || v === 3, len = cab ? 3.9 : v === 2 || v === 3 ? 4.8 : 4.5, c = lam(cab ? 0xd9c27e : TCOL[(n * 7 + 3) % TCOL.length]);
-  add(rbox(1.92, .62, len, .29), c, 0, .68, 0, g); add(rbox(1.64, cab ? .8 : tall ? .78 : .64, cab ? 1.9 : 2.6, .27), glassM, 0, cab ? 1.3 : tall ? 1.3 : 1.24, cab ? -.1 : -.3, g);
+  add(shaped(1.92, .66, len, .3, .12, .06, .06, .16), c, 0, .7, 0, g); add(shaped(1.66, cab ? .8 : tall ? .78 : .66, cab ? 2.1 : 2.9, .26, cab ? .55 : .8, cab ? .5 : tall ? .35 : .7, .16), glassM, 0, cab ? 1.3 : tall ? 1.3 : 1.25, cab ? -.1 : -.25, g);
+  for (const s of [-1, 1]) { add(sph(.09, 8, 6), c, s * 1.0, 1.02, len * .14, g).scale.set(1.3, .8, 1); for (const z of [-len * .31, len * .31]) add(geo('arch', () => new THREE.TorusGeometry(.42, .05, 6, 14, Math.PI)), lam(0x1c1c20), s * .96, .36, z, g).rotation.y = Math.PI / 2; }
   if (cab) { add(rbox(1.5, .08, 1.0, .03), c, 0, 1.72, -.25, g); g.userData.glow = add(bx(1.7, .05, len - .5), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, .36, 0, g); add(bx(1.6, .05, .05), basic(0xffffff), 0, .86, len / 2 - .02, g); }
   else for (const s of [-1, 1]) add(bx(.46, .07, .06), basic(0xfff8e0), s * .62, .84, len / 2 - .03, g);
   add(bx(1.6, .07, .06), basic(0xff3b30), 0, .88, -len / 2 + .02, g);
@@ -134,6 +137,13 @@ export function makeCar(n) { const g = new THREE.Group(); tesla(g, n % 4 === 3 ?
 export function makeDuck(n) {
   const g = new THREE.Group(), body = lam(n % 3 ? 0xfff6dc : n % 2 ? 0x8a6a48 : 0xffd23f);
   add(sph(1, 14, 10), body, 0, .2, 0, g).scale.set(.24, .24, .34); add(sph(.15, 12, 10), n % 3 === 1 ? lam(0x1f6a4a) : body, 0, .46, .26, g); add(geo('beak', () => new THREE.ConeGeometry(.06, .16, 8)), lam(0xff8a1c), 0, .44, .44, g).rotation.x = Math.PI / 2;
+  return g;
+}
+export function makeDog(n = 0) {
+  const g = new THREE.Group(), fur = lam([0xc98a4a, 0xf4ecd8, 0x4a3a2e, 0xd9b27a][n % 4]), dark = lam(0x2a2019), u = g.userData = { legs: [] };
+  add(cap(.17, .42), fur, 0, .42, 0, g).rotation.x = Math.PI / 2; add(sph(.19, 14, 10), fur, 0, .62, .42, g); add(sph(.1, 10, 8), fur, 0, .56, .58, g).scale.set(1, .8, 1.2); add(sph(.035, 8, 6), dark, 0, .58, .69, g);
+  for (const s of [-1, 1]) { add(sph(.08, 8, 6), n % 2 ? dark : fur, s * .14, .74, .36, g).scale.set(.6, 1.2, .9); add(sph(.028, 6, 6), dark, s * .08, .68, .57, g); for (const t of [-.2, .22]) { const pv = new THREE.Group(); pv.position.set(s * .1, .3, t); add(cap(.05, .2), fur, 0, -.14, 0, pv); g.add(pv); u.legs.push(pv); } }
+  const tail = new THREE.Group(); tail.position.set(0, .52, -.34); add(cap(.035, .22), fur, 0, .1, -.08, tail).rotation.x = -.7; g.add(tail); u.tail = tail; add(tor(.17, .025), lam(0xe2392f), 0, .54, .3, g).rotation.x = 1.2;
   return g;
 }
 export function makeKite(n = 0) {

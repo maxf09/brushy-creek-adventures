@@ -100,10 +100,10 @@ export function landmark(acc, b, lod, boards) {
       sign(.12, h - .4, E.L * .7, .62); }
     return;
   }
-  walls(acc, p, n, 0, .5, C(st.wall).multiplyScalar(.78), b.sgn); walls(acc, p, n, .5, h - .55, wall, b.sgn); walls(acc, p, n, h - .55, h, band, b.sgn);
+  acc.m = /school|fire|civic/.test(b.kind) ? 2 : 7; walls(acc, p, n, 0, .5, C(st.wall).multiplyScalar(.78), b.sgn); walls(acc, p, n, .5, h - .55, wall, b.sgn); acc.m = 0; walls(acc, p, n, h - .55, h, band, b.sgn);
   const steeple = b.kind === 'church' && !b.annex && (b.k === 'church' || /Church/.test(b.n || ''));
   let rg;
-  if (b.kind === 'church' && b.minD < 45 && !b.annex) { const ins = Math.min(5, b.minD * .36); rg = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: true, bevelThickness: ins * .7, bevelSize: ins + .5, bevelOffset: -ins, bevelSegments: 1 }); rg.translate(0, 0, h); appendExtrude(acc, rg, C(0x7a6352)); }
+  if (b.kind === 'church' && b.minD < 45 && !b.annex) { const ins = Math.min(5, b.minD * .36); rg = new THREE.ExtrudeGeometry(shape(), { depth: .05, bevelEnabled: true, bevelThickness: ins * .7, bevelSize: ins + .5, bevelOffset: -ins, bevelSegments: 1 }); rg.translate(0, 0, h); acc.m = 3; appendExtrude(acc, rg, C(0x7a6352)); acc.m = 0; }
   else { rg = new THREE.ExtrudeGeometry(shape(), { depth: .5, bevelEnabled: true, bevelThickness: .15, bevelSize: .35, bevelOffset: 0, bevelSegments: 1 }); rg.translate(0, 0, h); appendExtrude(acc, rg, C(b.kind === 'school' ? 0xa8adb5 : 0xb9bec6));
     for (let k = 0; k < Math.min(6, b.area / 500); k++) { const a = R() * 6.28, r = R() * b.minD * .25; box(acc, b.cx + Math.cos(a) * r, h + 1.1, b.cz + Math.sin(a) * r, 2.4, 1.2, 2, R() * 3, C(0xd0d4d8)); } }
   if (!E) { if (lod) rowsOfWindows(acc, b, -1, white, glass, 1); return; }

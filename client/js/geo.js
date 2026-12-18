@@ -7,14 +7,15 @@ const _c = new THREE.Color();
 export const C = hex => new THREE.Color(hex);
 
 export class Acc {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; this.mt = []; this.m = 0; }   // m: surface kind for the detail shader (see world.js)
   get count() { return this.pos.length / 3; }
-  v(x, y, z, nx, ny, nz, c) { this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.col.push(c.r, c.g, c.b); return this.pos.length / 3 - 1; }
+  v(x, y, z, nx, ny, nz, c) { this.pos.push(x, y, z); this.nor.push(nx, ny, nz); this.col.push(c.r, c.g, c.b); this.mt.push(this.m); return this.pos.length / 3 - 1; }
   geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('mt', new THREE.Float32BufferAttribute(this.mt, 1));
     g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     return g;
   }

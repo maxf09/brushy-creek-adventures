@@ -58,3 +58,6 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 #cab button { background: #262d36; color: #fff; border: 0; border-radius: 14px; padding: 11px 6px; font: inherit; font-weight: 800; font-size: 14px; min-height: 46px; }
 #cab .rows { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; } #cab button.go { background: #e9c46a; color: #2a2107; } #cab button.back { margin-top: 9px; width: 100%; background: transparent; border: 2px solid #39424d; }
 #cab button.cell { font-size: 26px; min-height: 58px; padding: 4px; } #cab button.pad { min-height: 70px; opacity: .6; } #cab button.lit { filter: brightness(1.5); opacity: 1; transform: scale(1.04); }
+
+/* soft darker corners, like looking through a toy camera */
+#vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 58%, rgba(20,40,60,.20) 100%); }
