@@ -164,7 +164,29 @@ initBirdQuiz(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
-ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${it.icon}</b>`; b.append(it.label); if (!i) b.classList.add('on'); b.onclick = () => { setItem(i); for (const c of $('items').children) c.classList.remove('on'); b.classList.add('on'); $('packMenu').hidden = true; if (i === 1) G.toast('Run or ride to make your kite climb!'); if (i === 2) G.toast('Stand by the water and tap “Cast line”.'); if (i === 8) G.toast('Draw anywhere. Pavement works best.'); if (i === 14) G.toast('Face an open space and throw.'); if (i === 6) G.toast('Stand on the grass and tap “Catch a bug”.'); if (i === 7) G.toast('Look for birds outside. Different ones live by the water.'); }; $('items').append(b); });
+const itemHints = {
+  1: 'Run or ride to make your kite climb!',
+  2: 'Stand by the water and tap “Cast line”.',
+  6: 'Stand on the grass and tap “Catch a bug”.',
+  7: 'Look for birds outside. Different ones live by the water.',
+  8: 'Draw anywhere. Pavement works best.',
+  14: 'Jump and throw to fly farther!',
+};
+ITEMS.forEach((it, i) => {
+  const b = document.createElement('button'), icon = document.createElement('b');
+  icon.textContent = it.icon;
+  b.append(icon, it.label);
+  if (!i) b.classList.add('on');
+  b.onclick = () => {
+    setItem(i);
+    // A quick tap or E press must use the new tool even before the next HUD update.
+    refreshAction();
+    for (const c of $('items').children) c.classList.toggle('on', c === b);
+    $('packMenu').hidden = true;
+    if (itemHints[i]) G.toast(itemHints[i]);
+  };
+  $('items').append(b);
+});
 $('emoteBtn').onclick = () => { $('packMenu').hidden = true; $('emoteMenu').hidden = !$('emoteMenu').hidden; };
 $('packBtn').onclick = () => {
   $('emoteMenu').hidden = true;
@@ -384,7 +406,14 @@ matchMedia('(orientation: portrait)').addEventListener('change', resetControls);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 4.5, 18); e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 G.solveSum = initSums(resetControls, G.sfx);
-let camDist = 8.5, action = null; function doAction() { if (action) action.fn(); }
+let camDist = 8.5, action = null;
+function refreshAction() {
+  action = currentAction();
+  const button = $('act');
+  if (button.textContent !== action.label) button.textContent = action.label;
+  button.classList.toggle('hot', !!action.hot);
+}
+function doAction() { if (action) action.fn(); }
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
@@ -417,7 +446,11 @@ function loop() {
   if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
-  if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
+  if (playing && frame % 8 === 0) {
+    refreshAction();
+    const label = G.jumpLabel || 'Jump', button = $('jump');
+    if (button.textContent !== label) button.textContent = label;
+  }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
   if (playing && frame % 3 === 0) { updateTrail?.(); drawMinimap(mctx, me, at); }
