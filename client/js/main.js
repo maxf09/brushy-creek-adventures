@@ -268,6 +268,8 @@ function loop() {
     camera.lookAt(me.x, me.y + (dv ? .6 : target), me.z); }
   updateDive(G.t, me, camera);
   showGearTag();
+  // Like the wall itself, the doorway sign is visible only from inside.
+  if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
   if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
