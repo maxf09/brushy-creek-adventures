@@ -419,16 +419,29 @@ let camDist = 8.5, action = null;
 function refreshAction() {
   action = currentAction();
   const button = $('act');
-  if (button.textContent !== action.label) button.textContent = action.label;
+  const cue = action.cue || 'nearby', icon = action.icon || '⭐';
+  // Timed actions (Reel in!, Throw!, Hit!) light up without changing their name.
   button.classList.toggle('hot', !!action.hot);
+  if (button.textContent === action.label && button.dataset.action === cue && button.dataset.icon === icon) return;
+  button.textContent = action.label;
+  button.setAttribute('aria-label', action.label);
+  button.dataset.action = cue;
+  button.dataset.icon = icon;
+  button.toggleAttribute('data-passenger', !!action.passenger);
+  // One brief ring on a change. Never move the tap target under a thumb.
+  if (!reducedMotion.matches) button.animate([
+    { boxShadow: '0 4px 0 #0003, 0 0 0 0 #fff' },
+    { boxShadow: '0 4px 0 #0003, 0 0 0 9px #fff0' },
+  ], 380);
 }
 function doAction() {
-  // The orange button refreshes every eight frames. A friend may have
+  // The action button refreshes every eight frames. A friend may have
   // taken the ride, or we may already have walked past it.
   if (!action) return;
   const shown = action.label;
   refreshAction();
-  if (action.label !== shown) return;
+  // A first tug can arrive just before a tap on Stop fishing.
+  if (action.label !== shown && !(shown === 'Stop fishing' && G.me.fish?.state === 'bite')) return;
   action.fn();
   refreshAction();
 }

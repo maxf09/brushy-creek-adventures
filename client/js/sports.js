@@ -141,7 +141,7 @@ function tapHit(R) { if (R.t > .5 && R.t < 1.16) hit(R.c, R.n); }
 
 // ---------- the orange button ----------
 // while something is in play
-export function sportBusy() {
+export function sportBusy() { if (!G) return null;  // before initSports, e.g. in unit tests
   { const x = busyMore(); if (x) return x; }
   if (aim) return { label: 'Throw!', hot: green(), fn: () => hoopTap(aim.s) };
   const c = rallies.size ? myCourt() : null, R = c && rallies.get(c.key); if (!R) return null;
@@ -149,7 +149,7 @@ export function sportBusy() {
   return { label: R.mine ? 'Run to the ring!' : 'Nice hit!', fn: () => {} };
 }
 // when you could start something here
-export function sportAction() {
+export function sportAction() { if (!G) return null;  // before initSports, e.g. in unit tests
   { const x = actionMore(); if (x) return x; }
   const me = G.me, c = myCourt(); if (c) return { label: c.tap ? 'Serve the ping-pong ball' : c.small ? 'Serve the four square ball' : c.hi ? 'Serve the volleyball' : 'Serve', hot: true, fn: () => hit(c, 0) };
   const h = indoorHoop(); if (h && !me.veh && !me.sit) { const d = hyp(h.tx - me.x, h.tz - me.z); if (d > 1.6 && d < 5.8) return { label: 'Shoot!', hot: true, fn: () => hoopTap(h) }; }
