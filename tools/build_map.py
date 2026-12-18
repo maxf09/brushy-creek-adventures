@@ -41,6 +41,7 @@ for e in els:
         elif t.get('highway') == 'stop': M['stops'] += [x, z]
         elif t.get('leisure') == 'disc_golf_course' or t.get('disc_golf') == 'basket': M['discgolf'] += [x, z]
         elif t.get('leisure') == 'fitness_station': M['fitness'] += [x, z]
+        if t.get('tourism') == 'information' and t.get('name'): M['markers'].append(dict(n=t['name'].replace(' Sign', '').replace('State historical marker:', '').strip(), x=x, z=z, h=1 if 'historical' in t['name'] else 0))
         if t.get('name') and (t.get('leisure') in ('playground', 'park') or t.get('amenity') == 'community_centre'): M['labels'].append(dict(n=t['name'], x=x, z=z, k='place'))
         continue
     if e['type'] == 'relation':
@@ -75,6 +76,7 @@ for e in els:
     elif t.get('leisure') == 'swimming_pool' and closed(g): M['pools'].append(dict(n=name, p=p))
     elif t.get('amenity') == 'shelter' and closed(g): M['shelters'].append(dict(p=p))
     elif t.get('leisure') == 'track' and closed(g): M['pitches'].append(dict(s='athletics', n=name, p=p))
+    if name and closed(g) and t.get('amenity') in ('school', 'kindergarten') and 'building' not in t: M['grounds'].append(dict(n=name, k=t['amenity'], p=p))
     if name and closed(g) and (t.get('amenity') in ('community_centre', 'school', 'library', 'fire_station', 'place_of_worship', 'kindergarten') or t.get('leisure') in ('sports_centre', 'fitness_centre')) and 'building' not in t:
         x, z = cen(p); M['labels'].append(dict(n=name, x=x, z=z, k='place'))
 seen = set()

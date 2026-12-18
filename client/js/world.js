@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Acc, C, fill, ribbon, disc, dashes, box, cyl, blob, walls, appendExtrude } from './geo.js';
 import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp } from './util.js';
+import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
 
 export const CH = 256;                                   // chunk size in metres
 export const BOUNDS = [-1700, -2500, 5700, 2200];        // playable area (x0, z0, x1, z1)
@@ -40,13 +41,13 @@ const DOORS = [0xd9534f, 0x3f7fbf, 0x4a9a5c, 0x8a5a3a, 0xf0a030, 0x7a5ac0, 0x2f6
 const CARS = [0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0, 0x5a6270];
 const GREENS = [0x4fb043, 0x62c04a, 0x3f9d3f, 0x77c956, 0x58b860], DARKS = [0x2f8f4f, 0x2a7d48, 0x3a9a5a];
 
-export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
+export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
 const addProp = (o) => { const k = ckey(o.x, o.z); let a = W.props.get(k); if (!a) W.props.set(k, a = []); a.push(o); };
 
 export async function initWorld(scene, progress = () => {}) {
   progress('Loading the map…');
   const M = W.M = await (await fetch('data/map.json')).json();
-  for (const k of ['roads', 'buildings', 'water', 'streams', 'parks', 'woods', 'grass', 'pitches', 'playgrounds', 'parking', 'pools', 'golf', 'sand', 'shelters', 'piers', 'labels']) M[k] = M[k] || [];
+  for (const k of ['roads', 'buildings', 'water', 'streams', 'parks', 'woods', 'grass', 'pitches', 'playgrounds', 'parking', 'pools', 'golf', 'sand', 'shelters', 'piers', 'labels', 'grounds', 'markers']) M[k] = M[k] || [];
   for (const k of ['trees', 'benches', 'bins', 'stops', 'discgolf', 'picnic', 'fitness']) M[k] = M[k] || [];
   await tick();
 
@@ -181,6 +182,13 @@ export async function initWorld(scene, progress = () => {}) {
   W.splash = { x: T[0] - inx * 26 + inz * 14, z: T[1] - inz * 26 - inx * 14 };
   for (const pool of M.pools) if (pool.n) { const [x, z] = centroid(pool.p); W.seeds.balls.push([x + 6, z + 6, 2]); }
 
+  // real places: stores, schools, fire stations… (see places.js)
+  setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors });
+  // things to do at playground and sports equipment
+  for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
+    if (pr.t === 'hoop') W.spots.push({ k: 'hoop', x: pr.x + sn * 3.6, z: pr.z + cs * 3.6, tx: pr.x + sn * .95, tz: pr.z + cs * .95, ty: 2.8 });
+    else if (pr.t === 'basket') W.spots.push({ k: 'disc', x: pr.x, z: pr.z, tx: pr.x, tz: pr.z, ty: 1.1, r: 9 });
+    else if (pr.t === 'slide') W.spots.push({ k: 'slide', x: pr.x - sn * 2.6, z: pr.z - cs * 2.6, ax: pr.x + sn * .9, az: pr.z + cs * .9, bx: pr.x + sn * 4.6, bz: pr.z + cs * 4.6 }); }
   // sit spots from benches and swings
   for (const list of W.props.values()) for (const pr of list) { if (pr.t === 'bench') W.sitSpots.push({ k: 'bench', x: pr.x, z: pr.z, r: pr.r }); else if (pr.t === 'swing') for (const s of [-.8, .8]) W.sitSpots.push({ k: 'swing', x: pr.x + Math.cos(pr.r) * s, z: pr.z - Math.sin(pr.r) * s, r: pr.r }); else if (pr.t === 'table') W.sitSpots.push({ k: 'bench', x: pr.x, z: pr.z + .9, r: pr.r }); }
 
@@ -198,6 +206,7 @@ export async function initWorld(scene, progress = () => {}) {
   let sb = 1e9; W.spawn = { x: T[0] - inx * 14, z: T[1] - inz * 14 };
   for (const r of M.roads) if (/footway|path|cycleway/.test(r.k)) for (let i = 0; i < r.p.length; i += 2) { const d = hyp(r.p[i] - T[0], r.p[i + 1] - T[1]); if (d > 12 && d < sb && cell(r.p[i], r.p[i + 1]) === 3) { sb = d; W.spawn.x = r.p[i]; W.spawn.z = r.p[i + 1]; } }
   W.spawn.yaw = Math.atan2(W.spawn.x - T[0], W.spawn.z - T[1]);
+  W.placeNames = new Set([...M.labels.filter(l => inBounds(l.x, l.z) && !/^Building /.test(l.n)).map(l => l.n), ...M.parks.filter(p => p.n && inBounds(...centroid(p.p))).map(p => p.n)]);
   W.namedParks = M.parks.filter(p => p.n).map(p => ({ n: p.n, p: p.p, b: bbox(p.p), big: /Greenbelt|Golf/.test(p.n) }));
   W.namedRoads = M.roads.filter(r => r.n && !isPath(r.k)).map(r => ({ n: r.n, p: r.p, b: bbox(r.p) }));
   W.driveRoads = M.roads.filter(r => /residential|tertiary|secondary/.test(r.k) && r.p.length > 12).map(r => ({ p: r.p, w: r.w, L: pathLen(r.p), b: bbox(r.p) })).filter(r => r.L > 90);
@@ -217,6 +226,7 @@ export function whereAmI(x, z) {
   for (const o of W.namedParks) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n;
   return 'Brushy Creek';
 }
+export function parkAt(x, z) { for (const o of W.namedParks) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n; return ''; }
 export function nearest(x, z, want, maxR = 10) {            // nearest cell matching want(code)
   for (let r = 0; r <= maxR; r += CS) for (let a = 0; a < 6.28; a += Math.max(.2, CS / (r || 1))) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (want(cell(px, pz))) return [px, pz]; if (!r) break; }
   return null;
@@ -237,7 +247,7 @@ function buildLabels(scene, M) {
 }
 function updateLabels(px, pz) {
   for (const l of W.labels) { const d = hyp(l.x - px, l.z - pz), on = d < (l.k === 'building' ? 260 : 520);
-    if (on && !l.sprite) { const s = l.sprite = textSprite(l.n, l.k === 'water' ? '#d9f1ff' : l.k === 'building' ? '#ffffff' : '#fff7d6', '#3a2c1a'); const sc = l.k === 'building' ? 3.2 : 4; s.scale.multiplyScalar(sc); s.position.set(l.x, l.k === 'building' ? 11 : l.k === 'water' ? 8 : 12, l.z); W.scene.add(s); }
+    if (on && !l.sprite) { const s = l.sprite = textSprite(l.n, l.k === 'water' ? '#d9f1ff' : l.k === 'building' ? '#ffffff' : '#fff7d6', '#3a2c1a'); const sc = l.k === 'building' ? 3.2 : 4; s.scale.multiplyScalar(sc); s.position.set(l.x, l.k === 'building' ? 14.5 : l.k === 'water' ? 8 : 12, l.z); W.scene.add(s); }
     if (l.sprite) l.sprite.visible = on; }
 }
 
@@ -250,7 +260,7 @@ function buildMinimap(M) {
   c.fillStyle = '#a5dc74'; c.fillRect(0, 0, mm.width, mm.height);
   for (const o of M.parks) poly(o.p, '#c3ee8f'); for (const o of M.woods) poly(o.p, '#7cc45a'); for (const o of M.pitches) poly(o.p, '#8fd06a'); for (const o of M.playgrounds) poly(o.p, '#e8c088');
   for (const s of M.streams) line(s.p, '#52b6ee', Math.max(1.5, SW[s.k] * MS)); for (const o of M.water) poly(o.p, '#52b6ee'); for (const o of M.pools) poly(o.p, '#6fe0ee');
-  for (const b of M.buildings) poly(b.p, '#e9dcc6');
+  for (const b of M.buildings) poly(b.p, b.kind ? KIND[b.kind].map : '#e9dcc6');
   for (const r of M.roads) if (r.w) line(r.p, isPath(r.k) ? '#f3e2b0' : '#ffffff', Math.max(1.2, r.w * MS));
   W.minimap = { canvas: mm, MS, X, Z };
 }
@@ -317,10 +327,11 @@ function buildChunk(cx, cz, lod) {
   const pk = a => a[Math.floor(R() * a.length)];
   // ----- buildings -----
   const blist = W.bchunks.get(key) || [];
-  for (const b of blist) house(acc, b, lod);
+  const boards = [];
+  for (const b of blist) b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod);
   // ----- props -----
   const signs = [];
-  for (const pr of W.props.get(key) || []) { if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod); }
+  for (const pr of W.props.get(key) || []) { if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); }
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(); if (r < .3) { const s = .35 + R() * .8; blob(acc, sh[i] + (R() - .5) * 5, .15, sh[i + 1] + (R() - .5) * 5, s * 1.4, s * .7, s * 1.1, C(pk([0xd9d2c0, 0xc9c2b0, 0xe6dfcc])), 6); } else if (r < .5 && lod) { const x = sh[i] + (R() - .5) * 3, z = sh[i + 1] + (R() - .5) * 3; for (let k = 0; k < 4; k++) { const hgt = .8 + R() * .8, rx = x + (R() - .5) * 1.2, rz = z + (R() - .5) * 1.2; box(acc, rx, hgt / 2, rz, .05, hgt, .05, R() * 3, C(0x6f9f3a)); if (R() < .5) box(acc, rx, hgt, rz, .11, .3, .11, 0, C(0x6b4423)); } } }
@@ -344,6 +355,7 @@ function buildChunk(cx, cz, lod) {
   }
   // ----- street-name blades (one small texture per chunk) -----
   if (signs.length && lod) group.add(signMesh(signs));
+  if (boards.length) group.add(boardMesh(boards));
   W.scene.add(group);
   return { cx, cz, lod, group };
 }
@@ -387,7 +399,7 @@ function house(acc, b, lod) {
 }
 
 // ---------- props ----------
-function drawProp(a, o, lod) {
+function drawProp(a, o, lod, boards) {
   const { x, z } = o, r = o.r || 0, cs = Math.cos(r), sn = Math.sin(r), L = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
   switch (o.t) {
     case 'bench': { const w = C(0xb9864f), m = C(0x555b63); box(a, x, .5, z, 1.7, .1, .5, r, w); { const [bx, bz] = L(0, -.22); box(a, bx, .85, bz, 1.7, .5, .08, r, w); } for (const s of [-.7, .7]) { const [lx, lz] = L(s, 0); box(a, lx, .25, lz, .1, .5, .45, r, m); } break; }
@@ -408,6 +420,7 @@ function drawProp(a, o, lod) {
     case 'net': { const hw = (o.w || 10) / 2, hgt = o.hi ? 2.3 : 1; for (const s of [-hw, hw]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .06, .06, hgt + .1, C(0x444a52), 6); } box(a, x, o.hi ? 1.9 : .55, z, hw * 2, o.hi ? .9 : .9, .04, r, C(0xf2f2f2)); break; }
     case 'ramp': { const g = C(0xaab0b8); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const [px, pz] = L(s * (4 + i * .6), 0); box(a, px, .2 + i * .18, pz, .7, .4 + i * .36, 5, r, g); } } box(a, x, .25, z, 2.4, .3, .5, r, C(0xff8a3c)); break; }
     case 'shelter': { const p = o.p, n = p.length / 2 - 1, post = C(0x8a6238); for (let i = 0; i < n; i++) cyl(a, p[i * 2], 0, p[i * 2 + 1], .14, .14, 3, post, 6); const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); const g = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 2.2, bevelOffset: -1.6, bevelSegments: 1 }); g.translate(0, 0, 3.4); appendExtrude(a, g, C(0x9a4f3c)); break; }
+    default: drawPlaceProp(a, o, lod, boards);
   }
 }
 function parkedCar(a, x, z, r, hex) {

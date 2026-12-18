@@ -1,7 +1,7 @@
 // Game logic: the local player, friends, rideable things, balls, backpack items and ambient life.
 import * as THREE from 'three';
-import { W, cell, nearest, textSprite, BOUNDS } from './world.js';
-import { makeKid, poseKid, VEH, makeVehicle, makeBall, makeCar, makeDuck, makeKite, makeRod, makeShovel } from './models.js';
+import { W, cell, nearest, parkAt, textSprite, BOUNDS } from './world.js';
+import { makeKid, poseKid, VEH, makeVehicle, makeBall, makeCar, makeDuck, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 
 export const EMOTES = [
@@ -9,17 +9,23 @@ export const EMOTES = [
   { icon: '🧭', label: 'Follow me', say: 'Follow me!' }, { icon: '👀', label: 'Look!', say: 'Look at this!' }, { icon: '🏁', label: 'Race you', say: 'Race you!' }, { icon: '💛', label: 'Thanks', say: 'Thank you!' },
 ];
 export const ITEMS = [
-  { icon: '✋', label: 'Hands' }, { icon: '🪁', label: 'Kite' }, { icon: '🎣', label: 'Fishing rod' }, { icon: '⛏️', label: 'Shovel' }, { icon: '🌾', label: 'Duck food' }, { icon: '🫧', label: 'Bubbles' },
+  { icon: '✋', label: 'Hands' }, { icon: '🪁', label: 'Kite' }, { icon: '🎣', label: 'Fishing rod' }, { icon: '⛏️', label: 'Shovel' }, { icon: '🌾', label: 'Duck food' }, { icon: '🫧', label: 'Bubbles' }, { icon: '🦋', label: 'Bug net' }, { icon: '🔭', label: 'Binoculars' },
 ];
 const FISH = ['Largemouth Bass', 'Bluegill', 'Channel Catfish', 'Guadalupe Bass', 'Sunfish', 'Rio Grande Cichlid', 'Tiny Minnow', 'Old Boot', 'Rubber Duck'];
 const FINDS = ['Shiny Rock', 'Arrowhead', 'Old Coin', 'Fossil Shell', 'Dinosaur Tooth', 'Wiggly Worm', 'Bottle Cap', 'Lost Marble', 'Acorn', 'Tiny Toy Car'];
+const BUGS = ['Ladybug', 'Grasshopper', 'Monarch Butterfly', 'Roly-Poly', 'Honeybee', 'Dragonfly', 'Fuzzy Caterpillar', 'Cicada', 'Firefly', 'Walking Stick'];
+const BIRDS = ['Mockingbird', 'Northern Cardinal', 'Blue Jay', 'Carolina Chickadee', 'Red-tailed Hawk', 'Roadrunner', 'Scissor-tailed Flycatcher', 'Painted Bunting', 'Barn Owl'];
+const WATERBIRDS = ['Mallard', 'Great Egret', 'Great Blue Heron', 'Turtle on a Log', 'Belted Kingfisher', 'Osprey'];
+// Things you can get at the door of a real place, and the button label for each kind of spot (spots are set out in places.js).
+const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
+const SPOT = { sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
 const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
 
 export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
   toast: () => {}, sfx: () => {}, onPlayers: () => {}, journal: JSON.parse(localStorage.getItem('bca_journal') || '{}') };
 let scene, sendAcc = 0, entAcc = 0;
 const balls = [], ducks = [], cars = [], kites = new Map(), bubbles = [];
-let bubbleMesh, feedUntil = 0, bobber;
+let bubbleMesh, feedUntil = 0, bobber, shot = null, lookAcc = 0;
 
 // ---------- setup ----------
 export function initGame(sc) {
@@ -31,6 +37,7 @@ export function initGame(sc) {
   const place = (id, type, x, z, h, kind) => { const k = Math.round(x / 3) + ',' + Math.round(z / 3); if (seen.has(k) || x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) return; if (type !== 'kayak' && (cell(x, z) === 1 || cell(x, z) === 2)) { const p = nearest(x, z, c => c === 0 || c === 3, 14); if (!p) return; x = p[0]; z = p[1]; } seen.add(k); const e = { id, type, x, z, h: h || 0, holder: 0, kind, n: G.ents.size, model: null }; G.ents.set(id, e); if (type === 'ball') { e.vx = e.vz = 0; e.by = 0; e.bvy = 0; balls.push(e); } };
   S.wheels.forEach(([x, z], i) => { place('w' + i, i % 3 === 2 ? 'scooter' : 'bike', x, z, i); place('v' + i, i % 3 === 0 ? 'scooter' : 'bike', x + 1.6, z + .5, i + 1); });
   S.carts.forEach(([x, z], i) => place('c' + i, 'cart', x, z, i));
+  S.trolleys.forEach(([x, z, h], i) => place('t' + i, 'trolley', x, z, h));
   S.kayaks.forEach(([x, z, h], i) => place('k' + i, 'kayak', x, z, h));
   S.boards.forEach(([x, z], i) => place('b' + i, 'board', x, z, 0));
   S.balls.forEach(([x, z, kind], i) => place('s' + i, 'ball', x, z, 0, kind));
@@ -46,20 +53,57 @@ export function setLook(look) {
 }
 function attachVeh(p, ent) { detachVeh(p); if (!ent) return; const m = makeVehicle(ent.type, ent.n); m.position.y = -VEH[ent.type].seat; p.model.add(m); p.vehModel = m; p.vehType = ent.type; }
 function detachVeh(p) { if (p.vehModel) { p.model.remove(p.vehModel); p.vehModel = null; p.vehType = null; } }
-function setHand(p, item) { if (p.handItem === item) return; p.handItem = item; if (p.hand) { p.model.userData.arms[1].remove(p.hand); p.hand = null; } const m = item === 2 ? makeRod() : item === 3 ? makeShovel() : null; if (m) { m.position.set(0, -.4, .05); p.model.userData.arms[1].add(m); p.hand = m; } }
+function setHand(p, item) { if (p.handItem === item) return; p.handItem = item; if (p.hand) { p.model.userData.arms[1].remove(p.hand); p.hand = null; } const m = item === 2 ? makeRod() : item === 3 ? makeShovel() : item === 6 ? makeNet() : null; if (m) { m.position.set(0, -.4, .05); p.model.userData.arms[1].add(m); p.hand = m; } }
 const note = (name) => { G.journal[name] = (G.journal[name] || 0) + 1; localStorage.setItem('bca_journal', JSON.stringify(G.journal)); };
 
 // ---------- actions ----------
 const walkable = c => c === 0 || c === 3 || c === 5;
 function nearEnt() { const me = G.me; let best = null, bd = 2.8; for (const e of G.ents.values()) { if (e.holder || e.type === 'ball') continue; const d = hyp(e.x - me.x, e.z - me.z); if (d < bd) { bd = d; best = e; } } return best; }
 function nearSpot() { const me = G.me; let best = null, bd = 2.2; for (const s of W.sitSpots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < bd && !s.taken) { bd = d; best = s; } } return best; }
+function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
+function doSpot(s) {
+  const me = G.me, list = TREATS[s.k];
+  if (list) { if (G.t < (s.next || 0)) return G.toast('Come back in a little while for another one.'); s.next = G.t + 25; const it = list[Math.floor(Math.random() * list.length)]; G.toast(s.k === 'sticker' || s.k === 'lolly' ? `You got a ${it} at ${s.n || 'the shop'}!` : `You got a ${it} at ${s.n || 'the shop'}. Yum!`); note(it); G.sfx('win'); me.emote = { anim: 7, until: G.t + 1.5 }; return; }
+  switch (s.k) {
+    case 'bell': G.sfx('bell'); bubble(me, '🔔'); G.toast('Ding dong!'); break;
+    case 'horn': G.sfx('horn'); bubble(me, '🚒'); G.toast('Honk honk! The firefighters wave back.'); me.emote = { anim: 6, until: G.t + 1.5 }; break;
+    case 'bus': G.sfx('horn'); bubble(me, '🚌'); G.toast('Beep beep! All aboard.'); break;
+    case 'wash': for (let i = 0; i < 5; i++) { me.h += 1.26; blow(me); } G.toast('Squeaky clean!'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
+    case 'air': me.boost = G.t + 60; G.sfx('pop'); G.toast('Tires pumped up! Your rides go faster for a minute.'); break;
+    case 'read': G.toast('Long ago, trains came by here carrying pink granite to build the Texas State Capitol.'); note('History Marker'); break;
+    case 'hoop': case 'disc': if (!shot || shot.t > 1.3) throwAt(s); break;
+    case 'slide': me.slide = { s, t: 0 }; me.sit = null; G.sfx('jump'); break;
+  }
+}
+function throwAt(s) {
+  const me = G.me, d = hyp(s.tx - me.x, s.tz - me.z); me.h = Math.atan2(s.tx - me.x, s.tz - me.z); me.emote = { anim: 7, until: G.t + .7 };
+  const hit = Math.random() < (s.k === 'hoop' ? .55 : clamp(1.05 - d * .08, .25, .9)), off = hit ? 0 : .5 + Math.random() * .6, a = Math.random() * 6.28;
+  if (shot) scene.remove(shot.m);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshLambertMaterial({ color: s.k === 'hoop' ? 0xff8a2c : 0xffd23f })); if (s.k === 'disc') m.scale.set(1, .22, 1); scene.add(m);
+  shot = { m, s, t: 0, hit, from: [me.x, me.y + 1.7, me.z], to: [s.tx + Math.cos(a) * off, s.ty, s.tz + Math.sin(a) * off], arc: s.k === 'hoop' ? 2.2 : .9 + d * .05, dur: s.k === 'hoop' ? .9 : .5 + d * .07 }; G.sfx('kick');
+}
+function updateShot(dt) {
+  if (!shot) return; const q = shot, was = q.t; q.t += dt / q.dur; const t = Math.min(1, q.t);
+  if (q.t <= 1.6) q.m.position.set(q.from[0] + (q.to[0] - q.from[0]) * t, q.t > 1 ? Math.max(.2, q.to[1] - (q.t - 1) * 4) : q.from[1] + (q.to[1] - q.from[1]) * t + q.arc * 4 * t * (1 - t), q.from[2] + (q.to[2] - q.from[2]) * t);
+  if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
+  if (q.t > 2.4) { scene.remove(q.m); q.m.geometry.dispose(); shot = null; }
+}
+function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { anim: 6, until: G.t + 1 }; me.then = () => { if (Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
+function birds() { const me = G.me; me.busy = 1.4; bubble(me, '🔭'); me.then = () => { const wet = !!nearest(me.x, me.z, c => c === 2, 40) && Math.random() < .6, list = wet ? WATERBIRDS : BIRDS, i = Math.floor(Math.random() * Math.random() * list.length); if (Math.random() < .75) { G.toast(`You spotted a ${list[i]}!`); note(list[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 5, d: wet ? 100 + i : i }); } else G.toast('Nothing yet. Keep looking, or try near the water.'); }; }
+// the passport: walking up to a real place for the first time adds it to the scrapbook
+function found(n) { const k = '📍 ' + n; if (!n || G.journal[k] || !W.placeNames.has(n)) return; note(k); G.toast(`New place found: ${n}! (${Object.keys(G.journal).filter(v => v.startsWith('📍')).length} of ${W.placeNames.size})`); G.sfx('win'); }
+function lookAround() { const me = G.me; for (const l of W.labels) { const r = l.k === 'building' ? 60 : 75; if (Math.abs(l.x - me.x) < r && Math.abs(l.z - me.z) < r) found(l.n); } found(parkAt(me.x, me.z)); }
 export function currentAction() {
   const me = G.me;
-  if (me.veh) return { label: 'Hop off', fn: dismount };
+  if (me.slide) return { label: 'Wheee!', fn: () => {} };
+  if (me.veh) { const s = nearAct(); if (s && (s.k === 'wash' || s.k === 'air')) return { label: SPOT[s.k], fn: () => doSpot(s) }; return { label: 'Hop off', fn: dismount }; }
   if (me.sit) return { label: 'Stand up', fn: () => { me.sit = null; } };
   if (me.fish) return me.fish.state === 'bite' ? { label: 'Reel in!', hot: true, fn: reel } : { label: 'Stop fishing', fn: stopFishing };
   const e = nearEnt(); if (e) return { label: VEH[e.type].label, fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; } };
+  const act = nearAct(); if (act && !(act.k === 'disc' && me.item > 1)) return { label: SPOT[act.k], fn: () => doSpot(act) };
+  if (me.item === 6) return { label: 'Catch a bug', fn: bugs };
+  if (me.item === 7) return { label: 'Look for birds', fn: birds };
   if (me.item === 2) { const w = nearest(me.x + Math.sin(me.h) * 4, me.z + Math.cos(me.h) * 4, c => c === 2, 7); if (w) return { label: 'Cast line', fn: () => cast(w) }; return { label: 'Find water', fn: () => G.toast('Walk up to the lake or creek to fish.') }; }
   if (me.item === 3) return { label: 'Dig', fn: dig };
   if (me.item === 4) return { label: 'Feed ducks', fn: feed };
@@ -106,7 +150,7 @@ export function onNet(m) {
     case 'out': { const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
     case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
-    case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); break; }
+    case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
     case 'deny': if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
@@ -122,13 +166,21 @@ function canGo(x, z) {
   if (x < B[0] + 4 || x > B[2] - 4 || z < B[1] + 4 || z > B[3] - 4) return false;
   const c = cell(x, z), v = G.me.veh; if (v) return VEH[v.type].water ? c === 2 : c !== 1 && c !== 2; return c !== 1;
 }
+function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed)] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
+  if (me.slide) {                                             // climb the ladder, then whoosh down
+    const q = me.slide, s = q.s; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / 1.1, 0, 1);
+    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = 1.95 * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = 1.95 - 1.75 * dn; me.anim = 3; }
+    me.h = Math.atan2(s.bx - s.ax, s.bz - s.az); me.speed = q.t < .9 ? 3 : 0; me.vy = 0; inp.jump = false;
+    if (q.t > 2.05) { me.slide = null; G.toast('Wheee!'); note('Slide Ride'); G.sfx('win'); }
+    me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed); share(dt); return;
+  }
   if (me.sit) { if (mag > .45 || inp.jump) { me.sit = null; } else mag = 0; }
   if (me.fish && mag > .3) stopFishing();
-  if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); }
+  if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
   const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
-  const top = spec ? spec.speed : swimming ? SWIM : FOOT;
+  const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? SWIM : FOOT;
   me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
   if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
   const sx = Math.sin(me.h) * me.speed * dt, sz = Math.cos(me.h) * me.speed * dt, pad = .45;
@@ -147,7 +199,7 @@ function updateMe(dt) {
   // kick balls
   for (const b of balls) { const d = hyp(b.x - me.x, b.z - me.z); if (d < .85 && me.speed > 1 && !b.cool) { const s = Math.max(7, me.speed * 1.7); b.vx = Math.sin(me.h) * s; b.vz = Math.cos(me.h) * s; b.bvy = 3.2; b.cool = .3; G.sfx('kick'); G.net && G.net.send({ t: 'ball', id: b.id, x: b.x, z: b.z, vx: b.vx, vz: b.vz }); } }
   // share my state 10x a second
-  sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed)] }); }
+  share(dt);
 }
 function updateOthers(dt) {
   const k = 1 - Math.exp(-dt * 10);
@@ -197,4 +249,4 @@ function updateAmbient(dt) {
   let n = 0; for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.life -= dt; if (b.life <= 0) { bubbles.splice(i, 1); continue; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vx *= .98; b.vz *= .98; if (n < 60) { _d.position.set(b.x, b.y, b.z); _d.scale.setScalar(b.r); _d.updateMatrix(); bubbleMesh.setMatrixAt(n++, _d.matrix); } }
   bubbleMesh.count = n; bubbleMesh.instanceMatrix.needsUpdate = true;
 }
-export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateKites(dt); updateAmbient(dt); }
+export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateKites(dt); updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; lookAround(); } }

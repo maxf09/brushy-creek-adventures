@@ -84,10 +84,11 @@ A maintainer reads the change and plays it. You may get questions or requests; p
 
 | You want to… | Look in |
 |---|---|
-| Add a phrase or emote, a backpack item, a fish, something to dig up | `client/js/game.js` (the lists at the top) |
+| Add a phrase or emote, a backpack item, a fish, a bug, a bird, a treat, something to dig up | `client/js/game.js` (the lists at the top) |
 | Add a word for the ready-made names ("Sunny Otter"), or a word the name filter should block | `client/js/names.js` |
 | Add a hat, hair or shirt colour, a vehicle, an animal | `client/js/models.js` |
 | Change how streets, houses, trees or park equipment look | `client/js/world.js` |
+| Change how stores, schools and other real places look, or what you can do at their doors | `client/js/places.js` (looks), `client/js/game.js` (what the button does) |
 | Change the lobby, buttons, menus or map screen | `client/index.html`, `client/style.css`, `client/js/main.js` |
 | Change what is shared between online players | `server/server.js` and `client/js/net.js` |
 | Fix something wrong on the map (a missing trail, park or bench) | Fix it on [OpenStreetMap](https://www.openstreetmap.org), then rebuild the map with `tools/` |
