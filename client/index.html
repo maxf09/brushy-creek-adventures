@@ -79,7 +79,13 @@
 </dialog>
 <div id="codePanel" class="overlay" hidden><div class="card center"><h2>Who is here</h2><p id="whoMsg" class="muted"></p><div id="who" class="chips"></div><button class="primary" data-close>Close</button></div></div>
 <div id="mapPanel" class="overlay" hidden><div class="card wide"><div class="maprow"><canvas id="bigMap" width="1200" height="776"></canvas><div class="side"><h2>Go to a place</h2><div id="places" class="list"></div><h2>Go to a friend</h2><div id="friendList" class="list"></div></div></div><button class="primary" data-close>Close map</button></div></div>
-<div id="settings" class="overlay" hidden><div class="card center"><h2>Settings</h2><div class="row"><span>Graphics</span><div id="qual" class="seg grow"></div></div><div class="row"><span>Sound</span><div id="snd" class="seg grow"></div></div><button id="unstuck" class="blue">I'm stuck – take me to the lake</button><button id="leave" class="plain">Leave this world</button><button class="primary" data-close>Done</button></div></div>
+<div id="settings" class="overlay" hidden><div class="card center"><h2>Settings</h2>
+  <div class="row"><span>Graphics</span><div id="qual" class="seg grow"></div></div>
+  <div class="row"><span>Sky</span><div id="skyMode" class="seg grow" role="group" aria-label="Outdoor sky">
+    <button data-sky="day">Day</button><button data-sky="sunset">Sunset</button>
+  </div></div>
+  <div class="row"><span>Sound</span><div id="snd" class="seg grow"></div></div>
+  <button id="unstuck" class="blue">I'm stuck – take me to the lake</button><button id="leave" class="plain">Leave this world</button><button class="primary" data-close>Done</button></div></div>
 <script src="config.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -7,6 +7,7 @@ import { PLACES } from './destinations.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
+import { initEvening } from './evening.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
 import { initTreasures } from './treasures.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
@@ -27,10 +28,11 @@ const camera = new THREE.PerspectiveCamera(50, 1, 1, 3200);
 const sunDir = new THREE.Vector3(0.45, 0.78, 0.43).normalize();
 const sun = new THREE.DirectionalLight(0xfff3dc, 2.5);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xe2f2ff, 0xc0dfa8, 1.35));
+const ambient = new THREE.HemisphereLight(0xe2f2ff, 0xc0dfa8, 1.35);
+scene.add(sun, sun.target, ambient);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uT: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `varying vec3 vDir; uniform float uT;
+  fragmentShader: `varying vec3 vDir; uniform float uT; uniform vec3 uSunset;
     float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
     float fb(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a*n2(p); p = p*2.03 + 7.; a *= .5; } return s; }
@@ -38,11 +40,24 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.Sha
       vec3 col = mix(vec3(0.80, 0.92, 1.0), vec3(0.25, 0.60, 0.98), pow(h, 0.55));
       vec2 uv = d.xz / (d.y + 0.18) * 0.8 + uT * 0.003;
       float c = smoothstep(0.60, 0.64, fb(uv)) * smoothstep(0.02, 0.16, d.y);
-      col = mix(col, mix(vec3(1.0), vec3(0.86, 0.92, 1.0), smoothstep(0.64, 0.80, fb(uv + vec2(0.05, 0.08)))), c);
+      float shade = smoothstep(0.64, 0.80, fb(uv + vec2(0.05, 0.08)));
+      if (uSunset.y > 0.) {
+        float r = length(d - uSunset);
+        col = mix(vec3(1., .48, .23), vec3(.93, .19, .32), smoothstep(.0, .09, h));
+        col = mix(col, vec3(.31, .16, .59), smoothstep(.06, .17, h));
+        col = mix(col, vec3(.055, .065, .26), smoothstep(.17, .68, h));
+        col = mix(col, mix(vec3(1., .59, .36), vec3(.55, .23, .50), shade), c);
+        col += vec3(.55, .34, .02) * (1. - smoothstep(.0, .25, r));
+        col = mix(col, vec3(1., .98, .58), 1. - smoothstep(.023, .025, r));
+      } else {
+        col = mix(col, mix(vec3(1.0), vec3(0.86, 0.92, 1.0), shade), c);
+      }
       gl_FragColor = vec4(col, 1.0);
 #include <colorspace_fragment>
     }` }));
 scene.add(sky);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let updateEvening;
 
 // ---------- graphics quality ----------
 const QUALITY = { low: { pr: 1, shadow: 0, radius: 1, tufts: 0, label: 'Fast' }, medium: { pr: 1.5, shadow: 1024, radius: 2, tufts: 2500, label: 'Balanced' }, high: { pr: 2, shadow: 2048, radius: 2, tufts: 6000, label: 'Pretty' } };
@@ -176,6 +191,22 @@ $('packBtn').onclick = () => {
 };
 for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement('button'); b.textContent = q.label; b.dataset.q = n; b.onclick = () => { qManual = true; store('bca_quality', n); applyQuality(n); }; $('qual').append(b); }
 for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }
+// Keep game shortcuts (especially Space to jump) out of the settings buttons.
+$('settings').addEventListener('keydown', event => event.stopPropagation());
+let sunsetOn = store('bca_sunset') === true;
+function selectSky(enabled) {
+  sunsetOn = enabled;
+  for (const button of $('skyMode').children) {
+    const selected = (button.dataset.sky === 'sunset') === enabled;
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+}
+for (const button of $('skyMode').children) button.onclick = () => {
+  selectSky(button.dataset.sky === 'sunset');
+  store('bca_sunset', sunsetOn);
+};
+selectSky(sunsetOn);
 $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hidden = true; };
 $('leave').onclick = () => location.reload();
 // tap the big map to drop a pin, then "Go to my pin" takes you there
@@ -347,6 +378,7 @@ function loop() {
       ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;
     camera.lookAt(me.x, me.y + (dv ? .6 : target), me.z); }
   updateDive(G.t, me, camera);
+  updateEvening(sunsetOn, me, reducedMotion.matches ? 0 : G.t, renderer.getPixelRatio());
   showGearTag();
   // Like the wall itself, the doorway sign is visible only from inside.
   if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
@@ -369,6 +401,7 @@ function loop() {
     $('loadmsg').textContent = 'Teaching the cabs the streets…'; await new Promise(r => setTimeout(r, 30)); prepRoutes(W.M);
     initGame(scene); initDive(scene, sky); initIndoor(scene, sky); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
     $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
+    updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
     initCab({ W, places: PLACES, getPin: () => pin });
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld };
     renderer.setAnimationLoop(loop);

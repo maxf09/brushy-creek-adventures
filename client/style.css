@@ -11,6 +11,12 @@ h1 { margin: 0 0 4px; font-size: 26px; color: #1f5a2a; } h2 { margin: 10px 0 8px
 .card.center { text-align: center; align-items: stretch; } .card.wide { width: min(1100px, 96vw); }
 .row { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; } .row > span:first-child { width: 62px; flex: none; color: #5a6456; } .grow { flex: 1; min-width: 0; }
 .row.join > span:first-child { width: auto; flex: 1; }
+/* Keep the last action within reach on short landscape phones. */
+@media (max-height: 370px) {
+  #settings .card { gap: 4px; padding-block: 8px; }
+  #settings h2 { margin: 0; }
+  #settings .card > button { padding-block: 10px; }
+}
 .namebox { display: flex; gap: 8px; }
 input { font: inherit; font-weight: 700; width: 100%; padding: 11px 14px; border-radius: 14px; border: 3px solid #e4dfd0; background: #fff; color: #26331f; outline: none; user-select: text; -webkit-user-select: text; }
 input:focus { border-color: #3fa7f0; } #codeIn { width: 110px; text-align: center; letter-spacing: 4px; text-transform: uppercase; font-size: 20px; }
