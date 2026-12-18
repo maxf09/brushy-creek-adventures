@@ -17,6 +17,7 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
 </script>
+<link rel="stylesheet" href="patches.css">
 </head>
 <body>
 <div id="vig"></div>
@@ -159,6 +160,7 @@
 <dialog id="treasures" aria-labelledby="treasureTitle">
   <div class="packHead"><h2 id="treasureTitle">Treasure pocket</h2><button id="backToPack" aria-label="Back to backpack">✕</button></div>
   <p id="treasureCount"></p>
+  <button id="makePatches" aria-haspopup="dialog"><span id="pocketPatch"></span>Make patches<span id="patchReady"></span></button>
   <div class="pocketBody">
     <div id="charms"></div>
     <div class="clue">
@@ -200,6 +202,24 @@
   <div class="birdNotes">
     <p id="birdTip" role="status"></p>
     <button id="birdAction"></button>
+  </div>
+</dialog>
+<dialog id="patchBook" aria-labelledby="patchTitle" aria-describedby="patchIntro">
+  <div class="packHead">
+    <h2 id="patchTitle">Trail patches</h2>
+    <button id="closePatches" aria-label="Back to treasures">✕</button>
+  </div>
+  <p id="patchIntro">Choose a pattern. You keep both pins!</p>
+  <div class="patchBench">
+    <div id="patchPatterns" role="group" aria-label="Patch patterns"></div>
+    <div class="patchPaper">
+      <div id="patchPins" role="group" aria-label="Pins for this pattern">
+        <button></button><span aria-hidden="true">+</span><button></button>
+      </div>
+      <div id="patchPreview" hidden></div>
+      <p id="patchHint" role="status"></p>
+      <button id="stitchPatch"></button>
+    </div>
   </div>
 </dialog>
 <div id="codePanel" class="overlay" hidden><div class="card center"><h2>Who is here</h2><p id="whoMsg" class="muted"></p><div id="who" class="chips"></div><button class="primary" data-close>Close</button></div></div>
