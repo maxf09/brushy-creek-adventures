@@ -986,11 +986,14 @@ function autoStep(dt) {
     if (G.onHop) G.onHop(a, jump, () => { a.wait = false; }); else { jump(); a.wait = false; } }
   if (left < .15) { me.auto = null; G.sfx('win'); const t = THINGS.cab.list[0]; ticked(t[0], `You have arrived at ${a.name}. ${t[3]}`); G.onArrive && G.onArrive(a.name); }
 }
-// scenic = drive every metre of a far trip instead of skipping the middle
-export function cabGo(x, z, name, scenic) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; }
-  const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 0, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; freeEnd(me.auto, me.veh); return true; }
+// The cab always drives the whole way at its usual speed. Teleporting ahead is the rider's own choice: see cabTeleport.
+export function cabGo(x, z, name) { const me = G.me; if (!me.veh || me.veh.type !== 'cab') return false; const r = route(W.M, me.x, me.z, x, z); if (!r || r.L < 8) { G.toast(r ? 'You are already there!' : 'The cab cannot find a road to there.'); return false; }
+  me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 0, top: 23, name, hop: null, wait: false }; freeEnd(me.auto, me.veh); return true; }
+// the rider asked to teleport: the screen shows the route and the cab comes back near the end of it
+export const TELEPORT_MIN = 450;
+export function cabTeleport() { const a = G.me.auto; if (!a || a.wait || a.hop || a.L - a.d < TELEPORT_MIN) return false; a.hop = [a.d - 1, a.L - 320]; return true; }
 export function cabStop() { G.me.auto = null; }
-export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop } : null; }
+export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop, wait: a.wait } : null; }
 export function cabLeave() { if (G.me.ride) alight(); else if (G.me.veh && G.me.veh.type === 'cab') dismount(); }
 export function thing(kind, i) { doThing({ kind, i, t: THINGS[kind].list[i] }); }      // for indoor.js: tick one thing off by hand
 export function cabThing(i) { const t = THINGS.cab.list[i]; bubble(G.me, t[1]); return ticked(t[0], t[3], true); }
