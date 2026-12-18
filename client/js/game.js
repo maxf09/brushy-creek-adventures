@@ -104,6 +104,7 @@ function doThing(q, quiet) {
   const me = G.me, [label, icon, anim, msg, fx] = q.t; thingIx[q.kind] = q.i + 1; bubble(me, icon);
   if (anim && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
   const first = ticked(label, msg, quiet); G.sfx(fx === 'bell' || fx === 'horn' || fx === 'plop' ? fx : first ? 'win' : 'blip');
+  if (fx === 'sunfish') me.sunfish = true;
   if (fx === 'splash' || fx === 'bubbles') for (let i = 0; i < 3; i++) { me.h += 2.1; blow(me); }
   G.net && G.net.send({ t: 'fx', k: 7, d: ALL.findIndex(a => a.t === q.t) });
 }
@@ -393,6 +394,7 @@ function updateMe(dt) {
   if (me.fish && mag > .3) stopFishing();
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
   const spec = me.veh ? VEH[me.veh.type] : null, c0 = cell(me.x, me.z), swimming = !me.veh && c0 === 2;
+  if (!swimming || !me.dive) me.sunfish = false;
   if (!swimming) { me.dive = false; me.depth = 0; } else me.depth += ((me.dive ? 2.75 : 0) - me.depth) * Math.min(1, dt * 1.7);      // how far under the water you are
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }
   const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? (me.dive ? 3.4 : SWIM) : FOOT;
