@@ -192,7 +192,10 @@ $('packBtn').onclick = () => {
 for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement('button'); b.textContent = q.label; b.dataset.q = n; b.onclick = () => { qManual = true; store('bca_quality', n); applyQuality(n); }; $('qual').append(b); }
 for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }
 // Keep game shortcuts (especially Space to jump) out of the settings buttons.
-$('settings').addEventListener('keydown', event => event.stopPropagation());
+$('settings').addEventListener('keydown', event => {
+  // Done can still have focus for a frame after the panel closes.
+  if (!event.currentTarget.hidden) event.stopPropagation();
+});
 let sunsetOn = store('bca_sunset') === true;
 function selectSky(enabled) {
   sunsetOn = enabled;
