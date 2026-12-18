@@ -65,6 +65,7 @@ function wheel(parent, radius, width, x, z, open = false) {
   return m;
 }
 
+const crankRadius = .145;
 function bike(g, color, key) {
   const u = g.userData;
   u.wheels = sides.map(s => wheel(g, .36, .1, 0, s * .56, true));
@@ -86,11 +87,18 @@ function bike(g, color, key) {
   u.crank = part(g, 'crank', a => {
     tube(a, metal, .04, -.1, 0, 0, .1, 0, 0);
     for (const s of sides) {
-      tube(a, ink, .026, s * .1, 0, 0, s * .1, s * .126, 0);
-      block(a, gold, s * .16, s * .126, 0, .13, .05, .09);
+      tube(a, ink, .026, s * .1, 0, 0, s * .1, s * crankRadius, 0);
     }
   });
   u.crank.position.set(0, .42, .02);
+  u.pedals = sides.map(s => {
+    const pedal = part(u.crank, 'pedal', a => {
+      block(a, gold, 0, 0, 0, .145, .05, .18);
+      block(a, ink, 0, 0, 0, .15, .018, .12);
+    });
+    pedal.position.set(s * .16, s * crankRadius, 0);
+    return pedal;
+  });
 }
 
 function deck(g, color, key, scooter) {
@@ -237,10 +245,10 @@ function reach(arm, x, y, z) {
   arm.quaternion.setFromUnitVectors(down, target.normalize());
 }
 
-// Solve a bent knee between each hip and pedal. Keep the ordinary walking
-// legs intact so that changing rides does not change the character model.
+// The original legs are single rigid pieces. Bike and scooter share a pair
+// of hinged legs, leaving the walking rig untouched when the rider gets off.
 const trouser = new THREE.CapsuleGeometry(.086, .256, 4, 8);
-function cyclingLegs(u) {
+function ridingLegs(u) {
   const legs = new THREE.Group();
   for (const leg of u.legs) {
     for (let i = 0; i < 2; i++) legs.add(new THREE.Mesh(trouser, leg.children[0].material));
@@ -250,22 +258,62 @@ function cyclingLegs(u) {
   return legs;
 }
 
-function pedal(u, angle) {
-  u.cycling ??= cyclingLegs(u);
-  u.cycling.visible = true;
+const ankle = new THREE.Vector3(), knee = new THREE.Vector3();
+function segment(mesh, a, b) {
+  mesh.position.lerpVectors(a, b, .5);
+  mesh.quaternion.setFromUnitVectors(down, target.subVectors(b, a).normalize());
+}
+
+// Aim the knee forward from the midpoint of the hip and ankle. Each shoe
+// has its own pitch, independent of the shin, so a planted sole stays flat.
+function placeFoot(u, i, x, y, z, pitch = 0) {
+  const parts = u.rideLegs.children, hip = u.legs[i].position;
+  const shoe = parts[3 * i + 2];
+  shoe.position.set(x, y, z);
+  shoe.rotation.x = pitch;
+  ankle.set(x, y, z - .025);
+  const dy = ankle.y - hip.y, dz = ankle.z - hip.z;
+  const bend = Math.sqrt(Math.max(0, .3 ** 2 - hip.distanceToSquared(ankle) / 4));
+  knee.lerpVectors(hip, ankle, .5);
+  const k = bend / (Math.hypot(dy, dz) || 1);
+  knee.y += dz * k;
+  knee.z -= dy * k;
+  segment(parts[3 * i], hip, knee);
+  segment(parts[3 * i + 1], knee, ankle);
+}
+
+function pedal(u, ride, angle) {
+  ride.crank.rotation.x = angle;
   for (let i = 0; i < 2; i++) {
-    const leg = u.legs[i], s = leg.position.x < 0 ? -1 : 1;
-    leg.visible = false;
-    const dy = -.36 + s * .126 * Math.cos(angle), dz = .156 + s * .126 * Math.sin(angle);
-    const d = Math.hypot(dy, dz), bend = Math.sqrt(Math.max(0, .299 ** 2 - d * d / 4)) / d;
-    const ky = dy / 2 + dz * bend, kz = dz / 2 - dy * bend;
-    const parts = u.cycling.children, thigh = parts[i * 3], shin = parts[i * 3 + 1], shoe = parts[i * 3 + 2];
-    thigh.position.set(s * .143, .52 + ky / 2, kz / 2);
-    thigh.rotation.x = Math.atan2(-kz, -ky);
-    shin.position.set(s * .148, .52 + (dy + ky) / 2, (dz + kz) / 2);
-    shin.rotation.x = Math.atan2(kz - dz, ky - dy);
-    shoe.position.set(s * .16, .52 + dy, dz + .025);
+    // Counter-rotate the platform and put the sole on its top face.
+    const pedal = ride.pedals[i];
+    pedal.rotation.x = -angle;
+    target.copy(pedal.position).applyQuaternion(ride.crank.quaternion)
+      .add(ride.crank.position).add(ride.rest).sub(u.inner.position);
+    placeFoot(u, i, target.x, target.y + .025 + .078, target.z + .025);
   }
+}
+
+// One push per 5.4 metres. On contact the shoe travels back exactly as
+// far as the deck travels forward. It then lifts, coasts and swings back.
+function scoot(u, ride, moving, airtime, reduced) {
+  const { smoothstep } = THREE.MathUtils;
+  const d = ride.distance % 5.4;
+  const lift = smoothstep(d, .52, 1.35);
+  const recover = smoothstep(d, 2.85, 4.96);
+  const up = lift - smoothstep(d, 4.25, 5.4);
+  const stride = (reduced ? 0 : moving) * (1 - airtime);
+  const coast = reduced ? moving * (1 - airtime) : 0;
+  const sweep = .23 - Math.min(d, .52) - .22 * lift + .74 * recover;
+  const height = .078 + .26 * up * stride + .215 * coast + .39 * airtime;
+  const z = THREE.MathUtils.lerp(-.12, sweep, stride) - .13 * coast - .18 * airtime;
+  const body = u.inner;
+  body.position.set(0, -.06 + .115 * (up * stride + coast) + .21 * airtime, -.014);
+  const base = ride.rest.y - body.position.y;
+  // The grip is .215 above the road. Shoe centres sit .078 above the sole.
+  placeFoot(u, 0, -.012, base + .293 + .18 * airtime, .12 - body.position.z);
+  placeFoot(u, 1, .34 - .328 * coast, base + height, z - body.position.z, .68 * (lift - recover) * stride);
+  for (const arm of u.arms) reach(arm, .25 * arm.userData.side, base + 1.12, .37 - body.position.z);
 }
 
 // Rotate the rider and frame about one shared pivot. Tricks are visual,
@@ -281,9 +329,11 @@ function pivotRide(g, body, axis, angle, y, z) {
 
 export function poseSmallRide(p, t, dt, reduced = calm?.matches) {
   const u = p.model.userData, body = u.inner, g = p.vehModel, type = p.vehType;
-  if (u.cycling?.visible && type !== 'bike') {
-    u.cycling.visible = false;
-    for (const leg of u.legs) leg.visible = true;
+  const hinged = !!g && (type === 'bike' || type === 'scooter');
+  if (hinged) u.rideLegs ??= ridingLegs(u);
+  if (u.rideLegs) {
+    u.rideLegs.visible = hinged;
+    for (const leg of u.legs) leg.visible = !hinged;
   }
   if (!g?.userData.smallRide) return;
   const r = g.userData;
@@ -303,20 +353,14 @@ export function poseSmallRide(p, t, dt, reduced = calm?.matches) {
   switch (type) {
     case 'bike': {
       body.position.set(0, .04, -.14);
-      const angle = r.distance * .98;
-      r.crank.rotation.x = angle;
-      pedal(u, angle);
+      pedal(u, r, r.distance * .98);
       for (const arm of u.arms) reach(arm, .25 * arm.userData.side, .92, .37);
       if (name === 'Ring the bell') reach(u.arms[0], -.25 + .11 * pulse, .92 + .05 * pulse, .37);
       if (name === 'Pop a wheelie') pivotRide(g, body, across, -(reduced ? .13 : .59) * pulse, .04, -.56);
       break;
     }
     case 'scooter': {
-      const kick = jump < 1 ? 0 : Math.max(0, Math.sin(1.15 * r.distance)) * moving;
-      body.position.set(0, .1 + .105 * airtime, -.01);
-      u.legs[0].rotation.set(-.18, 0, -.04);
-      u.legs[1].rotation.set(.25 + kick * .98 + airtime * .4, 0, .24);
-      for (const arm of u.arms) reach(arm, .25 * arm.userData.side, .9, .38);
+      scoot(u, r, moving, airtime, reduced);
       r.deck.rotation.y = name === 'Tailwhip' && !reduced ? tau * THREE.MathUtils.smoothstep(jump, .05, .96) : 0;
       break;
     }
