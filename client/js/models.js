@@ -294,12 +294,7 @@ export function makeDog(n = 0) {
   const tail = new THREE.Group(); tail.position.set(0, .52, -.34); add(cap(.035, .22), fur, 0, .1, -.08, tail).rotation.x = -.7; g.add(tail); u.tail = tail; add(tor(.17, .025), lam(0xe2392f), 0, .54, .3, g).rotation.x = 1.2;
   return g;
 }
-export function makeKite(n = 0) {
-  const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, 1.1); s.lineTo(.75, 0); s.lineTo(0, -1.4); s.lineTo(-.75, 0); s.closePath();
-  const m = new THREE.Mesh(geo('kite', () => new THREE.ShapeGeometry(s)), new THREE.MeshLambertMaterial({ color: VCOL[(n + 4) % VCOL.length], side: THREE.DoubleSide })); g.add(m);
-  for (let i = 1; i < 6; i++) { const t = new THREE.Mesh(geo('ktail', () => new THREE.PlaneGeometry(.35, .22)), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffd23f : 0x3fb8ff, side: THREE.DoubleSide })); t.position.set(Math.sin(i) * .15, -1.4 - i * .5, 0); g.add(t); }
-  return g;
-}
+export { makeKite } from './kite.js';
 
 export function makeRod() { const g = new THREE.Group(); add(cylg(.015, .03, 2.4, 6), lam(0x6b4423), 0, 1.2, 0, g); g.rotation.x = .9; return g; }
 
