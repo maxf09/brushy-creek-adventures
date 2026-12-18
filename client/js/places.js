@@ -41,7 +41,7 @@ export function kindOf(b) {
 
 // Runs once when the world loads: picks the front of every landmark and sets out its props and its "things to do".
 export function setupPlaces(M, env) {
-  const { cell, addProp, inBounds, clear, seeds, spots, sitSpots, doors } = env;
+  const { cell, addProp, inBounds, clear, seeds, spots, sitSpots, doors, covers } = env;
   const free = (x, z) => { const c = cell(x, z); return c !== 1 && c !== 2; };
   // buildings inside school grounds belong to that school; the biggest one is the main building
   for (const g of M.grounds || []) { const bb = bbox(g.p); let main = null;
@@ -68,7 +68,10 @@ export function setupPlaces(M, env) {
     const prop = (t, d, s, extra) => { const [x, z] = out(d, s); if (!free(x, z)) return null; const o = { t, x, z, r: E.face, ...extra }; addProp(o); return o; };
     const spot = (k, d, s, extra) => { const [x, z] = out(d, s); spots.push({ k, x, z, n: b.n || '', kind, ...extra }); };
     if (b.n) { const [x, z] = out(9, 0); doors.set(b.n, free(x, z) ? [x, z] : out(4, 0)); }
-    if (b.canopy) { spot('air', -Math.min(4, b.minD * .3), 0); continue; }
+    // roofs you can walk under: the camera must not climb through them (see coverAt in world.js)
+    const cover = (d, w, dep, y) => { const cx = E.x + nx * d, cz = E.z + nz * d, hw = w / 2 + .4, hd = dep / 2 + .4, q = [cx - tx * hw - nx * hd, cz - tz * hw - nz * hd, cx + tx * hw - nx * hd, cz + tz * hw - nz * hd, cx + tx * hw + nx * hd, cz + tz * hw + nz * hd, cx - tx * hw + nx * hd, cz - tz * hw + nz * hd]; covers.push({ p: q, b: bbox(q), y }); };
+    if (b.canopy) { covers.push({ p, b: bb, y: b.h - .8 }); spot('air', -Math.min(4, b.minD * .3), 0); continue; }
+    if (kind === 'market') cover(2.3, Math.min(L * .95, 34), 4.9, 3.8); else if (kind === 'school' && b.n) cover(2.6, 10.4, 5.8, 3.3); else if (kind === 'bank') cover(1.5, 9, 3.2, 3.1);
     if (kind === 'fire') { const o = prop('firetruck', 9, 0); if (o) spot('horn', 9, 2.6); else spot('horn', 3, 0); prop('flagpole', 5, -Math.min(L * .4, 9)); continue; }
     if (DOOR[kind]) spot(DOOR[kind], 2.6, 0);
     if (kind === 'market') { for (const s of [-1, 1]) { const o = prop('corral', 9, s * Math.min(L * .3, 14)); if (o) for (let i = 0; i < 2; i++) seeds.trolleys.push([o.x + tx * (2.2 + i * 3.4) * s, o.z + tz * (2.2 + i * 3.4) * s, E.face]); } for (const s of [-1, 1]) prop('bench', 1.4, s * 6.5, { r: E.face }); }

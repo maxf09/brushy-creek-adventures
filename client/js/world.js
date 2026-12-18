@@ -41,7 +41,7 @@ const DOORS = [0xd9534f, 0x3f7fbf, 0x4a9a5c, 0x8a5a3a, 0xf0a030, 0x7a5ac0, 0x2f6
 const CARS = [0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0, 0x5a6270];
 const GREENS = [0x4fb043, 0x62c04a, 0x3f9d3f, 0x77c956, 0x58b860], DARKS = [0x2f8f4f, 0x2a7d48, 0x3a9a5a];
 
-export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
+export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], covers: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
 const addProp = (o) => { const k = ckey(o.x, o.z); let a = W.props.get(k); if (!a) W.props.set(k, a = []); a.push(o); };
 
 export async function initWorld(scene, progress = () => {}) {
@@ -183,7 +183,7 @@ export async function initWorld(scene, progress = () => {}) {
   for (const pool of M.pools) if (pool.n) { const [x, z] = centroid(pool.p); W.seeds.balls.push([x + 6, z + 6, 2]); }
 
   // real places: stores, schools, fire stations… (see places.js)
-  setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors });
+  setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers });
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
     if (pr.t === 'hoop') W.spots.push({ k: 'hoop', x: pr.x + sn * 3.6, z: pr.z + cs * 3.6, tx: pr.x + sn * .95, tz: pr.z + cs * .95, ty: 2.8 });
@@ -226,6 +226,8 @@ export function whereAmI(x, z) {
   for (const o of W.namedParks) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n;
   return 'Brushy Creek';
 }
+// height of the walk-under roof above this spot (store walkways, school entrances, petrol stations), or 0
+export function coverAt(x, z) { for (const c of W.covers) if (x > c.b[0] && x < c.b[2] && z > c.b[1] && z < c.b[3] && pip(c.p, x, z)) return c.y; return 0; }
 export function parkAt(x, z) { for (const o of W.namedParks) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n; return ''; }
 export function nearest(x, z, want, maxR = 10) {            // nearest cell matching want(code)
   for (let r = 0; r <= maxR; r += CS) for (let a = 0; a < 6.28; a += Math.max(.2, CS / (r || 1))) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (want(cell(px, pz))) return [px, pz]; if (!r) break; }
