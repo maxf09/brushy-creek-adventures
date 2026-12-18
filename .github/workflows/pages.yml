@@ -20,6 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Browsers keep game files for a while. Adding this build's id to every file address
+      # makes each update arrive whole, instead of a mix of old and new files.
+      - name: Stamp file addresses with this build
+        run: |
+          V=${GITHUB_SHA::8}
+          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#g; s#data/map\.json#data/map.json?v=$V#" client/js/*.js
+          sed -i -E "s#href=\"style\.css\"#href=\"style.css?v=$V\"#; s#src=\"config\.js\"#src=\"config.js?v=$V\"#; s#src=\"js/main\.js\"#src=\"js/main.js?v=$V\"#" client/index.html
+          grep -c "?v=$V" client/index.html client/js/*.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client
