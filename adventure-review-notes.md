@@ -2,7 +2,7 @@
 
 18 December 2026 · Review of main at `35287de`
 
-The newest author changes already include free play in eleven sport settings, treasure pins and patches, building for Pip, bird quizzes, sunset, and the improved movement and toys. This round proposes five independently reviewable changes to build on those mechanics.
+The newest author changes already include free play in many sport settings, treasure pins and patches, building for Pip, bird quizzes, sunset, and the improved movement and toys. This round proposes five independently reviewable changes to build on those mechanics.
 
 ## Design references
 
