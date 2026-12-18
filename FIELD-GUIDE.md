@@ -50,7 +50,7 @@ In **Settings → Sky**, select **Sunset**. Day remains the default. The sun, sh
 
 Run `npm ci`, `node --test` and `npm start` from the checkout. Use two browser profiles for multiplayer so they have separate local storage.
 
-- The combined build passed 18 Node tests. The browser checks used WebKit and Chrome with simulated mobile sizes and a local multiplayer server.
+- The combined build passed 19 Node tests. The browser checks used WebKit and Chrome with simulated mobile sizes and a local multiplayer server.
 - Touch input completed the route, including a run at sunset with a quiz break. The map pin and passenger tests covered moving to a destination, leaving a ride from the map and returning to the lake.
 - The new features add no package dependencies, tracking, external services, chat, player-supplied text or networking protocol. Each uses local game data. The existing public multiplayer environment still needs parental judgment. These checks cover the changes and do not certify the whole service.
 - A physical iPhone test and a supervised playtest with children remain open. Ask the child to find one chest without coaching, notice what they try after a wrong answer and see whether they can return to Day. Try both orientations and interrupt a thumb-stick drag.
