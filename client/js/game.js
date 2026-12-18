@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
 import { THINGS, TOOLS, ALL, TOTAL, thingsDone as countThings } from './things.js';
+import { removeDrawing, removeKite, removeThrow } from './effects.js';
 import { route } from './roads.js';
 import { destinationCode, destinationName } from './destinations.js';
 import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck, makeDog, makeKite, makeRod, makeShovel, makeNet } from './models.js';
@@ -118,7 +119,8 @@ function emojiMark(icon, flat) {                              // chalk drawings 
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const x = me.x + Math.sin(me.h) * 1.2, z = me.z + Math.cos(me.h) * 1.2, y = cell(x, z) === 3 ? .22 : .05; let m;
   if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: .9 })); m.rotation.set(-Math.PI / 2, 0, -me.h); m.position.set(x, y + .03, z); }
   else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })); m.scale.setScalar(.8); m.position.set(x, y + .4, z); }
-  scene.add(m); marks.push(m); if (marks.length > 40) { const o = marks.shift(); scene.remove(o); o.material.map.dispose(); o.material.dispose(); if (o.geometry) o.geometry.dispose(); }
+  scene.add(m); marks.push(m);
+  if (marks.length > 40) removeDrawing(marks.shift());
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function useTool(i) {
@@ -152,7 +154,7 @@ function doSpot(s) {
 function throwAt(s) {
   const me = G.me, d = hyp(s.tx - me.x, s.tz - me.z); me.h = Math.atan2(s.tx - me.x, s.tz - me.z); me.emote = { anim: 7, until: G.t + .7 };
   const hit = s.k === 'plane' || Math.random() < (s.k === 'hoop' ? .55 : clamp(1.05 - d * .08, .25, .9)), off = hit ? 0 : .5 + Math.random() * .6, a = Math.random() * 6.28;
-  if (shot) scene.remove(shot.m);
+  if (shot) removeThrow(shot.m);
   const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshLambertMaterial({ color: s.k === 'hoop' ? 0xff8a2c : s.k === 'plane' ? 0xffffff : 0xffd23f })); if (s.k === 'disc') m.scale.set(1, .22, 1); if (s.k === 'plane') { m.scale.set(.5, .12, 1.4); m.rotation.y = me.h; } scene.add(m);
   shot = { m, s, t: 0, hit, from: [me.x, me.y + 1.7, me.z], to: [s.tx + Math.cos(a) * off, s.ty, s.tz + Math.sin(a) * off], arc: s.k === 'hoop' ? 2.2 : s.k === 'plane' ? 1.2 : .9 + d * .05, dur: s.k === 'hoop' ? .9 : s.k === 'plane' ? 1.6 : .5 + d * .07 }; G.sfx('kick');
 }
@@ -161,7 +163,7 @@ function updateShot(dt) {
   if (q.t <= 1.6) q.m.position.set(q.from[0] + (q.to[0] - q.from[0]) * t, q.t > 1 ? Math.max(.2, q.to[1] - (q.t - 1) * 4) : q.from[1] + (q.to[1] - q.from[1]) * t + q.arc * 4 * t * (1 - t), q.from[2] + (q.to[2] - q.from[2]) * t);
   if (was < 1 && q.t >= 1 && q.s.k === 'plane') { ticked(TOOLS[6], `Your plane flew ${Math.round(q.s.d)} metres!`); G.sfx('blip'); }
   else if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
-  if (q.t > 2.4) { scene.remove(q.m); q.m.geometry.dispose(); shot = null; }
+  if (q.t > 2.4) { removeThrow(q.m); shot = null; }
 }
 function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { anim: 6, until: G.t + 1 }; me.then = () => { if (firstTry('bug') || Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
 function birds() {
@@ -221,7 +223,7 @@ function dismount(silent) {
 }
 export function emote(k) { const me = G.me, e = EMOTES[k]; if (!e) return; showEmote(me, k); G.net && G.net.send({ t: 'e', k }); }
 function showEmote(p, k) { const e = EMOTES[k]; if (!e) return; if (e.anim) p.emote = { anim: e.anim, until: G.t + 2.6 }; bubble(p, e.say || e.icon); G.sfx('blip'); }
-function bubble(p, text) { if (p.bub) p.model.remove(p.bub); const s = p.bub = textSprite(text, '#ffffff', '#33413a', 46); s.scale.multiplyScalar(.6); s.position.y = 2.95; p.model.add(s); p.bubUntil = G.t + 3; }
+function bubble(p, text) { if (p.bub) removeDrawing(p.bub); const s = p.bub = textSprite(text, '#ffffff', '#33413a', 46); s.scale.multiplyScalar(.6); s.position.y = 2.95; p.model.add(s); p.bubUntil = G.t + 3; }
 export function setItem(i) { const me = G.me; me.item = i; stopFishing(); setHand(me, i); }
 function cast(w) { const me = G.me; me.h = Math.atan2(w[0] - me.x, w[1] - me.z); const dx = w[0] - me.x, dz = w[1] - me.z, l = hyp(dx, dz) || 1; me.fish = { state: 'wait', until: G.t + 2 + Math.random() * 4, x: w[0] + dx / l * 2.5, z: w[1] + dz / l * 2.5 }; if (cell(me.fish.x, me.fish.z) !== 2) { me.fish.x = w[0]; me.fish.z = w[1]; } G.sfx('plop'); }
 function stopFishing() { G.me.fish = null; bobber.visible = false; }
@@ -256,8 +258,14 @@ export function onNet(m) {
   }
 }
 function applyEnt(id, s) { const e = G.ents.get(id); if (!e) return; if (typeof s.x === 'number') { e.x = s.x; e.z = s.z; if (typeof s.h === 'number') e.h = s.h; } if (typeof s.vx === 'number') { e.vx = s.vx; e.vz = s.vz; } if (s.holder !== undefined && G.me.veh !== e) e.holder = s.holder; }
-function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: makeKid(p.look), x: 0, z: 0, y: 0, h: 0, tx: 0, tz: 0, ty: 0, th: 0, anim: 0, v: 0, item: 0, speed: 0, has: false }; const tag = textSprite(p.name, '#ffffff', '#3c3489'); tag.scale.multiplyScalar(.5); tag.position.y = 2.35; o.model.add(tag); o.model.visible = false; scene.add(o.model); G.others.set(p.id, o); if (p.s) onNet({ t: 'u', p: { [p.id]: p.s } }); }
-function dropOther(o) { scene.remove(o.model); const k = kites.get(o); if (k) { scene.remove(k.m, k.line); kites.delete(o); } }
+function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: makeKid(p.look), x: 0, z: 0, y: 0, h: 0, tx: 0, tz: 0, ty: 0, th: 0, anim: 0, v: 0, item: 0, speed: 0, has: false }; const tag = o.nameTag = textSprite(p.name, '#ffffff', '#3c3489'); tag.scale.multiplyScalar(.5); tag.position.y = 2.35; o.model.add(tag); o.model.visible = false; scene.add(o.model); G.others.set(p.id, o); if (p.s) onNet({ t: 'u', p: { [p.id]: p.s } }); }
+function dropOther(o) {
+  scene.remove(o.model);
+  removeDrawing(o.nameTag);
+  if (o.bub) removeDrawing(o.bub);
+  const k = kites.get(o);
+  if (k) { removeKite(k); kites.delete(o); }
+}
 
 // ---------- per-frame ----------
 // ---------- riding along as a passenger (online) ----------
@@ -413,9 +421,9 @@ function updateOthers(dt) {
     if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
-    if (o.bub && G.t > o.bubUntil) { o.model.remove(o.bub); o.bub = null; }
+    if (o.bub && G.t > o.bubUntil) { removeDrawing(o.bub); o.bub = null; }
   }
-  const me = G.me; if (me.bub && G.t > me.bubUntil) { me.model.remove(me.bub); me.bub = null; }
+  const me = G.me; if (me.bub && G.t > me.bubUntil) { removeDrawing(me.bub); me.bub = null; }
 }
 const inUse = new Set();                                    // vehicles somebody is sitting in right now
 function updateEnts(dt) {
@@ -430,7 +438,7 @@ function updateKites(dt) {
   const list = [G.me, ...G.others.values()];
   for (const p of list) { let k = kites.get(p); const want = p.item === 1 && (p === G.me || p.has);
     if (want && !k) { const m = makeKite(p.id || 0), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); line.frustumCulled = false; scene.add(m, line); kites.set(p, k = { m, line, x: p.x, y: 3, z: p.z }); }
-    if (!want && k) { scene.remove(k.m, k.line); kites.delete(p); continue; } if (!k) continue;
+    if (!want && k) { removeKite(k); kites.delete(p); continue; } if (!k) continue;
     const up = 8 + Math.min(7, (p.speed || 0) * 1.1) + Math.sin(G.t * .9 + (p.id || 0)) * .6, tx = p.x - Math.sin(p.h) * 3 + Math.cos(p.h) * 6 + Math.sin(G.t * .6) * 1.2, tz = p.z - Math.cos(p.h) * 3 - Math.sin(p.h) * 6 + Math.cos(G.t * .5) * 1.2, f = 1 - Math.exp(-dt * 2);
     k.x += (tx - k.x) * f; k.z += (tz - k.z) * f; k.y += (p.y + up - k.y) * f; k.m.position.set(k.x, k.y, k.z); k.m.rotation.set(-.5, p.h, Math.sin(G.t * .8) * .2);
     const a = k.line.geometry.attributes.position; a.setXYZ(0, p.x + Math.cos(p.h) * .3, p.y + 1.1, p.z - Math.sin(p.h) * .3); a.setXYZ(1, k.x, k.y - 1.2, k.z); a.needsUpdate = true; }
@@ -471,7 +479,7 @@ function updateWalkers(dt) {
     else if (!w.hi) { w.hi = 12; bubble(w, ['Hi!', 'Howdy!', 'Nice day!', 'Hello!', '👋'][i % 5]); w.bubUntil = G.t + 2.5; }
     const k = Math.min(1, dt * 4); w.x += (tx - w.x) * k; w.z += (tz - w.z) * k; w.h += angDiff(near ? Math.atan2(me.x - w.x, me.z - w.z) : Math.atan2(fx, fz), w.h) * Math.min(1, dt * 5);
     const c = cell(w.x, w.z); w.model.position.set(w.x, c === 3 ? .2 : c === 5 ? .67 : .03, w.z); w.model.rotation.y = w.h; poseKid(w.model, near ? 6 : 0, G.t + i, near ? 0 : w.v * 2.6);
-    if (w.bub && G.t > w.bubUntil) { w.model.remove(w.bub); w.bub = null; }
+    if (w.bub && G.t > w.bubUntil) { removeDrawing(w.bub); w.bub = null; }
     if (w.dog) { const g = w.dog, u = g.userData, gx = w.x + Math.sin(w.h) * 1.1 + Math.cos(w.h) * .55, gz = w.z + Math.cos(w.h) * 1.1 - Math.sin(w.h) * .55; g.position.x += (gx - g.position.x) * k; g.position.z += (gz - g.position.z) * k; g.position.y = w.model.position.y; g.rotation.y = w.h; u.tail.rotation.y = Math.sin(G.t * 12 + i) * .7; const sw = near ? 0 : Math.sin(G.t * 11 + i) * .6; u.legs.forEach((l, j) => { l.rotation.x = j % 2 ? sw : -sw; }); }
   }
 }
