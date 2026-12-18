@@ -74,6 +74,18 @@ The streets, parks, water, trails and building footprints are real. The ground i
 
 How the public copy is hosted (GitHub Pages plus a free Render server) is in [docs/HOSTING.md](docs/HOSTING.md).
 
+## Use at your own risk
+
+This is a free, volunteer-run hobby project. The game, this code and the public online world are provided **"as is", with no warranty of any kind**, and nobody who runs or contributes to the project accepts responsibility or liability for anything that results from using them.
+
+- The online world is public and unmoderated. Nobody watches it, and no one is responsible for what other players do or what names they type.
+- Parents and guardians are responsible for supervising their children and deciding whether this game, and playing online, is right for them.
+- The game or the online world may change, break, lose progress or go away at any time.
+- The map is a cartoon made from public map data. Don't rely on it for directions, and it says nothing about whether a real place is open, public or safe.
+- The project is not affiliated with or endorsed by any school, city, district, homeowners' association or business that appears on the map.
+
+The full legal terms are in the [LICENSE](LICENSE) (MIT).
+
 ## Credits
 
 Map data © OpenStreetMap contributors, available under the Open Database License.

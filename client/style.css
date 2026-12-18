@@ -45,3 +45,4 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .list { display: flex; flex-direction: column; gap: 6px; } .list button { text-align: left; padding: 10px 12px; }
 @media (max-height: 520px) { .card { padding: 12px 16px; gap: 6px; } h1 { font-size: 20px; } .sw button { width: 30px; height: 30px; } .round.big { width: 92px; height: 92px; } #joy { width: 128px; height: 128px; } #knob { left: 34px; top: 34px; } }
 @media (max-width: 720px) { .maprow { flex-direction: column; } .side { width: auto; max-height: 30vh; } #place { display: none; } }
+.fine { margin: 0; font-size: 11px; line-height: 1.35; color: #8a9386; } .fine a { color: #3f7fbf; }

@@ -106,6 +106,10 @@ Two things to keep in mind when changing the world:
 
 Not a coder? Open an [issue](https://github.com/orzelig/brushy-creek-adventures/issues) with an idea or a bug, ideally with a screenshot and the name shown at the top of the screen where it happened. Kids' ideas are especially welcome.
 
+## License
+
+The project is under the [MIT License](LICENSE). By sending a pull request you agree that your contribution is released under the same license, and like everything else here it is offered "as is" with no warranty.
+
 ## Being a good neighbor
 
 This is a neighborhood project for children. Be kind and patient in issues and reviews, assume good intent, and remember that some contributors are doing this for the first time. Maintainers may edit or close anything that isn't appropriate for a kids' project.

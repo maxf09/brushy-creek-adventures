@@ -2,6 +2,7 @@
   "name": "brushy-creek-adventures",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Kid-friendly open-world multiplayer web game set in Brushy Creek, Texas",
   "type": "module",
   "scripts": { "start": "node server/server.js", "vendor": "sh tools/vendor.sh", "map": "python3 tools/build_map.py" },
