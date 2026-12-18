@@ -4,6 +4,7 @@ import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './wo
 import { TOTAL, ALL, THINGS } from './things.js';
 import { initCab } from './cab.js';
 import { prepRoutes } from './roads.js';
+import { initIndoor, mapAt } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS } from './game.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
@@ -171,8 +172,9 @@ function paintMap() {
     c.lineWidth = 4 * unit; c.strokeText(name, tx, ty);
     c.fillStyle = '#17384a'; c.fillText(name, tx, ty);
   };
-  for (const o of G.others.values()) if (o.has) dot(o.x, o.z, '#6240b2', o.name);
-  dot(G.me.x, G.me.z, '#e4481b', 'You');
+  for (const o of G.others.values()) if (o.has && o.x < BOUNDS[2]) dot(o.x, o.z, '#6240b2', o.name);
+  const at = mapAt();
+  dot(at.x, at.z, '#e4481b', 'You');
   if (pin) dot(pin.x, pin.z, '#145ebe', 'Pin');
 }
 addEventListener('resize', () => { if (!$('mapPanel').hidden) paintMap(); });
@@ -200,10 +202,10 @@ function showGearTag() {
 
 // North stays up. The translucent wedge follows the camera even when
 // the explorer is standing still and looking over a shoulder.
-function drawMinimap(c, me) {
+function drawMinimap(c, me, at) {
   const mm = W.minimap, radius = me.veh || me.ride ? 210 : 90, R = radius * mm.MS;
   c.fillStyle = '#b5dbae'; c.fillRect(0, 0, 300, 300);
-  c.drawImage(mm.canvas, mm.X(me.x) - R, mm.Z(me.z) - R, R * 2, R * 2, 0, 0, 300, 300);
+  c.drawImage(mm.canvas, mm.X(at.x) - R, mm.Z(at.z) - R, R * 2, R * 2, 0, 0, 300, 300);
   c.save();
   c.translate(150, 150);
   c.rotate(-G.cam.yaw);
@@ -211,8 +213,8 @@ function drawMinimap(c, me) {
   c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 112, -Math.PI / 2 - spread, -Math.PI / 2 + spread); c.closePath();
   c.fillStyle = 'rgba(20,69,98,.24)'; c.fill();
   c.restore();
-  for (const o of G.others.values()) if (o.has) {
-    const dx = o.x - me.x, dz = o.z - me.z, k = Math.min(150 / radius, 130 / hyp(dx, dz));
+  for (const o of G.others.values()) if (o.has && o.x < BOUNDS[2]) {
+    const dx = o.x - at.x, dz = o.z - at.z, k = Math.min(150 / radius, 130 / hyp(dx, dz));
     c.fillStyle = '#6240b2'; c.strokeStyle = '#fff'; c.lineWidth = 5;
     c.beginPath(); c.arc(150 + dx * k, 150 + dz * k, 13, 0, 2 * Math.PI); c.fill(); c.stroke();
   }
@@ -250,14 +252,14 @@ const clock = new THREE.Clock(); let frame = 0, lastPlace = '', fpsT = 0, fpsN =
 function loop() {
   const dt = Math.min(.1, clock.getDelta()), me = G.me; frame++;
   if (playing) { G.input.x = clamp(joy.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), -1, 1); G.input.y = clamp(-joy.y + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), -1, 1); } else G.input.x = G.input.y = 0;
-  updateGame(dt); updateWorld(me.x, me.z, G.t, !!G.forceWorld); G.forceWorld = false; ambience(dt);
+  updateGame(dt); const at = mapAt(); updateWorld(at.x, at.z, G.t, !!G.forceWorld); G.forceWorld = false; ambience(dt);
   sky.material.uniforms.uT.value = G.t; sky.position.copy(camera.position);
   // camera
   if (!playing) { const a = me.h + Math.sin(G.t * .3) * .25; camera.position.set(me.x + Math.sin(a) * 4.6, me.y + 1.7, me.z + Math.cos(a) * 4.6); const rx = Math.cos(me.h), rz = -Math.sin(me.h); const sh = innerWidth > 700 ? -1.5 : 0; camera.lookAt(me.x + rx * sh, me.y + 1.15, me.z + rz * sh); }
   else { const mag = hyp(G.input.x, G.input.y), cam = G.cam;
     if (mag > .2 && G.t - lastDrag > 1.5 && !ptrs.size) { const dy = angDiff(me.h + Math.PI, cam.yaw); if (Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.veh ? 2 : 1.1)); }
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
-    const want = cam.dist + (me.veh ? (me.veh.type === 'bus' || me.veh.type === 'firetruck' ? 11 : me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
+    const want = cam.dist + (me.veh ? (me.veh.type === 'bus' || me.veh.type === 'firetruck' ? 11 : me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
     camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz);
     // On short portrait phones, keep the explorer's feet above the controls.
@@ -269,9 +271,9 @@ function loop() {
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
   if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
-  if (playing && (!lastPlace || frame % 30 === 0)) { const p = whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
-    if (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) drawMinimap(mctx, me);
+  if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
+    if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
+  if (playing && frame % 3 === 0) drawMinimap(mctx, me, at);
   renderer.render(scene, camera);
   // step graphics down automatically on slower tablets
   fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
@@ -283,7 +285,7 @@ function loop() {
   try {
     await initWorld(scene, msg => { $('loadmsg').textContent = msg; });
     $('loadmsg').textContent = 'Teaching the cabs the streets…'; await new Promise(r => setTimeout(r, 30)); prepRoutes(W.M);
-    initGame(scene); initDive(scene, sky); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
+    initGame(scene); initDive(scene, sky); initIndoor(scene, sky); setLook({ ...look }); updateWorld(G.me.x, G.me.z, 0, true);
     $('loadmsg').textContent = 'Pick your explorer, then play alone or with everyone online.'; $('btnSolo').disabled = $('btnOnline').disabled = false;
     initCab({ W, places: PLACES, getPin: () => pin });
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld };
