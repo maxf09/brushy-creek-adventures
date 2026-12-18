@@ -1,6 +1,7 @@
 // Park rides. Bake each rigid piece into one shared shape, leaving only
 // wheels, pedals and other moving parts separate.
 import * as THREE from 'three';
+import { updateKayakWake } from './kayakwake.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Acc, C, appendExtrude, blob, box } from './geo.js';
 
@@ -360,6 +361,7 @@ export function poseSmallRide(p, t, dt, reduced = calm?.matches) {
         reach(arm, target.x, target.y + .092, target.z + .08);
       }
       if (name === 'Spin the kayak') pivotRide(g, body, up, spin, 0, 0);
+      updateKayakWake(g, p.model, dt, reduced);
       break;
     }
   }
