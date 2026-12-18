@@ -1,10 +1,11 @@
 // Under the water: what you see when you dive in the lake with the diving gear.
 // Nothing here exists until the camera goes below the surface; then a sandy bottom, water weeds, rocks and fish follow you around.
 import * as THREE from 'three';
+import { createShoal } from './shoal.js';
 import { W, cell } from './world.js';
 import { hash2, hyp } from './util.js';
 
-const DEEP = new THREE.Color(0x1f8fc4), BED = -3.35, CELL = 2.5, R = 30, FC = [0xff8a3c, 0xffd84a, 0x9fd4e8, 0x7fc97a, 0xff6f91];
+const DEEP = new THREE.Color(0x1f8fc4), BED = -3.35, CELL = 2.5, R = 30;
 const WEED = [0x3f9d4a, 0x57b85a, 0x2f8a56], ROCK = [0x8d8674, 0x7a7466, 0xa39a84], BANK = [0x6b6657, 0x5d5a4e, 0x77705f];
 let S = null;
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -19,10 +20,8 @@ export function initDive(scene, sky) {
   const bed = new THREE.Mesh(new THREE.CircleGeometry(70, 28), new THREE.MeshLambertMaterial({ color: 0xd8c690 })); bed.rotation.x = -Math.PI / 2; g.add(bed);
   const weedG = new THREE.ConeGeometry(.13, 1, 5); weedG.translate(0, .5, 0);
   const weed = inst(weedG, 900, g), rock = inst(new THREE.IcosahedronGeometry(1, 1), 900, g), chest = inst(new THREE.BoxGeometry(.8, .5, .55), 12, g);
-  // fish: a body and a tail, swimming slow circles
-  const fish = [], bodyG = new THREE.SphereGeometry(.2, 10, 8), tailG = new THREE.ConeGeometry(.14, .22, 4);
-  for (let i = 0; i < 25; i++) { const f = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: FC[i % FC.length] }), b = new THREE.Mesh(bodyG, mat), t = new THREE.Mesh(tailG, mat); b.scale.set(.45, .8, 1.5); t.rotation.x = Math.PI / 2; t.position.z = -.34; t.scale.set(.35, 1, 1); f.add(b, t); g.add(f); fish.push(f); }
-  S = { g, top, bed, weed, rock, chest, fish, on: false, at: [1e9, 1e9], scene, sky, fog: null, bg: null };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  S = { g, top, bed, weed, rock, chest, reducedMotion, on: false, at: [1e9, 1e9], scene, sky, fog: null, bg: null };
 }
 // what is on the bottom near (px, pz): the same every time you come back, because it is worked out from the place itself
 function lay(px, pz) {
@@ -45,9 +44,6 @@ export function updateDive(t, me, camera) {
   if (!under) return;
   S.top.position.set(camera.position.x, -.04, camera.position.z); S.bed.position.set(camera.position.x, BED, camera.position.z);
   if (hyp(me.x - S.at[0], me.z - S.at[1]) > 6) lay(me.x, me.z);
-  const cx = Math.floor(me.x / 8), cz = Math.floor(me.z / 8);
-  S.fish.forEach((f, i) => { const gx = cx + i % 5 - 2, gz = cz + (i / 5 | 0) - 2, h = hash2(gx * 3 + 1, gz * 3 + 2), h2 = hash2(gx - 40, gz + 11), x0 = (gx + h) * 8, z0 = (gz + h2) * 8;
-    if (cell(x0, z0) !== 2 || h2 < .25) { f.visible = false; return; } f.visible = true;
-    const r = 1.5 + h * 2.5, sp = (.35 + h2 * .5) * (h > .5 ? 1 : -1), a = t * sp + h * 40, s = .45 + h2 * .55;
-    f.position.set(x0 + Math.cos(a) * r, -.9 - h * 1.9 + Math.sin(t * .8 + h * 9) * .15, z0 + Math.sin(a) * r); f.rotation.y = Math.atan2(-Math.sin(a) * sp, Math.cos(a) * sp) + Math.sin(t * 7 + i) * .15; f.scale.setScalar(s); f.children[0].material.color.setHex(FC[(h * 97 | 0) % FC.length]); });
+  if (!S.swim) S.swim = createShoal(S.g, (x, z) => cell(x, z) === 2);
+  S.swim(S.reducedMotion.matches ? 0 : t, me, camera);
 }

@@ -131,7 +131,7 @@ export const THINGS = {
     ['Splash!', '💦', 14, 'The ducks are not impressed.', 'splash']] },
   dive: { where: 'diving in the lake with the diving gear', list: [
     ['Look for treasure', '🪙', 0, 'A shiny old coin in the sand! You leave it for the next diver.'],
-    ['Follow a fish', '🐟', 0, 'A little sunfish lets you swim right beside it.'],
+    ['Follow a fish', '🐟', 0, 'A golden sunfish will swim with you until you surface!', 'sunfish'],
     ['Touch the bottom', '🖐️', 0, 'Soft, squishy sand. A crawdad scoots away backwards.'],
     ['Say hello to a turtle', '🐢', 6, 'The turtle blinks slowly. That means hello.'],
     ['Blow a bubble ring', '🫧', 0, 'A wobbly ring of bubbles floats up to the top.', 'bubbles'],
