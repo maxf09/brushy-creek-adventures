@@ -1,6 +1,7 @@
 // Game logic: the local player, friends, rideable things, balls, backpack items and ambient life.
 import * as THREE from 'three';
-import { W, cell, nearest, parkAt, textSprite, BOUNDS } from './world.js';
+import { W, cell, nearest, parkAt, zoneAt, whereAmI, textSprite, BOUNDS } from './world.js';
+import { THINGS, TOOLS, ALL, TOTAL } from './things.js';
 import { makeKid, poseKid, VEH, makeVehicle, makeBall, makeCar, makeDuck, makeKite, makeRod, makeShovel, makeNet } from './models.js';
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 
@@ -10,6 +11,7 @@ export const EMOTES = [
 ];
 export const ITEMS = [
   { icon: '✋', label: 'Hands' }, { icon: '🪁', label: 'Kite' }, { icon: '🎣', label: 'Fishing rod' }, { icon: '⛏️', label: 'Shovel' }, { icon: '🌾', label: 'Duck food' }, { icon: '🫧', label: 'Bubbles' }, { icon: '🦋', label: 'Bug net' }, { icon: '🔭', label: 'Binoculars' },
+  { icon: '🖍️', label: 'Chalk' }, { icon: '📷', label: 'Camera' }, { icon: '💧', label: 'Watering can' }, { icon: '🔍', label: 'Magnifier' }, { icon: '🎵', label: 'Harmonica' }, { icon: '🪢', label: 'Jump rope' }, { icon: '✈️', label: 'Paper plane' }, { icon: '🪀', label: 'Yo-yo' },
 ];
 const FISH = ['Largemouth Bass', 'Bluegill', 'Channel Catfish', 'Guadalupe Bass', 'Sunfish', 'Rio Grande Cichlid', 'Tiny Minnow', 'Old Boot', 'Rubber Duck'];
 const FINDS = ['Shiny Rock', 'Arrowhead', 'Old Coin', 'Fossil Shell', 'Dinosaur Tooth', 'Wiggly Worm', 'Bottle Cap', 'Lost Marble', 'Acorn', 'Tiny Toy Car'];
@@ -19,6 +21,8 @@ const WATERBIRDS = ['Mallard', 'Great Egret', 'Great Blue Heron', 'Turtle on a L
 // Things you can get at the door of a real place, and the button label for each kind of spot (spots are set out in places.js).
 const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
 const SPOT = { sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
+const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'Sparkly Pebble', 'Blue Feather', 'Four Ants Carrying a Crumb', 'Seed Pod', 'Tiny Frog'];
+const YOYO = ['Sleeper', 'Walk the Dog', 'Rock the Baby', 'Around the World', 'Elevator'];
 const FOOT = 6.2, SWIM = 2.6, B = BOUNDS;
 
 export const G = { me: null, others: new Map(), ents: new Map(), input: { x: 0, y: 0, jump: false }, cam: { yaw: 0, pitch: .32, dist: 8.5 }, net: null, t: 0, online: false,
@@ -60,6 +64,46 @@ const note = (name) => { G.journal[name] = (G.journal[name] || 0) + 1; localStor
 const walkable = c => c === 0 || c === 3 || c === 5;
 function nearEnt() { const me = G.me; let best = null, bd = 2.8; for (const e of G.ents.values()) { if (e.holder || e.type === 'ball') continue; const d = hyp(e.x - me.x, e.z - me.z); if (d < bd) { bd = d; best = e; } } return best; }
 function nearSpot() { const me = G.me; let best = null, bd = 2.2; for (const s of W.sitSpots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < bd && !s.taken) { bd = d; best = s; } } return best; }
+// ---------- the big list of small things to do (see things.js) ----------
+const thingIx = {}, marks = [];
+export const thingsDone = () => Object.keys(G.journal).filter(k => k.startsWith('✅')).length;
+function thingFor(kind) { const g = THINGS[kind]; if (!g) return null; const i = (thingIx[kind] || 0) % g.list.length; return { kind, i, t: g.list[i] }; }
+function ticked(label, msg, quiet) { const k = '✅ ' + label, first = !G.journal[k]; note(k); if (first) G.toast(`${msg} (${thingsDone()} of ${TOTAL} things done)`); else if (!quiet) G.toast(msg); return first; }
+function doThing(q, quiet) {
+  const me = G.me, [label, icon, anim, msg, fx] = q.t; thingIx[q.kind] = q.i + 1; bubble(me, icon);
+  if (anim && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
+  const first = ticked(label, msg, quiet); G.sfx(fx === 'bell' || fx === 'horn' || fx === 'plop' ? fx : first ? 'win' : 'blip');
+  if (fx === 'splash' || fx === 'bubbles') for (let i = 0; i < 3; i++) { me.h += 2.1; blow(me); }
+  G.net && G.net.send({ t: 'fx', k: 7, d: ALL.findIndex(a => a.t === q.t) });
+}
+function zoneKind() {
+  const me = G.me, c = cell(me.x, me.z), z = zoneAt(me.x, me.z);
+  if (c === 2) return z === 'pool' ? 'pool' : 'swim'; if (c === 5) return 'dock';
+  if (z === 'play' || z === 'ball' || z === 'track' || z === 'golf') return z;
+  if (nearest(me.x, me.z, v => v === 2, 5)) return z === 'pool' ? '' : 'shore';
+  return z === 'pool' ? '' : z;
+}
+function emojiMark(icon, flat) {                              // chalk drawings and flowers that stay where you made them
+  const me = G.me, cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.font = '96px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 64, 70);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const x = me.x + Math.sin(me.h) * 1.2, z = me.z + Math.cos(me.h) * 1.2, y = cell(x, z) === 3 ? .22 : .05; let m;
+  if (flat) { m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: .9 })); m.rotation.set(-Math.PI / 2, 0, -me.h); m.position.set(x, y + .03, z); }
+  else { m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex })); m.scale.setScalar(.8); m.position.set(x, y + .4, z); }
+  scene.add(m); marks.push(m); if (marks.length > 40) { const o = marks.shift(); scene.remove(o); o.material.map.dispose(); o.material.dispose(); if (o.geometry) o.geometry.dispose(); }
+}
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function useTool(i) {
+  const me = G.me;
+  switch (i) {
+    case 0: emojiMark(pick(['⭐', '🌈', '❤️', '☀️', '🐢', '🌻', '🦋', '😀']), true); me.emote = { anim: 8, until: G.t + 1 }; me.busy = .8; ticked(TOOLS[0], 'A chalk drawing! It stays until you leave.', true); G.sfx('blip'); break;
+    case 1: { const p = whereAmI(me.x, me.z), f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:50;pointer-events:none;transition:opacity .5s'; document.body.append(f); requestAnimationFrame(() => { f.style.opacity = 0; }); setTimeout(() => f.remove(), 600); note('Photo of ' + p); ticked(TOOLS[1], `Click! A photo of ${p} for your scrapbook.`); G.sfx('pop'); break; }
+    case 2: blow(me); emojiMark(pick(['🌼', '🌷', '🌻', '🌸', '🌱']), false); ticked(TOOLS[2], 'A little plant popped up!', true); G.sfx('plop'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
+    case 3: me.busy = 1.2; me.emote = { anim: 8, until: G.t + 1.2 }; bubble(me, '🔍'); me.then = () => { const it = pick(TINY); note(it); ticked(TOOLS[3], `Up close you found a ${it}!`); G.sfx('win'); }; break;
+    case 4: { const tune = [['do', 'mi', 'sol', 'mi', 'do'], ['sol', 'la', 'sol', 'mi', 'do'], ['do', 're', 'mi', 'sol', 'la']][Math.floor(Math.random() * 3)]; tune.forEach((n, j) => setTimeout(() => G.sfx(n), j * 230)); bubble(me, '🎵'); me.emote = { anim: 5, until: G.t + 1.6 }; me.busy = 1.2; ticked(TOOLS[4], 'A happy little tune.', true); G.net && G.net.send({ t: 'e', k: 1 }); break; }
+    case 5: me.busy = 3; me.emote = { anim: 16, until: G.t + 3 }; bubble(me, '🪢'); me.then = () => { ticked(TOOLS[5], `You jumped ${12 + Math.floor(Math.random() * 40)} times without tripping!`); G.sfx('win'); }; break;
+    case 6: { const d = 8 + Math.random() * 12; if (!shot || shot.t > 1.3) throwAt({ k: 'plane', tx: me.x + Math.sin(me.h) * d, tz: me.z + Math.cos(me.h) * d, ty: .3, d }); break; }
+    case 7: { const y = YOYO[(thingIx.yoyo = (thingIx.yoyo || 0) + 1) % YOYO.length]; bubble(me, '🪀'); me.emote = { anim: 6, until: G.t + 1.2 }; ticked(TOOLS[7], `Yo-yo trick: ${y}!`); G.sfx('blip'); break; }
+  }
+}
 function nearAct() { const me = G.me; let best = null, bd = 1e9; for (const s of W.spots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < (s.r || 3.2) && d < bd) { bd = d; best = s; } } return best; }
 function doSpot(s) {
   const me = G.me, list = TREATS[s.k];
@@ -77,15 +121,16 @@ function doSpot(s) {
 }
 function throwAt(s) {
   const me = G.me, d = hyp(s.tx - me.x, s.tz - me.z); me.h = Math.atan2(s.tx - me.x, s.tz - me.z); me.emote = { anim: 7, until: G.t + .7 };
-  const hit = Math.random() < (s.k === 'hoop' ? .55 : clamp(1.05 - d * .08, .25, .9)), off = hit ? 0 : .5 + Math.random() * .6, a = Math.random() * 6.28;
+  const hit = s.k === 'plane' || Math.random() < (s.k === 'hoop' ? .55 : clamp(1.05 - d * .08, .25, .9)), off = hit ? 0 : .5 + Math.random() * .6, a = Math.random() * 6.28;
   if (shot) scene.remove(shot.m);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshLambertMaterial({ color: s.k === 'hoop' ? 0xff8a2c : 0xffd23f })); if (s.k === 'disc') m.scale.set(1, .22, 1); scene.add(m);
-  shot = { m, s, t: 0, hit, from: [me.x, me.y + 1.7, me.z], to: [s.tx + Math.cos(a) * off, s.ty, s.tz + Math.sin(a) * off], arc: s.k === 'hoop' ? 2.2 : .9 + d * .05, dur: s.k === 'hoop' ? .9 : .5 + d * .07 }; G.sfx('kick');
+  const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshLambertMaterial({ color: s.k === 'hoop' ? 0xff8a2c : s.k === 'plane' ? 0xffffff : 0xffd23f })); if (s.k === 'disc') m.scale.set(1, .22, 1); if (s.k === 'plane') { m.scale.set(.5, .12, 1.4); m.rotation.y = me.h; } scene.add(m);
+  shot = { m, s, t: 0, hit, from: [me.x, me.y + 1.7, me.z], to: [s.tx + Math.cos(a) * off, s.ty, s.tz + Math.sin(a) * off], arc: s.k === 'hoop' ? 2.2 : s.k === 'plane' ? 1.2 : .9 + d * .05, dur: s.k === 'hoop' ? .9 : s.k === 'plane' ? 1.6 : .5 + d * .07 }; G.sfx('kick');
 }
 function updateShot(dt) {
   if (!shot) return; const q = shot, was = q.t; q.t += dt / q.dur; const t = Math.min(1, q.t);
   if (q.t <= 1.6) q.m.position.set(q.from[0] + (q.to[0] - q.from[0]) * t, q.t > 1 ? Math.max(.2, q.to[1] - (q.t - 1) * 4) : q.from[1] + (q.to[1] - q.from[1]) * t + q.arc * 4 * t * (1 - t), q.from[2] + (q.to[2] - q.from[2]) * t);
-  if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
+  if (was < 1 && q.t >= 1 && q.s.k === 'plane') { ticked(TOOLS[6], `Your plane flew ${Math.round(q.s.d)} metres!`); G.sfx('blip'); }
+  else if (was < 1 && q.t >= 1) { if (q.hit) { G.toast(q.s.k === 'hoop' ? 'Swish! Nice shot.' : 'Clink! Right in the basket.'); note(q.s.k === 'hoop' ? 'Basketball Shot' : 'Disc Golf Throw'); G.sfx('win'); } else { G.toast('So close! Try again.'); G.sfx('plop'); } }
   if (q.t > 2.4) { scene.remove(q.m); q.m.geometry.dispose(); shot = null; }
 }
 function bugs() { const me = G.me; if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.'); me.busy = 1; me.emote = { anim: 6, until: G.t + 1 }; me.then = () => { if (Math.random() < .65) { const i = Math.floor(Math.random() * Math.random() * BUGS.length); G.toast(`You caught a ${BUGS[i]}! You let it go again.`); note(BUGS[i]); G.sfx('win'); G.net && G.net.send({ t: 'fx', k: 4, d: i }); } else G.toast('It flew away. Try again!'); }; }
@@ -97,17 +142,24 @@ export function currentAction() {
   const me = G.me;
   if (me.slide) return { label: 'Wheee!', fn: () => {} };
   if (me.veh) { const s = nearAct(); if (s && (s.k === 'wash' || s.k === 'air')) return { label: SPOT[s.k], fn: () => doSpot(s) }; return { label: 'Hop off', fn: dismount }; }
-  if (me.sit) return { label: 'Stand up', fn: () => { me.sit = null; } };
+  if (me.sit) { const q = thingFor(me.sit.tbl ? 'table' : me.sit.k); return q ? { label: q.t[0], fn: () => doThing(q) } : { label: 'Stand up', fn: () => { me.sit = null; } }; }
   if (me.fish) return me.fish.state === 'bite' ? { label: 'Reel in!', hot: true, fn: reel } : { label: 'Stop fishing', fn: stopFishing };
   const e = nearEnt(); if (e) return { label: VEH[e.type].label, fn: () => mount(e) };
-  const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; } };
-  const act = nearAct(); if (act && !(act.k === 'disc' && me.item > 1)) return { label: SPOT[act.k], fn: () => doSpot(act) };
+  const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
+  const act = nearAct();
+  if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
+    const ex = THINGS[act.k], n = (SPOT[act.k] ? 1 : 0) + (ex ? ex.list.length : 0), i = (thingIx['@' + act.k] || 0) % n;
+    if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
+    const q = { kind: act.k, i: i - (SPOT[act.k] ? 1 : 0), t: ex.list[i - (SPOT[act.k] ? 1 : 0)] }; return { label: q.t[0], fn: () => { doThing(q); thingIx['@' + act.k] = i + 1; } };
+  }
+  if (me.item >= 8) return { label: TOOLS[me.item - 8], fn: () => useTool(me.item - 8) };
   if (me.item === 6) return { label: 'Catch a bug', fn: bugs };
   if (me.item === 7) return { label: 'Look for birds', fn: birds };
   if (me.item === 2) { const w = nearest(me.x + Math.sin(me.h) * 4, me.z + Math.cos(me.h) * 4, c => c === 2, 7); if (w) return { label: 'Cast line', fn: () => cast(w) }; return { label: 'Find water', fn: () => G.toast('Walk up to the lake or creek to fish.') }; }
   if (me.item === 3) return { label: 'Dig', fn: dig };
   if (me.item === 4) return { label: 'Feed ducks', fn: feed };
   if (me.item === 5) return { label: 'Blow bubbles', fn: () => { blow(me); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); } };
+  if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => doThing(q) }; }
   return { label: 'Wave', fn: () => emote(0) };
 }
 function mount(e) {
@@ -150,7 +202,7 @@ export function onNet(m) {
     case 'out': { const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
     case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
-    case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
+    case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && ALL[m.d]) { bubble(o, ALL[m.d].t[1]); if (ALL[m.d].t[2]) o.emote = { anim: ALL[m.d].t[2], until: G.t + 2.2 }; } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
     case 'deny': if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
@@ -187,10 +239,11 @@ function updateMe(dt) {
   if (canGo(me.x + sx + Math.sign(sx) * pad, me.z)) me.x += sx; else me.speed *= .6;
   if (canGo(me.x, me.z + sz + Math.sign(sz) * pad)) me.z += sz; else me.speed *= .6;
   const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 : c === 3 ? .2 : c === 5 ? .67 : .02;
+  if (inp.jump && me.veh && me.y <= ground + .05) { const q = thingFor(me.veh.type); if (q) { doThing(q, true); if (!spec.water) me.vy = 4.6; } }
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
   me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
   if (me.emote && (G.t > me.emote.until || mag > .2)) me.emote = null;
-  me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? 2 : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
+  me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
   if (me.vehModel && me.vehModel.userData.paddle) me.vehModel.userData.paddle.rotation.z = Math.sin(G.t * 4) * .5 * Math.min(1, me.speed);
   if (swimming && !me.wasSwim) G.sfx('plop'); me.wasSwim = swimming;

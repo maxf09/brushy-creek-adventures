@@ -48,3 +48,5 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .fine { margin: 0; font-size: 11px; line-height: 1.35; color: #8a9386; } .fine a { color: #3f7fbf; }
 .chips .head{flex-basis:100%;background:none;font-weight:800;padding-left:2px}
 .list .pin{background:#2f6fe0;color:#fff} .list .pin:disabled{background:#dfe7f5;color:#5a6a85} #bigMap{cursor:crosshair;touch-action:none}
+.chips .hint{background:#fff3c4;flex-basis:100%;border-radius:12px}
+.menu{max-height:calc(100vh - 170px);overflow-y:auto;-webkit-overflow-scrolling:touch} #items{grid-template-columns:repeat(4,1fr)} #items button{font-size:12px;padding:9px 4px}

@@ -31,6 +31,9 @@ Things to try:
 - Visit real places: H-E-B, Great Oaks Elementary and the other schools, the fire stations, the Community Center, restaurants and shops. Each has its name on the front and something to do at the door: try a sample, get a treat or a sticker, ring the school bell, honk the fire truck, go through the car wash, pump up your tires.
 - Open the backpack for a kite, fishing rod, shovel, duck food, bubbles, a bug net or binoculars.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
+- Work through the list of 124 small things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts them and suggests what to try next.
+- New in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo.
+- Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.
 
 On an iPad, tap Share → "Add to Home Screen" in Safari to play full screen.

@@ -57,6 +57,12 @@ export function poseKid(k, anim, t, speed = 0) {
     case 8: g.rotation.x = .45; a0.rotation.x = a1.rotation.x = -1.2 + Math.sin(t * 9) * .5; break;
     case 10: l0.rotation.x = l1.rotation.x = -1.5; g.position.y = -.3; a0.rotation.x = -1.2 + Math.sin(t * 4) * .5; a1.rotation.x = -1.2 - Math.sin(t * 4) * .5; break;
     case 11: a1.rotation.x = -1.3; break;
+    case 12: g.rotation.y = t * 9; a0.rotation.z = -1.4; a1.rotation.z = 1.4; break;                                   // spin
+    case 13: g.rotation.x = -1.5; g.position.set(0, .28, .5); a0.rotation.z = -1.2; a1.rotation.z = 1.2; break;         // lie down
+    case 14: { const s = Math.abs(Math.sin(t * 6)); g.position.y = s * .25; a0.rotation.z = -.3 - s * 2.3; a1.rotation.z = .3 + s * 2.3; l0.rotation.z = -s * .45; l1.rotation.z = s * .45; break; }
+    case 15: g.rotation.x = Math.PI; g.position.y = 1.8; l0.rotation.x = Math.sin(t * 5) * .5; l1.rotation.x = -Math.sin(t * 5) * .5; a0.rotation.z = -2.9; a1.rotation.z = 2.9; break;
+    case 16: g.position.y = Math.abs(Math.sin(t * 7)) * .38; a0.rotation.z = -.8; a1.rotation.z = .8; break;            // hop
+    case 17: { const a = t * 6; g.rotation.z = a; g.position.set(.9 * Math.sin(a), .9 - .9 * Math.cos(a), 0); a0.rotation.z = -2.8; a1.rotation.z = 2.8; l0.rotation.z = -.5; l1.rotation.z = .5; break; }
     default: l0.rotation.x = Math.sin(ph) * .8 * amt; l1.rotation.x = -Math.sin(ph) * .8 * amt; a0.rotation.x = -Math.sin(ph) * .6 * amt; a1.rotation.x = Math.sin(ph) * .6 * amt; g.position.y = Math.abs(Math.sin(ph)) * .05 * amt; if (!amt) g.position.y = Math.sin(t * 2) * .01;
   }
 }

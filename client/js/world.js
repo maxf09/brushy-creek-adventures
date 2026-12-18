@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Acc, C, fill, ribbon, disc, dashes, box, cyl, blob, walls, appendExtrude } from './geo.js';
 import { hyp, rng, hash2, pip, bbox, centroid, area, chaikin, pathLen, at, clamp } from './util.js';
+import { addHomePool, setupStreets, drawHomeProp } from './streets.js';
 import { KIND, setupPlaces, landmark, drawPlaceProp, boardMesh } from './places.js';
 
 export const CH = 256;                                   // chunk size in metres
@@ -41,13 +42,14 @@ const DOORS = [0xd9534f, 0x3f7fbf, 0x4a9a5c, 0x8a5a3a, 0xf0a030, 0x7a5ac0, 0x2f6
 const CARS = [0xff5a4f, 0x3fa7f0, 0xffc93c, 0x5ac46a, 0xf4f4f4, 0xff8ad0, 0x8a6fe0, 0x3fd0c0, 0x5a6270];
 const GREENS = [0x4fb043, 0x62c04a, 0x3f9d3f, 0x77c956, 0x58b860], DARKS = [0x2f8f4f, 0x2a7d48, 0x3a9a5a];
 
-export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], covers: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
+export const W = { cell, BOUNDS, CH, grid: { GX, GZ, GW, GH, CS }, props: new Map(), sitSpots: [], spots: [], zones: [], covers: [], doors: new Map(), seeds: { wheels: [], carts: [], kayaks: [], balls: [], boards: [], trolleys: [] }, quality: { radius: 2, tufts: 2500, shadows: true } };
 const addProp = (o) => { const k = ckey(o.x, o.z); let a = W.props.get(k); if (!a) W.props.set(k, a = []); a.push(o); };
 
 export async function initWorld(scene, progress = () => {}) {
   progress('Loading the map…');
   const M = W.M = await (await fetch('data/map.json')).json();
   for (const k of ['roads', 'buildings', 'water', 'streams', 'parks', 'woods', 'grass', 'pitches', 'playgrounds', 'parking', 'pools', 'golf', 'sand', 'shelters', 'piers', 'labels', 'grounds', 'markers']) M[k] = M[k] || [];
+  addHomePool(M);
   for (const k of ['trees', 'benches', 'bins', 'stops', 'discgolf', 'picnic', 'fitness']) M[k] = M[k] || [];
   await tick();
 
@@ -136,12 +138,15 @@ export async function initWorld(scene, progress = () => {}) {
       if (bd < 46) { const tx = (rx - cx) / bd, tz = (rz - cz) / bd; let bs = .3;
         for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L < 4.5) continue; const s = (dz / L * b.sgn) * tx + (-dx / L * b.sgn) * tz + L * .01; if (s > bs) { bs = s; front = i; } }
         if (front >= 0) { const i = front, gx = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * .25, gz = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * .25, dl = hyp(rx - gx, rz - gz) || 1, ex = rx - (rx - gx) / dl * (rw / 2 - .3), ez = rz - (rz - gz) / dl * (rw / 2 - .3);
-          ribbon(flat, [gx, gz, ex, ez], 3.4, .185, K.concrete, false); rasterLine([gx, gz, ex, ez], 3, 3);
+          ribbon(flat, [gx, gz, ex, ez], 3.4, .185, K.concrete, false); rasterLine([gx, gz, ex, ez], 3, 3); b.drv = [gx, gz, ex, ez];
           if (R() < .8) b.mail = [rx - (rx - gx) / dl * (rw / 2 + 1.2) + (rz - gz) / dl * 2.4, rz - (rz - gz) / dl * (rw / 2 + 1.2) - (rx - gx) / dl * 2.4]; } } }
     if (front < 0) { let longest = 0; for (let i = 0; i < n; i++) { const L = hyp(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); if (L > longest) { longest = L; front = i; } } b.nodrive = true; }
     b.front = front;
     const k = ckey(cx, cz); let a = W.bchunks.get(k); if (!a) W.bchunks.set(k, a = []); a.push(b);
   });
+  // streets and homes with their real-life look (see streets.js)
+  W.oakIdx = new Map();
+  setupStreets(M, { flat, K, ribbon, fill, rasterLine, block: (x, z) => { const k = gi(x, z); if (k >= 0 && !grid[k]) grid[k] = 1; }, addProp, cell, seeds: W.seeds, spots: W.spots, oak: (x, z) => { const k = ckey(x, z); let a = W.oakIdx.get(k); if (!a) W.oakIdx.set(k, a = []); a.push(x, z); } });
   await tick();
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshLambertMaterial({ color: 0x86cb58 })); ground.material.onBeforeCompile = lawn; ground.rotation.x = -Math.PI / 2; ground.position.set(2000, 0, 0); ground.receiveShadow = true; scene.add(ground);
   const fm = flat.mesh(flatMat); fm.receiveShadow = true; scene.add(fm);
@@ -182,15 +187,18 @@ export async function initWorld(scene, progress = () => {}) {
   W.splash = { x: T[0] - inx * 26 + inz * 14, z: T[1] - inz * 26 - inx * 14 };
   for (const pool of M.pools) if (pool.n) { const [x, z] = centroid(pool.p); W.seeds.balls.push([x + 6, z + 6, 2]); }
 
+  for (let i = 0; i < M.fitness.length; i += 2) if (inBounds(M.fitness[i], M.fitness[i + 1]) && cell(M.fitness[i], M.fitness[i + 1]) !== 1) addProp({ t: 'fitness', x: M.fitness[i], z: M.fitness[i + 1], r: (i * 1.7) % 3.1 });
   // real places: stores, schools, fire stations… (see places.js)
   setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers });
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
+    const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, goal: 3.5, net: 3, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4 };
+    if (TH[pr.t]) W.spots.push({ k: pr.t === 'stop' ? 'stopsign' : pr.t, x: pr.x, z: pr.z, r: TH[pr.t] });
     if (pr.t === 'hoop') W.spots.push({ k: 'hoop', x: pr.x + sn * 3.6, z: pr.z + cs * 3.6, tx: pr.x + sn * .95, tz: pr.z + cs * .95, ty: 2.8 });
     else if (pr.t === 'basket') W.spots.push({ k: 'disc', x: pr.x, z: pr.z, tx: pr.x, tz: pr.z, ty: 1.1, r: 9 });
     else if (pr.t === 'slide') W.spots.push({ k: 'slide', x: pr.x - sn * 2.6, z: pr.z - cs * 2.6, ax: pr.x + sn * .9, az: pr.z + cs * .9, bx: pr.x + sn * 4.6, bz: pr.z + cs * 4.6 }); }
   // sit spots from benches and swings
-  for (const list of W.props.values()) for (const pr of list) { if (pr.t === 'bench') W.sitSpots.push({ k: 'bench', x: pr.x, z: pr.z, r: pr.r }); else if (pr.t === 'swing') for (const s of [-.8, .8]) W.sitSpots.push({ k: 'swing', x: pr.x + Math.cos(pr.r) * s, z: pr.z - Math.sin(pr.r) * s, r: pr.r }); else if (pr.t === 'table') W.sitSpots.push({ k: 'bench', x: pr.x, z: pr.z + .9, r: pr.r }); }
+  for (const list of W.props.values()) for (const pr of list) { if (pr.t === 'bench') W.sitSpots.push({ k: 'bench', x: pr.x, z: pr.z, r: pr.r }); else if (pr.t === 'swing') for (const s of [-.8, .8]) W.sitSpots.push({ k: 'swing', x: pr.x + Math.cos(pr.r) * s, z: pr.z - Math.sin(pr.r) * s, r: pr.r }); else if (pr.t === 'table') W.sitSpots.push({ k: 'bench', tbl: 1, x: pr.x, z: pr.z + .9, r: pr.r }); }
 
   // --- spatial indexes for trees
   W.polyIdx = new Map(); const idx = (p, o) => { const [a, b, c, d] = bbox(p); o.bb = [a, b, c, d]; for (let cz = Math.floor(b / CH); cz <= Math.floor(d / CH); cz++) for (let cx = Math.floor(a / CH); cx <= Math.floor(c / CH); cx++) { const k = cx + ',' + cz; let l = W.polyIdx.get(k); if (!l) W.polyIdx.set(k, l = []); l.push(o); } };
@@ -207,6 +215,12 @@ export async function initWorld(scene, progress = () => {}) {
   for (const r of M.roads) if (/footway|path|cycleway/.test(r.k)) for (let i = 0; i < r.p.length; i += 2) { const d = hyp(r.p[i] - T[0], r.p[i + 1] - T[1]); if (d > 12 && d < sb && cell(r.p[i], r.p[i + 1]) === 3) { sb = d; W.spawn.x = r.p[i]; W.spawn.z = r.p[i + 1]; } }
   W.spawn.yaw = Math.atan2(W.spawn.x - T[0], W.spawn.z - T[1]);
   W.placeNames = new Set([...M.labels.filter(l => inBounds(l.x, l.z) && !/^Building /.test(l.n)).map(l => l.n), ...M.parks.filter(p => p.n && inBounds(...centroid(p.p))).map(p => p.n)]);
+  // zones: what kind of ground you are standing on, for the things-to-do list
+  const zone = (k, p) => W.zones.push({ k, p, b: bbox(p) });
+  for (const o of M.pools) zone('pool', o.p); for (const o of M.playgrounds) zone('play', o.p);
+  for (const o of M.pitches) { if (/baseball|softball/.test(o.s)) zone('ball', o.p); else if (o.s === 'athletics') zone('track', o.p); }
+  for (const o of M.golf) zone('golf', o.p); for (const o of M.parks) if (/Golf/.test(o.n || '')) zone('golf', o.p);
+  for (const o of M.woods) zone('woods', o.p); for (const o of M.parks) zone(/Greenbelt|Preserve|Woods/.test(o.n || '') ? 'woods' : 'park', o.p);
   W.namedParks = M.parks.filter(p => p.n).map(p => ({ n: p.n, p: p.p, b: bbox(p.p), big: /Greenbelt|Golf/.test(p.n) }));
   W.namedRoads = M.roads.filter(r => r.n && !isPath(r.k)).map(r => ({ n: r.n, p: r.p, b: bbox(r.p) }));
   W.driveRoads = M.roads.filter(r => /residential|tertiary|secondary/.test(r.k) && r.p.length > 12).map(r => ({ p: r.p, w: r.w, L: pathLen(r.p), b: bbox(r.p) })).filter(r => r.L > 90);
@@ -228,6 +242,7 @@ export function whereAmI(x, z) {
 }
 // height of the walk-under roof above this spot (store walkways, school entrances, petrol stations), or 0
 export function coverAt(x, z) { for (const c of W.covers) if (x > c.b[0] && x < c.b[2] && z > c.b[1] && z < c.b[3] && pip(c.p, x, z)) return c.y; return 0; }
+export function zoneAt(x, z) { for (const o of W.zones) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.k; return ''; }
 export function parkAt(x, z) { for (const o of W.namedParks) if (x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n; return ''; }
 export function nearest(x, z, want, maxR = 10) {            // nearest cell matching want(code)
   for (let r = 0; r <= maxR; r += CS) for (let a = 0; a < 6.28; a += Math.max(.2, CS / (r || 1))) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (want(cell(px, pz))) return [px, pz]; if (!r) break; }
@@ -330,7 +345,7 @@ function buildChunk(cx, cz, lod) {
   // ----- buildings -----
   const blist = W.bchunks.get(key) || [];
   const boards = [];
-  for (const b of blist) b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod);
+  for (const b of blist) b.kind ? landmark(acc, b, lod, boards) : house(acc, b, lod, boards);
   // ----- props -----
   const signs = [];
   for (const pr of W.props.get(key) || []) { if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); }
@@ -343,14 +358,15 @@ function buildChunk(cx, cz, lod) {
   const take = (x, z, kind) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind); };
   for (const o of W.polyIdx.get(key) || []) { const a = Math.max(o.bb[0], x0), b = Math.max(o.bb[1], z0), c = Math.min(o.bb[2], x0 + CH), d = Math.min(o.bb[3], z0 + CH); if (c <= a || d <= b) continue; const n = Math.min(900, (c - a) * (d - b) / o.per); for (let i = 0; i < n; i++) { const x = a + R() * (c - a), z = b + R() * (d - b); if (pip(o.p, x, z)) take(x, z, 0); } }
   const st = W.streamIdx.get(key); if (st) for (let i = 0; i < st.length; i += 5) for (const sd of [-1, 1]) if (R() < .55) { const off = st[i + 4] / 2 + 5 + R() * 22; take(st[i] - st[i + 3] * off * sd, st[i + 1] + st[i + 2] * off * sd, R() < .3 ? 2 : 0); }
-  for (const b of blist) if (!b.big) for (let k = 0; k < 2; k++) { const a = R() * 6.28, r = Math.sqrt(b.area) * .55 + 4 + R() * 6; take(b.cx + Math.cos(a) * r, b.cz + Math.sin(a) * r, 1); }
+  const oaks = W.oakIdx.get(key); if (oaks) for (let i = 0; i < oaks.length; i += 2) take(oaks[i], oaks[i + 1], 3);
+  for (const b of blist) if (!b.big && !b.look) for (let k = 0; k < 2; k++) { const a = R() * 6.28, r = Math.sqrt(b.area) * .55 + 4 + R() * 6; take(b.cx + Math.cos(a) * r, b.cz + Math.sin(a) * r, 1); }
   const mt = W.M.trees; for (let i = 0; i < mt.length; i += 2) take(mt[i], mt[i + 1], 1);
   const nT = pts.length / 3;
   if (nT) {
     const tr = new THREE.InstancedMesh(G.trunk, G.trunkMat, nT), bl = new THREE.InstancedMesh(G.blob, G.leafMat, nT * 3), cn = new THREE.InstancedMesh(G.cone, G.coneMat, nT * 3); tr.count = bl.count = cn.count = 0;
-    for (let i = 0; i < pts.length; i += 3) { const x = pts[i], z = pts[i + 1], kind = pts[i + 2], s = .8 + R() * .7, ty = R();
+    for (let i = 0; i < pts.length; i += 3) { const x = pts[i], z = pts[i + 1], kind = pts[i + 2], s = kind === 3 ? 1.35 + R() * .3 : .8 + R() * .7, ty = R();
       if (kind === 2) { put(tr, x, 0, z, 0, .5 * s, 2.2, .5 * s); const g = pk(DARKS); for (let k = 0; k < 3; k++) put(cn, x, 1.6 + k * 2.3 * s, z, R() * 6, (1.9 - k * .45) * s, 3.6 * s, (1.9 - k * .45) * s, g); }
-      else if (ty < .62) { const g = pk(GREENS), th = 2.2 * s, Rr = 2.4 * s, a = R() * 6.28; put(tr, x, 0, z, 0, .55 * s, th + .6, .55 * s); put(bl, x, th + Rr * .75, z, R() * 6, Rr, Rr * .88, Rr, g); put(bl, x + Math.cos(a) * Rr * .55, th + Rr * 1.25, z + Math.sin(a) * Rr * .55, 0, Rr * .62, Rr * .56, Rr * .62, _col.set(g).offsetHSL(0, 0, .06).getHex()); put(bl, x - Math.cos(a) * Rr * .6, th + Rr * .55, z - Math.sin(a) * Rr * .6, 0, Rr * .6, Rr * .5, Rr * .6, _col.set(g).offsetHSL(0, 0, -.04).getHex()); }
+      else if (kind === 3 || ty < .62) { const g = kind === 3 ? pk(DARKS) : pk(GREENS), th = 2.2 * s, Rr = 2.4 * s, a = R() * 6.28; put(tr, x, 0, z, 0, .55 * s, th + .6, .55 * s); put(bl, x, th + Rr * .75, z, R() * 6, Rr, Rr * .88, Rr, g); put(bl, x + Math.cos(a) * Rr * .55, th + Rr * 1.25, z + Math.sin(a) * Rr * .55, 0, Rr * .62, Rr * .56, Rr * .62, _col.set(g).offsetHSL(0, 0, .06).getHex()); put(bl, x - Math.cos(a) * Rr * .6, th + Rr * .55, z - Math.sin(a) * Rr * .6, 0, Rr * .6, Rr * .5, Rr * .6, _col.set(g).offsetHSL(0, 0, -.04).getHex()); }
       else if (ty < .86) { const g = pk(DARKS); put(tr, x, 0, z, 0, .4 * s, 1.4, .4 * s); for (let k = 0; k < 3; k++) put(cn, x, 1 + k * 1.5 * s, z, R() * 6, (2.1 - k * .5) * s, 2.6 * s, (2.1 - k * .5) * s, g); }
       else { const g = pk(GREENS), Rr = 1.1 * s; put(bl, x, Rr * .6, z, 0, Rr * 1.2, Rr * .8, Rr * 1.2, g); put(bl, x + Rr * .8, Rr * .45, z + Rr * .3, 0, Rr * .8, Rr * .6, Rr * .8, g); } }
     for (const m of [tr, bl, cn]) { if (!m.count) { m.dispose(); continue; } m.castShadow = true; m.userData.shared = true; m.geometry.userData.shared = true; m.frustumCulled = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + CH / 2, 5, z0 + CH / 2), CH); m.frustumCulled = true; group.add(m); }
@@ -374,26 +390,26 @@ function signMesh(signs) {
 }
 
 // ---------- one house ----------
-function house(acc, b, lod) {
+function house(acc, b, lod, boards) {
   const p = b.p, n = b.n_, R = rng(b.seed * 2654435761), h = b.h, pk = a => a[Math.floor(R() * a.length)];
-  const wallHex = b.big ? pk([0xe9e4d8, 0xd9c7a8, 0xc9d3dc, 0xe0b9a0]) : pk(WALLS), wc = C(wallHex), base = C(wallHex).multiplyScalar(.8);
+  const lk = b.look, wallHex = lk ? (pk(WALLS), lk.wall) : b.big ? pk([0xe9e4d8, 0xd9c7a8, 0xc9d3dc, 0xe0b9a0]) : pk(WALLS), wc = C(wallHex), base = C(wallHex).multiplyScalar(.8);
   walls(acc, p, n, 0, .45, base, b.sgn); walls(acc, p, n, .45, h, wc, b.sgn);
   const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]);
   let rg;
   if (b.big) rg = new THREE.ExtrudeGeometry(sh, { depth: .7, bevelEnabled: true, bevelThickness: .2, bevelSize: .5, bevelOffset: 0, bevelSegments: 1 });
   else { const ins = Math.min(3.4, b.minD * .36), rh = ins * .62; rg = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: rh, bevelSize: ins + .55, bevelOffset: -ins, bevelSegments: 1 }); }
-  rg.translate(0, 0, h); appendExtrude(acc, rg, C(b.big ? pk([0xb9bec6, 0xa8adb5, 0xc7b9a6]) : pk(ROOFS)));
+  rg.translate(0, 0, h); appendExtrude(acc, rg, C(lk ? (pk(ROOFS), lk.roof) : b.big ? pk([0xb9bec6, 0xa8adb5, 0xc7b9a6]) : pk(ROOFS)));
   if (b.big) { for (let k = 0; k < Math.min(4, b.area / 400); k++) { const a = R() * 6.28, r = R() * b.minD * .25; box(acc, b.cx + Math.cos(a) * r, h + 1.3, b.cz + Math.sin(a) * r, 2.2, 1.2, 1.8, R() * 3, C(0xd0d4d8)); } }
   else if (R() < .6) box(acc, b.cx + (R() - .5) * b.minD * .3, h + 1.2, b.cz + (R() - .5) * b.minD * .3, .8, 2.6, .8, 0, C(0xb5654a));
   if (!lod) return;
-  const white = C(0xffffff), glass = C(0x8fd0f5), doorC = C(pk(DOORS));
+  const white = C(0xffffff), glass = C(0x8fd0f5), doorC = C(lk ? (pk(DOORS), lk.door) : pk(DOORS)), garC = C(lk ? lk.garage : 0xcfd6dc), shut = lk ? C(lk.shutter) : null;
   for (let i = 0; i < n; i++) {
     const ax = p[i * 2], az = p[i * 2 + 1], dx = p[i * 2 + 2] - ax, dz = p[i * 2 + 3] - az, L = hyp(dx, dz); if (L < 2.8) continue;
     const nx = dz / L * b.sgn, nz = -dx / L * b.sgn, rot = -Math.atan2(dz, dx), k = Math.max(1, Math.floor(L / 3.3)), front = i === b.front;
     for (let j = 0; j < k; j++) { const t = (j + .5) / k, x = ax + dx * t + nx * .04, z = az + dz * t + nz * .04;
-      if (front && !b.big && !b.nodrive && k > 1 && j === 0) { box(acc, x, 1.25, z, 2.9, 2.5, .16, rot, white); box(acc, x, 1.15, z, 2.6, 2.3, .22, rot, C(0xcfd6dc)); for (let s = 0; s < 3; s++) box(acc, x, .6 + s * .55, z, 2.6, .05, .26, rot, C(0xaab2ba)); continue; }
+      if (front && !b.big && !b.nodrive && k > 1 && j === 0) { box(acc, x, 1.25, z, 2.9, 2.5, .16, rot, white); box(acc, x, 1.15, z, lk ? 4.6 : 2.6, 2.3, .22, rot, garC); for (let s = 0; s < 3; s++) box(acc, x, .6 + s * .55, z, lk ? 4.6 : 2.6, .05, .26, rot, C(garC).multiplyScalar(.82)); if (lk && lk.star && boards) boards.push({ x: x + nx * .2, y: 3.9, z: z + nz * .2, nx, nz, w: 3.2, h: .6, text: '★', bg: '#' + wc.getHexString(THREE.SRGBColorSpace), fg: '#2a2622' }); continue; }
       if (front && j === Math.min(k - 1, Math.max(1, Math.floor(k / 2)))) { box(acc, x, 1.15, z, 1.5, 2.3, .16, rot, white); box(acc, x, 1.05, z, 1.15, 2.1, .24, rot, doorC); box(acc, x + nx * .7, .1, z + nz * .7, 1.8, .2, 1.3, rot, C(0xd8d4c8)); box(acc, x + nx * .16 + dx / L * .4, 1.05, z + nz * .16 + dz / L * .4, .1, .1, .1, rot, K.yellow); continue; }
-      for (let y = 1.75; y < h - 1; y += 3.2) { box(acc, x, y, z, 1.25, 1.35, .18, rot, white); box(acc, x, y, z, .95, 1.05, .24, rot, glass); box(acc, x, y, z, .06, 1.05, .28, rot, white); }
+      for (let y = 1.75; y < h - 1; y += 3.2) { box(acc, x, y, z, 1.25, 1.35, .18, rot, white); box(acc, x, y, z, .95, 1.05, .24, rot, glass); box(acc, x, y, z, .06, 1.05, .28, rot, white); if (shut) for (const s of [-.82, .82]) box(acc, x + dx / L * s, y, z + dz / L * s, .3, 1.3, .2, rot, shut); }
       if (!b.big && R() < .5) blob(acc, x + nx * .9, .45, z + nz * .9, .75 + R() * .3, .55, .7, C(pk([0x4a9f3f, 0x57ad45, 0x3f9440])), 6);
       else if (!b.big && R() < .12) { for (let f = 0; f < 3; f++) blob(acc, x + nx * .8 + (f - 1) * .5 * dx / L, .25, z + nz * .8 + (f - 1) * .5 * dz / L, .2, .2, .2, C(pk([0xff6a8a, 0xffd23f, 0xffffff, 0xd070ff])), 5); }
     }
@@ -422,7 +438,7 @@ function drawProp(a, o, lod, boards) {
     case 'net': { const hw = (o.w || 10) / 2, hgt = o.hi ? 2.3 : 1; for (const s of [-hw, hw]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .06, .06, hgt + .1, C(0x444a52), 6); } box(a, x, o.hi ? 1.9 : .55, z, hw * 2, o.hi ? .9 : .9, .04, r, C(0xf2f2f2)); break; }
     case 'ramp': { const g = C(0xaab0b8); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const [px, pz] = L(s * (4 + i * .6), 0); box(a, px, .2 + i * .18, pz, .7, .4 + i * .36, 5, r, g); } } box(a, x, .25, z, 2.4, .3, .5, r, C(0xff8a3c)); break; }
     case 'shelter': { const p = o.p, n = p.length / 2 - 1, post = C(0x8a6238); for (let i = 0; i < n; i++) cyl(a, p[i * 2], 0, p[i * 2 + 1], .14, .14, 3, post, 6); const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); const g = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 2.2, bevelOffset: -1.6, bevelSegments: 1 }); g.translate(0, 0, 3.4); appendExtrude(a, g, C(0x9a4f3c)); break; }
-    default: drawPlaceProp(a, o, lod, boards);
+    default: drawPlaceProp(a, o, lod, boards) || drawHomeProp(a, o);
   }
 }
 function parkedCar(a, x, z, r, hex) {
