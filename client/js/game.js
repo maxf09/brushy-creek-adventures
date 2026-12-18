@@ -10,6 +10,7 @@ import { makeKid, poseKid, VEH, TESLA, makeVehicle, makeBall, makeCar, makeDuck,
 import { hyp, clamp, angDiff, rng, at } from './util.js';
 import { nearEntry, enterRoom, goOut, roomFree, indoorAction, updateIndoor } from './indoor.js';
 import { paintChalk, walkOnChalk } from './chalk.js';
+import { drive, isDriver, rideLabel } from './driving.js';
 import { loadProgress } from './progress.js';
 import { SKIP, SKIPS, SKIP_TIME, TRICKS, TRICK_TIME } from './stringtoys.js';
 
@@ -281,6 +282,10 @@ export function currentAction() {
 function mount(e) {
   const me = G.me;
   if (e.type === 'kayak') { const w = nearest(e.x, e.z, c => c === 2, 14); if (!w) return G.toast('This kayak is too far from the water.'); me.x = w[0]; me.z = w[1]; } else { me.x = e.x; me.z = e.z; }
+  if (isDriver(e.type) && !G.driveTip) {
+    G.driveTip = true;
+    G.toast('Up to drive. Left or right to turn. Hold down to brake and back up.');
+  }
   me.h = e.h; me.veh = e; e.holder = me.id || -1; if (e.model) e.model.visible = false; me.speed = 0; me.sit = null; attachVeh(me, e); G.sfx('pop'); G.net && G.net.send({ t: 'take', id: e.id });
 }
 // ---------- parking without piling up, and tidying away what was left behind ----------
@@ -460,7 +465,7 @@ function bump() {
   for (let pass = 0; pass < 2; pass++) for (const k of offs) { const cx = me.x + fx * k, cz = me.z + fz * k;
     for (let i = 0; i < _cs.length; i += 3) { const dx = cx - _cs[i], dz = cz - _cs[i + 1], rr = r + _cs[i + 2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
       if (!type && me.y > .9 && _cs[i + 2] < .3) continue;                     // you can jump over small things
-      const d = Math.sqrt(d2) || .001, nx = dx / d, nz = dz / d, push = Math.min(rr - d, .6), into = -(fx * nx + fz * nz);
+      const d = Math.sqrt(d2) || .001, nx = dx / d, nz = dz / d, push = Math.min(rr - d, .6), into = (me.reversing ? 1 : -1) * (fx * nx + fz * nz);
       if (canGo(me.x + nx * push, me.z + nz * push)) { me.x += nx * push; me.z += nz * push; }
       if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
   if (hard > 4) thud(hard);
@@ -485,12 +490,18 @@ function updateMe(dt) {
   if (!swimming) { me.dive = false; me.depth = 0; } else me.depth += ((me.dive ? 2.75 : 0) - me.depth) * Math.min(1, dt * 1.7);      // how far under the water you are
   { const ic = !!(spec && spec.auto); if (ic !== !!G.inCab) { G.inCab = ic; if (!ic) me.auto = null; G.onCab && G.onCab(ic); } if (ic) { mag = 0; me.speed = 0; if (me.auto) autoStep(dt); } }
   const top = spec ? spec.speed * (!spec.water && G.t < (me.boost || 0) ? 1.3 : 1) : swimming ? (me.dive ? 3.4 : SWIM) : FOOT;
-  me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
   const h0 = me.h, x0 = me.x, z0 = me.z;
-  if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
-  const sx = Math.sin(me.h) * me.speed * dt, sz = Math.cos(me.h) * me.speed * dt, pad = .45;
+  if (me.veh && isDriver(me.veh.type)) {
+    drive(me, me.busy > 0 ? { x: 0, y: 0 } : inp, top, spec.turn, dt);
+  } else {
+    me.reversing = false;
+    me.speed += (mag * top - me.speed) * Math.min(1, dt * (spec ? 3 : 8));
+    if (mag > .05) { const yaw = G.cam.yaw, mx = -Math.sin(yaw) * inp.y + Math.cos(yaw) * inp.x, mz = -Math.cos(yaw) * inp.y - Math.sin(yaw) * inp.x, dh = angDiff(Math.atan2(mx, mz), me.h), rate = spec ? spec.turn * (.35 + .65 * Math.min(1, me.speed / 4)) : 12; me.h += clamp(dh, -rate * dt, rate * dt); }
+  }
+  const distance = me.speed * dt * (me.reversing ? -1 : 1);
+  const sx = Math.sin(me.h) * distance, sz = Math.cos(me.h) * distance, pad = .45;
   if (spec && spec.big) {                                     // a car is long: its nose and tail must fit too
-    const free = !fits(me.x, me.z, me.h), v0 = me.speed;
+    const free = !fits(me.x, me.z, h0), v0 = me.speed;
     if (fits(me.x + sx, me.z, me.h) || free && canGo(me.x + sx, me.z)) me.x += sx; else me.speed *= .5;
     if (fits(me.x, me.z + sz, me.h) || free && canGo(me.x, me.z + sz)) me.z += sz; else me.speed *= .5;
     if (!free && !fits(me.x, me.z, me.h)) me.h = h0;          // do not swing the nose into a wall
@@ -505,7 +516,10 @@ function updateMe(dt) {
   if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (!spec.water && !spec.big) me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
-  G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
+  if (me.veh && !spec.auto) {
+    const kind = me.veh.type === 'firetruck' ? 'horn' : me.veh.type;
+    G.jumpLabel = rideLabel(kind, (thingIx[kind] || 0) % THINGS[kind].list.length);
+  } else G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
   me.vy -= 19 * dt; me.y += me.vy * dt; if (me.y <= ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.y < ground - .6) me.y = ground - .6; me.vy = Math.max(0, me.vy); }
   if (me.emote?.toy && (me.veh || me.sit || swimming)) me.emote = null;
   if (me.emote && (G.t > me.emote.until || (mag > .2 && !me.emote.toy))) {

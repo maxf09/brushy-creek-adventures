@@ -21,7 +21,8 @@ Pick how your explorer looks, type a name, then choose **Play alone** or **Play 
 | Look around | Drag outside the stick | Drag with the mouse |
 | Zoom | Pinch | Mouse wheel |
 | Action (ride, sit, cast, dig…) | Big orange button | E |
-| Jump | Jump button | Space |
+| Jump or do the named ride trick | Jump or trick button | Space |
+| Drive a car, bus, fire truck or golf cart | Up to go, left/right to steer, hold down to brake and back up | Arrow keys or WASD |
 | Map | Tap the small map | M |
 
 Things to try:
@@ -38,7 +39,7 @@ Things to try:
 - Follow the treasure trail: tap the map, then **Treasure trail**, for three picture clues around the lake. A compass shows how far the next chest is; walk up to it for the dock key, the splash crystal and the golden acorn.
 - Watch the sunset: tap the gear, then **Sky → Sunset**, for a peach and violet sky, a warm glow across the lake and fireflies over the grass. Each player picks their own sky, and Day is always one tap away.
 - Fill your scrapbook with fish, bugs and birds (all let go again), things you dug up, and every real place you have found. There are about a hundred to find.
-- Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Jump to honk or do a light show.
+- Drive the parked electric cars (Model 3, Model Y, Model S, Model X and Cybertruck). Tap Honk, Lights, Frunk or Camp as the button changes.
 - Hop in a Cybercab: it has no steering wheel, so pick a place and it drives you there along the real streets. On the way, play Pop the Stars, Memory Match or Copy the Tune, put on music, or change the lights.
 - Go inside: walk up to the door of the grocery store, a fire station, a school, a community center or a restaurant and tap "Go inside". Fill a shopping list and pay at the checkout, slide down the fire pole, play the xylophone, pick a lunch, shoot hoops, play ping-pong, make a pizza or put a song on the jukebox.
 - Nothing stays lost: a bike, car, bus, kayak or ball left far from where it lives goes back there after a few minutes with nobody near it (sooner if it is stuck in water or a wall), and cabs never park on top of another vehicle.
@@ -48,7 +49,7 @@ Things to try:
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
-- Work through the list of 199 different things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (tap Jump while riding), have a picnic at a table… The scrapbook counts each activity once, even if you can do it in several places, and suggests what to try next.
+- Work through the list of 199 different things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (ring the bell, then tap Wheelie), have a picnic at a table… The scrapbook counts each activity once, even if you can do it in several places, and suggests what to try next.
 - New in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
 - Open the map to jump to a place or a friend, or tap anywhere on the map to drop a pin and go there.

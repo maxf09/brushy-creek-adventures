@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
 import { TOTAL, HINTS } from './things.js';
+import { isDriver } from './driving.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrail } from './trail.js';
@@ -354,7 +355,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
   keys[e.code] = true;
   if (!playing) return;
-  if (e.code === 'Space') { G.input.jump = true; e.preventDefault(); }
+  if (e.code === 'Space') { if (!e.repeat || !G.me.veh) G.input.jump = true; e.preventDefault(); }
   if (e.code === 'KeyE' && !e.repeat) doAction();
   if (e.code === 'KeyM' && !e.repeat) openPanel('mapPanel');
 });
@@ -413,7 +414,16 @@ function refreshAction() {
   if (button.textContent !== action.label) button.textContent = action.label;
   button.classList.toggle('hot', !!action.hot);
 }
-function doAction() { if (action) action.fn(); }
+function doAction() {
+  // The orange button refreshes every eight frames. A friend may have
+  // taken the ride, or we may already have walked past it.
+  if (!action) return;
+  const shown = action.label;
+  refreshAction();
+  if (action.label !== shown) return;
+  action.fn();
+  refreshAction();
+}
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });
 
@@ -428,11 +438,17 @@ function loop() {
   // camera
   if (!playing) { const a = me.h + Math.sin(G.t * .3) * .25; camera.position.set(me.x + Math.sin(a) * 4.6, me.y + 1.7, me.z + Math.cos(a) * 4.6); const rx = Math.cos(me.h), rz = -Math.sin(me.h); const sh = innerWidth > 700 ? -1.5 : 0; camera.lookAt(me.x + rx * sh, me.y + 1.15, me.z + rz * sh); }
   else { const mag = hyp(G.input.x, G.input.y), cam = G.cam;
-    // Walking is camera-relative. Turning the view into a held sideways
-    // stick would make the explorer walk in circles. Keep vehicle steering.
-    if ((joy.id === null || me.veh) && mag > .2 && G.t - lastDrag > 1.5 && !ptrs.size) { const dy = angDiff(me.h + Math.PI, cam.yaw); if (Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * (me.veh ? 2 : 1.1)); }
+    // Keep the stick's reference frame still on foot and on small rides.
+    // A driver steers independently of the view, even while backing up.
+    if (G.t - lastDrag > 1.5 && !ptrs.size) {
+      const dy = angDiff(me.h + Math.PI, cam.yaw);
+      if (isDriver(me.veh?.type)) cam.yaw += dy * Math.min(1, dt * 3);
+      else if (!me.veh && !me.ride && joy.id === null && mag > .2 && Math.abs(dy) < 2.6) cam.yaw += dy * Math.min(1, dt * 1.1);
+    }
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
-    const want = cam.dist + (me.veh ? (me.veh.type === 'bus' || me.veh.type === 'firetruck' ? 11 : me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
+    const ride = me.veh?.type || me.ride?.type;
+    const extra = ride === 'bus' || ride === 'firetruck' ? 11 : ride === 'car' || ride === 'cab' ? 5.5 : ride ? 2.5 : 0;
+    const want = cam.dist + extra, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
     camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz);
     // On short portrait phones, keep the explorer's feet above the controls.
@@ -446,9 +462,13 @@ function loop() {
   if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
-  if (playing && frame % 8 === 0) {
-    refreshAction();
+  if (playing) {
+    if (frame % 8 === 0) refreshAction();
+    const gear = isDriver(me.veh?.type) ? (me.reversing ? 'BACK' : me.speed > 0 ? 'GO' : 'STOP') : '';
+    if (knob.textContent !== gear) knob.textContent = gear;
     const label = G.jumpLabel || 'Jump', button = $('jump');
+    const visibility = G.inCab || me.ride ? 'hidden' : '';
+    if (button.style.visibility !== visibility) button.style.visibility = visibility;
     if (button.textContent !== label) button.textContent = label;
   }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
