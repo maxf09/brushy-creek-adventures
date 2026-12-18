@@ -45,6 +45,7 @@ export function initGame(sc) {
   S.carts.forEach(([x, z], i) => place('c' + i, 'cart', x, z, i));
   S.cars.forEach(([x, z, h], i) => place('a' + i, 'car', x, z, h));
   { let i = 0; const cab = (x, z, h) => { const p = nearest(x, z, c => c === 3, 30); if (p) place('x' + i, 'cab', p[0], p[1], h || 0); i++; }; cab(W.spawn.x - 14, W.spawn.z + 10); S.cabs.forEach(([x, z, h]) => cab(x, z, h)); for (const d of W.doors.values()) cab(d[0] + 6, d[1] + 6); }
+  (S.big || []).forEach(([x, z, h, type], i) => place('g' + i, type, x, z, h));
   S.trolleys.forEach(([x, z, h], i) => place('t' + i, 'trolley', x, z, h));
   S.kayaks.forEach(([x, z, h], i) => place('k' + i, 'kayak', x, z, h));
   S.boards.forEach(([x, z], i) => place('b' + i, 'board', x, z, 0));
@@ -74,7 +75,7 @@ const note = (name) => { G.journal[name] = (G.journal[name] || 0) + 1; localStor
 
 // ---------- actions ----------
 const walkable = c => c === 0 || c === 3 || c === 5;
-function nearEnt() { const me = G.me; let best = null, bd = 2.8; for (const e of G.ents.values()) { if (e.holder || e.type === 'ball') continue; const d = hyp(e.x - me.x, e.z - me.z) - (VEH[e.type].big ? 1.3 : 0); if (d < bd) { bd = d; best = e; } } return best; }
+function nearEnt() { const me = G.me; let best = null, bd = 2.8; for (const e of G.ents.values()) { if (e.holder || e.type === 'ball') continue; const d = hyp(e.x - me.x, e.z - me.z) - (VEH[e.type].long ? 2.4 : VEH[e.type].big ? 1.3 : 0); if (d < bd) { bd = d; best = e; } } return best; }
 function nearSpot() { const me = G.me; let best = null, bd = 2.2; for (const s of W.sitSpots) { const d = hyp(s.x - me.x, s.z - me.z); if (d < bd && !s.taken) { bd = d; best = s; } } return best; }
 // ---------- the big list of small things to do (see things.js) ----------
 const thingIx = {}, marks = [];
@@ -153,10 +154,12 @@ function lookAround() { const me = G.me; for (const l of W.labels) { const r = l
 export function currentAction() {
   const me = G.me;
   if (me.slide) return { label: 'Wheee!', fn: () => {} };
+  if (me.ride) return { label: 'Get out', fn: () => alight() };
   if (me.veh) { const s = nearAct(); if (s && (s.k === 'wash' || s.k === 'air')) return { label: SPOT[s.k], fn: () => doSpot(s) }; return { label: VEH[me.veh.type].big ? 'Get out' : 'Hop off', fn: dismount }; }
   if (me.sit) { const q = thingFor(me.sit.tbl ? 'table' : me.sit.k); return q ? { label: q.t[0], fn: () => doThing(q) } : { label: 'Stand up', fn: () => { me.sit = null; } }; }
   if (me.fish) return me.fish.state === 'bite' ? { label: 'Reel in!', hot: true, fn: reel } : { label: 'Stop fishing', fn: stopFishing };
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', hot: true, fn: takeGear };
+  { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, hot: true, fn: () => board(rd) }; }
   const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
   const act = nearAct();
@@ -185,7 +188,7 @@ function dismount(silent) {
   let land = null;
   if (e.type === 'kayak') { land = nearest(me.x, me.z, walkable, 11); if (!land) { if (!silent) G.toast('Paddle closer to the shore first.'); return false; } }
   e.x = me.x; e.z = me.z; e.h = me.h; e.holder = 0; me.veh = null; detachVeh(me);
-  if (land) { me.x = land[0]; me.z = land[1]; } else { const off = VEH[e.type].big ? 2.2 : 1.1, sx = me.x + Math.cos(me.h) * off, sz = me.z - Math.sin(me.h) * off; if (walkable(cell(sx, sz))) { me.x = sx; me.z = sz; } }
+  if (land) { me.x = land[0]; me.z = land[1]; } else { const off = VEH[e.type].long ? 2.7 : VEH[e.type].big ? 2.2 : 1.1, sx = me.x + Math.cos(me.h) * off, sz = me.z - Math.sin(me.h) * off; if (walkable(cell(sx, sz))) { me.x = sx; me.z = sz; } }
   me.speed = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); return true;
 }
 export function emote(k) { const me = G.me, e = EMOTES[k]; if (!e) return; showEmote(me, k); G.net && G.net.send({ t: 'e', k }); }
@@ -213,12 +216,13 @@ export function onNet(m) {
     case 'joined': G.me.id = m.id; G.me.name = m.name; G.online = true; for (const o of G.others.values()) dropOther(o); G.others.clear(); for (const p of m.players) addOther(p); for (const [id, e] of Object.entries(m.ents || {})) applyEnt(id, e); G.onPlayers(); break;
     case 'in': addOther(m); G.toast(`${m.name} is here!`); G.sfx('win'); G.onPlayers(); break;
     case 'out': { const o = G.others.get(m.id); if (o) { G.toast(`${o.name} left.`); dropOther(o); G.others.delete(m.id); G.onPlayers(); } break; }
-    case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; } } break;
+    case 'u': for (const id in m.p) { const o = G.others.get(+id); if (o) { const s = m.p[id]; if (!o.has) { o.x = s[0]; o.z = s[1]; o.y = s[2]; o.h = s[3]; o.has = true; o.model.visible = true; } o.tx = s[0]; o.tz = s[1]; o.ty = s[2]; o.th = s[3]; o.anim = s[4]; o.v = s[5]; o.item = s[6]; o.speed = s[7] || 0; o.ride = s[8] || 0; o.seat = typeof s[9] === 'number' ? s[9] : 0; o.dest = typeof s[9] === 'string' ? s[9] : ''; } } break;
     case 'e': { const o = G.others.get(m.id); if (o) showEmote(o, m.k); break; }
     case 'fx': { const o = G.others.get(m.id); if (!o) break; if (m.k === 1 && FISH[m.d]) G.toast(`${o.name} caught a ${FISH[m.d]}!`); else if (m.k === 2 && FINDS[m.d]) G.toast(`${o.name} dug up a ${FINDS[m.d]}!`); else if (m.k === 3) blow(o); else if (m.k === 7 && ALL[m.d]) { bubble(o, ALL[m.d].t[1]); if (ALL[m.d].t[2]) o.emote = { anim: ALL[m.d].t[2], until: G.t + 2.2 }; } else if (m.k === 4 && BUGS[m.d]) G.toast(`${o.name} caught a ${BUGS[m.d]}!`); else if (m.k === 5) { const b = m.d >= 100 ? WATERBIRDS[m.d - 100] : BIRDS[m.d]; if (b) G.toast(`${o.name} spotted a ${b}!`); } break; }
     case 'ent': applyEnt(m.id, m); break;
     case 'ball': { const e = G.ents.get(m.id); if (e) { e.x = m.x; e.z = m.z; e.vx = m.vx; e.vz = m.vz; e.bvy = 3; } break; }
-    case 'deny': if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
+    case 'deny': if (G.summon && G.summon.e.id === m.id) { G.summon.e.holder = -2; G.summon = null; G.toast('A friend took that Cybercab. Call another one.'); }
+      if (G.me.veh && G.me.veh.id === m.id) { const e = G.me.veh; G.me.veh = null; detachVeh(G.me); e.holder = -2; G.toast('A friend got there first!'); } break;
     case 'closed': G.online = false; for (const o of G.others.values()) dropOther(o); G.others.clear(); G.onPlayers(); G.toast('Lost the connection. You can keep exploring on your own.'); break;
   }
 }
@@ -227,6 +231,49 @@ function addOther(p) { const o = { id: p.id, name: p.name, look: p.look, model: 
 function dropOther(o) { scene.remove(o.model); const k = kites.get(o); if (k) { scene.remove(k.m, k.line); kites.delete(o); } }
 
 // ---------- per-frame ----------
+// ---------- riding along as a passenger (online) ----------
+// One more friend fits in a Cybercab and four more in a car, the bus or the fire truck. Whoever got in first drives (or picks where the cab goes).
+// A passenger does not hold the vehicle: they just say "I am riding in x, seat n" in their own state, and every screen seats them next to the driver.
+const SEATS = { cab: [[.8, 0]], car: [[.8, 0], [0, -1.15], [.8, -1.15], [.4, -1.15]], bus: [[.7, -1.3], [-.7, -1.3], [.7, -2.7], [-.7, -2.7]], firetruck: [[.7, -1.2], [-.7, -1.2], [.7, -2.4], [-.7, -2.4]] };
+const ridersOf = id => { const a = []; for (const o of G.others.values()) if (o.ride === id) a.push(o); return a; };
+function seatAt(d, type, seat, out) { const q = SEATS[type][seat] || SEATS[type][0], c = Math.cos(d.h), sn = Math.sin(d.h); out.x = d.x + c * q[0] + sn * q[1]; out.z = d.z - sn * q[0] + c * q[1]; return out; }
+function nearRide() { const me = G.me; let best = null, bd = 3.8; for (const o of G.others.values()) { if (!o.has || !o.v) continue; const ent = G.ents.get(o.v); if (!ent || !SEATS[ent.type]) continue; const d = hyp(o.x - me.x, o.z - me.z) - (VEH[ent.type].long ? 1.5 : 0); if (d < bd && ridersOf(ent.id).length < SEATS[ent.type].length) { bd = d; best = o; } } return best; }
+function freeSeat(id, type) { const used = new Set(ridersOf(id).map(r => r.seat)); for (let i = 0; i < SEATS[type].length; i++) if (!used.has(i)) return i; return -1; }
+function board(o) { const me = G.me, ent = G.ents.get(o.v); if (!ent) return; const seat = freeSeat(ent.id, ent.type); if (seat < 0) return G.toast('That one is full.'); me.ride = { o, id: ent.id, type: ent.type, seat }; me.sit = null; me.speed = 0; me.emote = null; stopFishing(); G.sfx('pop'); G.toast(ent.type === 'cab' ? `You are riding with ${o.name}. They pick where the cab goes.` : `You are riding with ${o.name}. They are driving.`); }
+function alight(why) { const me = G.me, r = me.ride; if (!r) return; me.ride = null; me.speed = 0;
+  for (const side of [1, -1, 0]) { const d = VEH[r.type].long ? 2.6 : 2.1, x = r.o.x + Math.cos(r.o.h) * d * side, z = r.o.z - Math.sin(r.o.h) * d * side; if (!side || walkable(cell(x, z))) { me.x = x; me.z = z; break; } }
+  if (why) G.toast(why); G.sfx('pop'); }
+const _seat = {};
+function rideAlong(dt) {
+  const me = G.me, r = me.ride, o = r.o;
+  if (!G.online || !G.others.has(o.id) || o.v !== r.id) return alight(`${o.name} got out, so you hop out too.`);
+  for (const q of ridersOf(r.id)) if (q.seat === r.seat && q.id < me.id) { r.seat = freeSeat(r.id, r.type); if (r.seat < 0) return alight('That one is full.'); }      // two friends picked the same seat
+  const px = me.x, pz = me.z; seatAt(o, r.type, r.seat, _seat); me.x = _seat.x; me.z = _seat.z; me.h = o.h; me.y = o.y; me.vy = 0; me.speed = o.speed; me.anim = 3; me.dive = false; me.depth = 0;
+  if (hyp(me.x - px, me.z - pz) > 120) { G.forceWorld = true; W.tuftAt = [1e9, 1e9]; G.cam.yaw = me.h + Math.PI; }      // the cab skipped ahead on a far trip
+  G.input.jump = false; G.jumpLabel = 'Jump'; const ic = r.type === 'cab'; if (ic !== !!G.inCab) { G.inCab = ic; G.onCab && G.onCab(ic); }
+  me.model.position.set(me.x, me.y + VEH[r.type].seat, me.z); me.model.rotation.y = me.h; poseKid(me.model, 3, G.t, 0); ripple.visible = false;
+}
+export function cabRide() { const r = G.me.ride; return r ? { name: r.o.name, dest: r.o.dest || '' } : null; }
+
+// ---------- calling a Cybercab to where you are ----------
+export function summonCab() {
+  const me = G.me; if (me.veh || me.ride) return G.toast('You already have a ride.'); if (G.summon) return G.toast('Your Cybercab is on its way.');
+  let best = null, bd = 1e9; for (const e of G.ents.values()) if (e.type === 'cab' && !e.holder) { const d = hyp(e.x - me.x, e.z - me.z); if (d < bd) { bd = d; best = e; } }
+  if (!best) return G.toast('All the Cybercabs are busy. Try again in a minute.'); if (bd < 14) return G.toast('There is a Cybercab right next to you!');
+  const r = route(W.M, best.x, best.z, me.x, me.z); if (!r || r.L < 1 || r.miss > 220) return G.toast('A Cybercab cannot reach you here. Walk closer to a street and call again.');
+  const s = { e: best, p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, on: false }; let bl = r.L, bm = 1e9;       // stop at the spot on the street closest to you, not at the next corner
+  for (let d = Math.max(0, r.L - 300); d <= r.L; d += 2) { s.i = along(s, d, _o); const m = hyp(_o.x - me.x, _o.z - me.z); if (m < bm) { bm = m; bl = d; } } s.L = Math.max(1, bl); s.i = 0; s.far = bm;
+  // a cab from far away joins its route 160 m before the end, so the wait is short
+  s.d = Math.max(0, s.L - 160); s.v = s.d > 0 ? 12 : 0; G.summon = s; best.holder = me.id || -1; G.net && G.net.send({ t: 'take', id: best.id });
+  G.sfx('blip'); bubble(me, '🚕'); G.toast('A Cybercab is on its way to the street nearest you!'); return true;
+}
+function updateSummon(dt) {
+  const s = G.summon; if (!s) return; const e = s.e, left = s.L - s.d; s.v += clamp(Math.min(15, Math.sqrt(6 * Math.max(0, left - 1)) + 1.2) - s.v, -11 * dt, 4 * dt); s.d = Math.min(s.L, s.d + s.v * dt); s.i = along(s, s.d, _o);
+  const off = left < 20 ? 2.5 : 1.5, tx = _o.x - _o.dz * off, tz = _o.z + _o.dx * off, k = s.on ? Math.min(1, dt * 5) : 1; s.on = true; e.x += (tx - e.x) * k; e.z += (tz - e.z) * k; e.h += angDiff(Math.atan2(_o.dx, _o.dz), e.h) * (k === 1 ? 1 : Math.min(1, dt * 4));
+  if (e.model) { e.model.visible = true; e.model.position.set(e.x, .2, e.z); e.model.rotation.set(0, e.h, 0); }
+  if (left < .2) { G.summon = null; e.holder = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); G.sfx('win'); bubble(G.me, '🚕'); G.toast(s.far > 30 ? `Your Cybercab is waiting on the street, about ${Math.round(s.far / 10) * 10} m away.` : 'Your Cybercab is here! Walk up to it and hop in.'); }
+}
+
 // ---------- swimming and diving ----------
 const GEAR_HINT = 'To dive under you need diving gear: look for the red bag at the end of the fishing dock in Brushy Creek Lake Park.';
 let ripple = null, diveBag = null;
@@ -246,7 +293,8 @@ function canGo(x, z) {
 // Everything solid is treated as one or more circles on the ground: tree trunks, lamp posts, parked cars, traffic, friends…
 const _cs = [];
 function vehCircles(type, x, z, h) {
-  if (VEH[type].big) { const sx = Math.sin(h) * 1.35, sz = Math.cos(h) * 1.35; _cs.push(x - sx, z - sz, 1, x, z, 1, x + sx, z + sz, 1); }
+  if (VEH[type].long) { const sx = Math.sin(h), sz = Math.cos(h); for (const k of XL) _cs.push(x + sx * k, z + sz * k, 1.25); }
+  else if (VEH[type].big) { const sx = Math.sin(h) * 1.35, sz = Math.cos(h) * 1.35; _cs.push(x - sx, z - sz, 1, x, z, 1, x + sx, z + sz, 1); }
   else if (type === 'trolley') _cs.push(x + Math.sin(h), z + Math.cos(h), .45); else _cs.push(x, z, type === 'cart' ? .85 : type === 'kayak' ? .6 : .38);
 }
 function gather(x, z, R) {
@@ -254,14 +302,14 @@ function gather(x, z, R) {
   for (let cz = Math.floor((z - R) / CH); cz <= Math.floor((z + R) / CH); cz++) for (let cx = Math.floor((x - R) / CH); cx <= Math.floor((x + R) / CH); cx++) { const a = W.solids.get(cx + ',' + cz); if (a) for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - x) < R && Math.abs(a[i + 1] - z) < R) _cs.push(a[i], a[i + 1], a[i + 2]); }
   for (const e of nearEnts) if (!e.holder && e !== me.veh && Math.abs(e.x - x) < R + 3 && Math.abs(e.z - z) < R + 3) vehCircles(e.type, e.x, e.z, e.h);
   for (const c of cars) if (c.r && Math.abs(c.x - x) < R + 3 && Math.abs(c.z - z) < R + 3) vehCircles('car', c.x, c.z, c.h);
-  for (const o of G.others.values()) if (o.has && Math.abs(o.x - x) < R + 3 && Math.abs(o.z - z) < R + 3) { const ent = o.v ? G.ents.get(o.v) : null; if (ent) vehCircles(ent.type, o.x, o.z, o.h); else _cs.push(o.x, o.z, .33); }
+  for (const o of G.others.values()) if (o.has && !o.ride && Math.abs(o.x - x) < R + 3 && Math.abs(o.z - z) < R + 3) { const ent = o.v ? G.ents.get(o.v) : null; if (ent) vehCircles(ent.type, o.x, o.z, o.h); else _cs.push(o.x, o.z, .33); }
   for (const w of walkers) if (w.on) { _cs.push(w.x, w.z, .36); if (w.dog) _cs.push(w.dog.position.x, w.dog.position.z, .3); }
 }
-function fits(x, z, h) { const fx = Math.sin(h), fz = Math.cos(h); for (const k of [-1.7, 0, 1.7]) for (const s of [-.8, .8]) if (!canGo(x + fx * k + fz * s, z + fz * k - fx * s)) return false; return true; }
+function fits(x, z, h) { const fx = Math.sin(h), fz = Math.cos(h), lg = G.me.veh && VEH[G.me.veh.type].long; for (const k of lg ? [-4.1, -2, 0, 2, 4, 5.7] : [-1.7, 0, 1.7]) for (const s of lg ? [-1.1, 1.1] : [-.8, .8]) if (!canGo(x + fx * k + fz * s, z + fz * k - fx * s)) return false; return true; }
 function thud(v) { const me = G.me; if (G.t < (me.thudT || 0)) return; me.thudT = G.t + .45; G.sfx('bump', Math.min(1, v / 12)); }
-const ONE = [0], LONG = [-1.35, 0, 1.35];
+const ONE = [0], LONG = [-1.35, 0, 1.35], XL = [-3.2, -1.6, 0, 1.6, 3.2, 4.8];
 function bump() {
-  const me = G.me, type = me.veh ? me.veh.type : '', big = !!type && VEH[type].big, offs = big ? LONG : ONE, r = big ? 1 : type === 'cart' ? .85 : type ? .42 : .33;
+  const me = G.me, type = me.veh ? me.veh.type : '', big = !!type && VEH[type].big, lg = big && VEH[type].long, offs = lg ? XL : big ? LONG : ONE, r = lg ? 1.25 : big ? 1 : type === 'cart' ? .85 : type ? .42 : .33;
   gather(me.x, me.z, 7); if (!_cs.length) return; const fx = Math.sin(me.h), fz = Math.cos(me.h); let hard = 0;
   for (let pass = 0; pass < 2; pass++) for (const k of offs) { const cx = me.x + fx * k, cz = me.z + fz * k;
     for (let i = 0; i < _cs.length; i += 3) { const dx = cx - _cs[i], dz = cz - _cs[i + 1], rr = r + _cs[i + 2], d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue;
@@ -271,7 +319,7 @@ function bump() {
       if (into > .25 && !pass) { hard = Math.max(hard, me.speed * into); me.speed *= 1 - Math.min(1, into) * (type ? .55 : .3); } } }
   if (hard > 4) thud(hard);
 }
-function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed)] }); } }
+function share(dt) { const me = G.me; sendAcc += dt; if (G.net && G.online && sendAcc > .1) { sendAcc = 0; const r = v => Math.round(v * 100) / 100; G.net.send({ t: 's', s: [r(me.x), r(me.z), r(me.y), r(me.h), me.anim, me.veh ? me.veh.id : 0, me.item, r(me.speed), me.ride ? me.ride.id : 0, me.ride ? me.ride.seat : me.auto ? (n => n.length > 16 ? n.slice(0, 15) + '…' : n)(String(me.auto.name)) : 0] }); } }
 function updateMe(dt) {
   const me = G.me, inp = G.input; let mag = Math.min(1, hyp(inp.x, inp.y));
   if (me.slide) {                                             // climb the ladder, then whoosh down
@@ -281,6 +329,7 @@ function updateMe(dt) {
     if (q.t > 2.05) { me.slide = null; G.toast('Wheee!'); note('Slide Ride'); G.sfx('win'); }
     me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed); share(dt); return;
   }
+  if (me.ride) { rideAlong(dt); share(dt); return; }
   if (me.sit) { if (mag > .45 || inp.jump) { me.sit = null; } else mag = 0; }
   if (me.fish && mag > .3) stopFishing();
   if (me.busy > 0) { me.busy -= dt; mag = 0; if (me.busy <= 0 && me.digging) digDone(); if (me.busy <= 0 && me.then) { const f = me.then; me.then = null; f(); } }
@@ -304,7 +353,7 @@ function updateMe(dt) {
   }
   if (!me.sit && !(spec && spec.auto)) bump();
   const c = cell(me.x, me.z), ground = me.sit ? (me.sit.k === 'swing' ? .75 : .3) : me.veh ? (spec.water ? .08 : c === 3 ? .2 : c === 5 ? .67 : .03) : swimming ? .05 - me.depth : c === 3 ? .2 : c === 5 ? .67 : .02;
-  if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type); if (q) { doThing(q, true); if (!spec.water && !spec.big) me.vy = 4.6; } }
+  if (inp.jump && me.veh && !spec.auto && me.y <= ground + .05) { const q = thingFor(me.veh.type === 'firetruck' ? 'horn' : me.veh.type); if (spec.long) G.sfx('horn', .5); if (q) { doThing(q, true); if (!spec.water && !spec.big) me.vy = 4.6; } }
   if (inp.jump && swimming) toggleDive();                    // in the water the Jump button dives and comes back up
   if (inp.jump && !me.veh && !swimming && !me.sit && me.y <= ground + .02) { me.vy = 6.8; G.sfx('jump'); } inp.jump = false;
   G.jumpLabel = swimming ? (me.dive ? 'Surface' : 'Dive') : 'Jump';
@@ -312,6 +361,7 @@ function updateMe(dt) {
   if (me.emote && (G.t > me.emote.until || mag > .2)) me.emote = null;
   me.anim = me.sit ? (me.sit.k === 'swing' ? 4 : 3) : me.veh ? spec.anim : swimming ? (me.emote ? me.emote.anim : me.depth > .4 ? 18 : 2) : me.digging ? 8 : me.fish ? 11 : me.emote ? me.emote.anim : 0;
   me.model.position.set(me.x, me.y + (spec ? spec.seat : 0), me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed);
+  if (me.vehModel && me.vehModel.userData.blink) me.vehModel.userData.blink.material.color.setHex(me.speed > 1 && (G.t * 3 | 0) % 2 ? 0xffffff : 0xff3b30);
   if (me.vehModel && me.vehModel.userData.paddle) me.vehModel.userData.paddle.rotation.z = Math.sin(G.t * 4) * .5 * Math.min(1, me.speed);
   if (swimming && !me.wasSwim) { G.sfx('plop'); G.sfx('splash', .6); if (!G.swimTip) { G.swimTip = 1; G.toast(G.gear ? 'You are swimming! Tap Dive to go under the water.' : 'You are swimming! ' + GEAR_HINT); } } me.wasSwim = swimming;
   { const mk = me.model.userData.mask; if (mk) mk.visible = G.gear && swimming; const up = swimming && me.depth < .4; ripple.visible = up; if (up) { const k = (G.t * .9) % 1; ripple.position.set(me.x + Math.sin(me.h) * .5, .185, me.z + Math.cos(me.h) * .5); ripple.scale.setScalar(.7 + k * (1.1 + me.speed * .25)); ripple.material.opacity = .65 * (1 - k); }
@@ -327,7 +377,8 @@ function updateOthers(dt) {
   const k = 1 - Math.exp(-dt * 10);
   for (const o of G.others.values()) { if (!o.has) continue;
     if (hyp(o.tx - o.x, o.tz - o.z) > 30) { o.x = o.tx; o.z = o.tz; } o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k; o.y += (o.ty - o.y) * k; o.h += angDiff(o.th, o.h) * k;
-    const ent = o.v ? G.ents.get(o.v) : null, type = ent ? ent.type : null; if (type !== o.vehType) attachVeh(o, ent); if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; }
+    const ent = o.v ? G.ents.get(o.v) : null; let type = ent ? ent.type : null; if (type !== o.vehType) attachVeh(o, ent); if (ent) { ent.x = o.x; ent.z = o.z; ent.h = o.h; }
+    if (o.ride && !ent) { const re = G.ents.get(o.ride), me = G.me; let d = me.veh && me.veh.id === o.ride ? me : null; if (!d) for (const q of G.others.values()) if (q.v === o.ride) d = q; if (d && re && SEATS[re.type]) { seatAt(d, re.type, o.seat, o); o.h = d.h; o.y = d.y; type = re.type; } }      // a passenger sits beside whoever drives
     if (o.emote && G.t > o.emote.until) o.emote = null;
     o.model.position.set(o.x, o.y + (type ? VEH[type].seat : 0), o.z); o.model.rotation.y = o.h; poseKid(o.model, o.anim || (o.emote ? o.emote.anim : 0), G.t, o.speed); setHand(o, o.item);
     if (o.bub && G.t > o.bubUntil) { o.model.remove(o.bub); o.bub = null; }
@@ -336,7 +387,7 @@ function updateOthers(dt) {
 }
 function updateEnts(dt) {
   const me = G.me; entAcc += dt;
-  if (entAcc > .35) { entAcc = 0; nearEnts = []; for (const e of G.ents.values()) { if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e); const show = !e.holder && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
+  if (entAcc > .35) { entAcc = 0; nearEnts = []; for (const e of G.ents.values()) { if (e.type !== 'ball' && Math.abs(e.x - me.x) < 60 && Math.abs(e.z - me.z) < 60) nearEnts.push(e); const show = (!e.holder || G.summon && G.summon.e === e) && hyp(e.x - me.x, e.z - me.z) < (VEH[e.type] && VEH[e.type].big ? 170 : 230); if (show && !e.model) { e.model = e.type === 'ball' ? makeBall(e.kind) : makeVehicle(e.type, e.n); scene.add(e.model); } if (e.model) e.model.visible = show; if (show && e.type !== 'ball') { e.model.position.set(e.x, e.type === 'kayak' ? (cell(e.x, e.z) === 2 ? .05 : .12) : cell(e.x, e.z) === 3 ? .2 : .03, e.z); e.model.rotation.set(0, e.h, e.type === 'bike' ? .25 : 0); } } }
   for (const b of balls) { if (b.cool) b.cool = Math.max(0, b.cool - dt); const moving = Math.abs(b.vx) + Math.abs(b.vz) > .05 || b.by > 0 || b.bvy > 0;
     if (moving) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (cell(nx, b.z) === 1) b.vx *= -.6; else b.x = nx; if (cell(b.x, nz) === 1) b.vz *= -.6; else b.z = nz; const f = Math.exp(-dt * (cell(b.x, b.z) === 2 ? 2.5 : 1.1)); b.vx *= f; b.vz *= f; if (b.by < 1.2) for (const e of nearEnts) { if (!VEH[e.type].big || e.holder || Math.abs(e.x - b.x) > 3.2 || Math.abs(e.z - b.z) > 3.2) continue; const sx = Math.sin(e.h) * 1.35, sz = Math.cos(e.h) * 1.35; for (let k = -1; k <= 1; k++) { const dx = b.x - e.x - sx * k, dz = b.z - e.z - sz * k, d = hyp(dx, dz); if (d < 1.2 && d > .01) { const nx = dx / d, nz = dz / d, vn = b.vx * nx + b.vz * nz; b.x += nx * (1.2 - d); b.z += nz * (1.2 - d); if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vz -= 1.6 * vn * nz; } } } }
       b.bvy -= 16 * dt; b.by += b.bvy * dt; if (b.by < 0) { b.by = 0; b.bvy = b.bvy < -2 ? -b.bvy * .45 : 0; } }
@@ -391,7 +442,7 @@ function updateWalkers(dt) {
     if (w.dog) { const g = w.dog, u = g.userData, gx = w.x + Math.sin(w.h) * 1.1 + Math.cos(w.h) * .55, gz = w.z + Math.cos(w.h) * 1.1 - Math.sin(w.h) * .55; g.position.x += (gx - g.position.x) * k; g.position.z += (gz - g.position.z) * k; g.position.y = w.model.position.y; g.rotation.y = w.h; u.tail.rotation.y = Math.sin(G.t * 12 + i) * .7; const sw = near ? 0 : Math.sin(G.t * 11 + i) * .6; u.legs.forEach((l, j) => { l.rotation.x = j % 2 ? sw : -sw; }); }
   }
 }
-export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateKites(dt); updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; lookAround(); } }
+export function updateGame(dt) { G.t += dt; updateMe(dt); updateOthers(dt); updateEnts(dt); updateSummon(dt); updateKites(dt); updateAmbient(dt); updateShot(dt); lookAcc += dt; if (lookAcc > 1) { lookAcc = 0; lookAround(); } }
 
 // ---------- the self-driving cab ----------
 // The cab follows its route like a careful driver: it pulls away gently, slows for bends, steers round parked cars
@@ -429,5 +480,5 @@ export function cabGo(x, z, name, scenic) { const me = G.me; if (!me.veh || me.v
   const far = r.L > 1800 && !scenic; me.auto = { p: r.p, acc: r.acc, L: r.L, d: 0, v: 0, i: 0, off: 0, top: scenic && r.L > 1800 ? 30 : 23, name, hop: far ? [Math.min(240, r.L * .1), r.L - 320] : null, wait: false }; return true; }
 export function cabStop() { G.me.auto = null; }
 export function cabInfo() { const a = G.me.auto; return a ? { name: a.name, left: a.L - a.d, L: a.L, v: a.v, top: a.top, p: a.p, acc: a.acc, d: a.d, hop: a.hop } : null; }
-export function cabLeave() { if (G.me.veh && G.me.veh.type === 'cab') dismount(); }
+export function cabLeave() { if (G.me.ride) alight(); else if (G.me.veh && G.me.veh.type === 'cab') dismount(); }
 export function cabThing(i) { const t = THINGS.cab.list[i]; bubble(G.me, t[1]); return ticked(t[0], t[3], true); }

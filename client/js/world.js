@@ -404,7 +404,8 @@ function* buildChunk(cx, cz, lod) {
   // ----- props -----
   const signs = [];
   const sol = [];                     // round things you bump into: x, z, radius
-  for (const pr of W.props.get(key) || []) { if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
+  for (const pr of W.props.get(key) || []) { if (pr.live) continue;       // the bus and the fire truck can be driven: game.js makes them
+    if (pr.t === 'sign') signs.push(pr); drawProp(acc, pr, lod, boards); const rr = SOLID[pr.t]; if (rr > 0) sol.push(pr.x, pr.z, rr); else if (rr < 0) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0); for (let d = -3; d <= 3; d += 1.5) sol.push(pr.x + d * sn, pr.z + d * cs, 1.35); } if (late()) yield; }
   // ----- shore rocks and reeds -----
   const sh = W.shoreIdx.get(key);
   if (sh) for (let i = 0; i < sh.length; i += 2) { const r = R(); if (r < .3) { const s = .35 + R() * .8; blob(acc, sh[i] + (R() - .5) * 5, .15, sh[i + 1] + (R() - .5) * 5, s * 1.4, s * .7, s * 1.1, C(pk([0xd9d2c0, 0xc9c2b0, 0xe6dfcc])), 6); } else if (r < .5 && lod) { const x = sh[i] + (R() - .5) * 3, z = sh[i + 1] + (R() - .5) * 3; for (let k = 0; k < 4; k++) { const hgt = .8 + R() * .8, rx = x + (R() - .5) * 1.2, rz = z + (R() - .5) * 1.2; box(acc, rx, hgt / 2, rz, .05, hgt, .05, R() * 3, C(0x6f9f3a)); if (R() < .5) box(acc, rx, hgt, rz, .11, .3, .11, 0, C(0x6b4423)); } } }

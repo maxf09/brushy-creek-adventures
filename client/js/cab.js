@@ -1,6 +1,6 @@
 // The screen inside the self-driving Cybercab: pick a place, play a mini game, music and lights.
 // Parents: to add a mini game, write a function like stars() below and add it to GAMES.
-import { G, cabGo, cabStop, cabInfo, cabThing, cabLeave } from './game.js';
+import { G, cabGo, cabStop, cabInfo, cabThing, cabLeave, cabRide } from './game.js';
 
 const TUNES = [['do', 'mi', 'sol', 'mi', 'do', 'mi', 'sol', 'la'], ['sol', 'sol', 'la', 'sol', 'mi', 'do', 're', 'mi'], ['la', 'sol', 'mi', 're', 'do', 're', 'mi', 'sol']];
 const GLOW = [0x7fd8ff, 0xff7ab8, 0x8aff8a, 0xffd23f, 0xb79bff, 0xffffff];
@@ -19,13 +19,16 @@ export function initCab({ W, places, getPin }) {
   const status = (st, bar) => { const a = cabInfo(); st.textContent = a ? `Driving to ${a.name} · ${km(a.left)} to go` : arrived ? `You have arrived at ${arrived}.` : 'No steering wheel. Just tell me where to go!'; if (bar) { bar.hidden = !a; if (a) bar.firstChild.style.width = Math.round((1 - a.left / a.L) * 100) + '%'; } return !!a; };
 
   const VIEWS = {
-    home() { const { st, body } = frame('Cybercab'); const bar = mk('div', 'bar'); bar.append(mk('i')); body.append(bar); const g = mk('div', 'g'); body.append(g); let was = status(st, bar);
+    home() { if (cabRide()) return show('rider'); const { st, body } = frame('Cybercab'); const bar = mk('div', 'bar'); bar.append(mk('i')); body.append(bar); const g = mk('div', 'g'); body.append(g); let was = status(st, bar);
       g.append(mk('button', 'go', '🗺 Take me to…', () => show('places')), mk('button', '', '🎮 Mini games', () => show('games')),
         mk('button', '', '🎵 Music', () => { const t = TUNES[tune++ % TUNES.length]; t.forEach((n, i) => later(() => G.sfx(n), i * 230)); cabThing(4); }),
         mk('button', '', '🌈 Lights', () => { const m = G.me.vehModel && G.me.vehModel.userData.glow; if (m) m.material.color.setHex(GLOW[++glow % GLOW.length]); G.sfx('pop'); cabThing(5); }));
       const stop = mk('button', 'wide', '⏹ Stop here', () => { cabStop(); endHop(); G.toast('The cab pulls over.'); show('home'); }); stop.hidden = !was; g.append(stop);
       const out = mk('button', 'wide go', '🚪 Get out here', () => { arrived = ''; cabLeave(); }); out.hidden = was || !arrived; g.append(out);
       tick = setInterval(() => { const on = status(st, bar); if (on !== was) { was = on; stop.hidden = !on; out.hidden = on || !arrived; } }, 250); },
+    rider() { const { st, body } = frame('Cybercab'), g = mk('div', 'g'); body.append(g);      // a friend got in first, so they choose where it goes
+      const say = () => { const r = cabRide(); if (r) st.textContent = r.dest ? `Riding with ${r.name} to ${r.dest}.` : `Riding with ${r.name}. They pick where the cab goes.`; }; say(); tick = setInterval(say, 500);
+      g.append(mk('button', '', '🎮 Mini games', () => show('games')), mk('button', '', '🎵 Music', () => { const t = TUNES[tune++ % TUNES.length]; t.forEach((n, i) => later(() => G.sfx(n), i * 230)); cabThing(4); }), mk('button', 'wide go', '🚪 Get out here', () => cabLeave())); },
     places() { const { body } = frame('Take me to…', true); const l = mk('div', 'rows'); body.append(l); const all = dests();
       const sc = mk('button', 'back', '', () => { scenic = !scenic; lab(); G.sfx('pop'); }), lab = () => { sc.textContent = scenic ? '🏞 Far trips: drive the whole way' : '⏩ Far trips: skip the middle'; }; lab();
       l.append(mk('button', 'go', '🎲 Surprise me', () => go(all[1 + Math.floor(Math.random() * (all.length - 1))]))); for (const d of all) l.append(mk('button', '', d[0], () => go(d))); body.append(sc); },

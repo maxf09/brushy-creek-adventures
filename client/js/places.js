@@ -73,11 +73,11 @@ export function setupPlaces(M, env) {
     const cover = (d, w, dep, y) => { const cx = E.x + nx * d, cz = E.z + nz * d, hw = w / 2 + .4, hd = dep / 2 + .4, q = [cx - tx * hw - nx * hd, cz - tz * hw - nz * hd, cx + tx * hw - nx * hd, cz + tz * hw - nz * hd, cx + tx * hw + nx * hd, cz + tz * hw + nz * hd, cx - tx * hw + nx * hd, cz - tz * hw + nz * hd]; covers.push({ p: q, b: bbox(q), y }); };
     if (b.canopy) { covers.push({ p, b: bb, y: b.h - .8 }); spot('air', -Math.min(4, b.minD * .3), 0); continue; }
     if (kind === 'market') cover(2.3, Math.min(L * .95, 34), 4.9, 3.8); else if (kind === 'school' && b.n) cover(2.6, 10.4, 5.8, 3.3); else if (kind === 'bank') cover(1.5, 9, 3.2, 3.1);
-    if (kind === 'fire') { const o = prop('firetruck', 9, 0); if (o) spot('horn', 9, 2.6); else spot('horn', 3, 0); prop('flagpole', 5, -Math.min(L * .4, 9)); continue; }
+    if (kind === 'fire') { const o = prop('firetruck', 9, 0); if (o) { o.live = 1; (seeds.big = seeds.big || []).push([o.x, o.z, o.r, 'firetruck']); } if (o) spot('horn', 9, 2.6); else spot('horn', 3, 0); prop('flagpole', 5, -Math.min(L * .4, 9)); continue; }
     if (DOOR[kind]) spot(DOOR[kind], 2.6, 0);
     if (kind === 'market') { for (const s of [-1, 1]) { const o = prop('corral', 9, s * Math.min(L * .3, 14)); if (o) for (let i = 0; i < 2; i++) seeds.trolleys.push([o.x + tx * (2.2 + i * 3.4) * s, o.z + tz * (2.2 + i * 3.4) * s, E.face]); } for (const s of [-1, 1]) prop('bench', 1.4, s * 6.5, { r: E.face }); }
     if (kind === 'food') for (const s of [-1, 1]) { const o = prop('patio', 4.6, s * Math.min(L * .32, 5.5)); if (o) for (const q of [-1, 1]) sitSpots.push({ k: 'bench', x: o.x + tx * q * .95, z: o.z + tz * q * .95, r: Math.atan2(-tx * q, -tz * q) }); }
-    if (kind === 'school' && b.n) { prop('flagpole', 8, -5); prop('monument', 15, -9, { text: b.n }); const bs = Math.max(10, Math.min(L * .32, 16)), bus = prop('bus', 8, bs, { r: E.rot }); if (bus) spot('bus', 8 + 2.6, bs); const rack = prop('rack', 3.2, -Math.min(L * .3, 12)); if (rack) seeds.wheels.push([rack.x + nx * 1.6, rack.z + nz * 1.6]); }
+    if (kind === 'school' && b.n) { prop('flagpole', 8, -5); prop('monument', 15, -9, { text: b.n }); const bs = Math.max(10, Math.min(L * .32, 16)), bus = prop('bus', 8, bs, { r: E.rot }); if (bus) { spot('bus', 8 + 2.6, bs); bus.live = 1; (seeds.big = seeds.big || []).push([bus.x, bus.z, bus.r, 'bus']); } const rack = prop('rack', 3.2, -Math.min(L * .3, 12)); if (rack) seeds.wheels.push([rack.x + nx * 1.6, rack.z + nz * 1.6]); }
     if ((kind === 'church' || kind === 'civic') && b.n && b.area > 250) prop('monument', 11, Math.min(L * .3, 7), { text: b.n });
     if (kind === 'civic' && b.n) prop('flagpole', 7, -Math.min(L * .3, 7));
   }
