@@ -1,29 +1,17 @@
 # Brushy Creek Adventures
 
-A gentle open-world game for kids, set in the real Brushy Creek neighborhood (Austin / Round Rock, Texas).
-No tasks, no story, no fighting. Walk, ride, paddle, fish, dig, fly a kite — alone, or in the one online world that everyone shares.
+A gentle open-world game for kids, set on the real map of Brushy Creek (Austin / Round Rock, Texas).
+No tasks, no story, no fighting. Walk, ride, paddle, fish, dig and fly a kite — alone, or in the one online world everyone shares.
 
-## Play at home
+**▶ Play now: https://orzelig.github.io/brushy-creek-adventures/**
 
-You need Node.js 18 or newer.
+It runs in the browser on tablets, phones and computers. Nothing to install and no account to make.
 
-```bash
-npm install
-npm start
-```
+This is a community game. Kids just play. Parents and neighbors are welcome to help build it: see [Help build the game](#help-build-the-game).
 
-The server prints two kinds of address:
+## For kids: how to play
 
-- `http://localhost:8080` for the computer it runs on.
-- `http://192.168.x.x:8080` for iPads and other devices on the same Wi-Fi.
-
-On each iPad, open the Wi-Fi address in Safari. For full screen, tap Share, then "Add to Home Screen", and open the game from the new icon.
-
-Each player picks **Play alone** or **Play online with everyone**. Everyone who plays online is in the same world (up to 40 at once; set the `MAX_PLAYERS` environment variable to change that).
-
-If an iPad can't connect, check that it is on the same Wi-Fi as the computer and that the computer's firewall allows incoming connections for Node.
-
-## Controls
+Pick how your explorer looks, type a name, then choose **Play alone** or **Play online with everyone**.
 
 | | Tablet | Keyboard |
 |---|---|---|
@@ -34,77 +22,59 @@ If an iPad can't connect, check that it is on the same Wi-Fi as the computer and
 | Jump | Jump button | Space |
 | Map | Tap the small map | M |
 
-## What kids can do
+Things to try:
 
-- Ride bikes, scooters, skateboards and golf carts; paddle kayaks on the lake and creek.
-- Swim, sit on benches, swing at playgrounds, kick soccer balls and beach balls around.
-- Pull a kite, fishing rod, shovel, duck food or bubbles out of the backpack.
-- Fill a scrapbook with fish caught (and released) and things dug up.
-- Jump to parks, the Community Center, Great Oaks Elementary, or straight to a friend from the map.
-- Talk with preset phrases and emotes only. There is no free-text chat.
+- Ride bikes, scooters, skateboards and golf carts; paddle a kayak on the lake and creek.
+- Swim, sit on benches, swing at the playgrounds, kick balls around.
+- Open the backpack for a kite, fishing rod, shovel, duck food or bubbles.
+- Fill your scrapbook with fish you caught (and let go) and things you dug up.
+- Open the map to jump to a park, the Community Center, Great Oaks Elementary, or a friend.
 
-## Safety choices
+On an iPad, tap Share → "Add to Home Screen" in Safari to play full screen.
 
-- No violence, no weapons, nothing to lose or fail.
-- No accounts and no personal data. Names are limited to 12 letters and digits.
-- Cars drive slowly and always stop for players.
-- The online world is open to anyone who can reach the server's address. Things left around it reset 30 minutes after the last player leaves.
+## For parents: what to know
+
+- **No violence.** No weapons, nothing to lose or fail. Cars drive slowly and always stop for players.
+- **No accounts, no ads, no tracking.** The game stores only the chosen look, name and scrapbook, and only on the device.
+- **No free-text chat.** Players talk with a fixed set of phrases and emotes.
+- **The online world is public.** Anyone with the link can join it, and each player's typed name (up to 12 letters and digits) is shown to the others. Ask your kids to use a nickname, or have them choose **Play alone**.
+- **The online world naps.** It runs on a free server that sleeps when nobody is online; the first player back waits up to a minute while it wakes up.
+
+## Help build the game
+
+You don't need to be a game developer. Good first changes are small: a new thing to find when digging, a new phrase, a new hat, a missing bench at your park.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md). It walks through your first pull request step by step, including if you have never made one.
+2. Look at the [open issues](https://github.com/orzelig/brushy-creek-adventures/issues) for ideas, or open one to suggest your own.
+3. Send a pull request. Once it is reviewed and merged, the change is live for every kid within a couple of minutes.
+
+Kids can help too: they are the best source of ideas and the best testers.
+
+## Run it on your own computer
+
+You need [Node.js](https://nodejs.org) 18 or newer.
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+Then open `http://localhost:8080`. The server also prints a Wi-Fi address (`http://192.168.x.x:8080`) that iPads on the same network can open, and "Play online" then means everyone on your Wi-Fi.
 
 ## How it is built
 
-- `server/server.js` serves the game and runs the multiplayer rooms over WebSockets (`/ws`).
-- `client/` is the game: three.js, no build step.
-- `client/data/map.json` is the world, generated from OpenStreetMap.
-- `tools/fetch_map.sh` and `tools/build_map.py` rebuild that file (`sh tools/fetch_map.sh && npm run map`).
+- `client/` is the whole game: plain JavaScript and three.js, no build step. Edit a file, reload the page.
+- `client/data/map.json` is the world, generated from OpenStreetMap by the scripts in `tools/`.
+- `server/server.js` is the small server that connects players in the online world.
 
-The ground is flat (no real elevation) and houses share one style; streets, parks, water, trails and building footprints are real.
+The streets, parks, water, trails and building footprints are real. The ground is flat and houses share one style.
 
-## Host the game on GitHub Pages
-
-The `client/` folder is a complete static site (three.js is bundled in `client/vendor`; run `npm run vendor` after upgrading three).
-`.github/workflows/pages.yml` publishes it on every push to `main`. In the repository, set Settings → Pages → Source to "GitHub Actions".
-
-Pages can only serve files, so **Play alone** works there by itself. **Play online** needs the small server from `server/` running somewhere else:
-
-1. Run the server on any host that supports Node and WebSockets (the Dockerfile works as is).
-2. Put its address in `client/config.js`, for example `window.BCA_SERVER = 'https://your-server.example.com';`
-3. Optionally set the server's `ALLOWED_ORIGINS` environment variable to the Pages address (for example `https://yourname.github.io`) so only your page can connect.
-
-A free server that sleeps when idle is fine: the first player to go online waits while it wakes up.
-
-### The server on Render (free plan)
-
-`render.yaml` describes the service, so Render needs no manual settings.
-
-1. Push this project to a GitHub repository.
-2. At render.com, sign in with GitHub, choose New → Blueprint, and pick the repository. When asked for `ALLOWED_ORIGINS`, leave it empty for now.
-3. When the service is live, copy its address (it looks like `https://brushy-creek-adventures.onrender.com`) into `client/config.js` and push. GitHub Pages republishes by itself.
-4. In the Render dashboard, set `ALLOWED_ORIGINS` to your Pages origin, for example `https://yourname.github.io` (no path after it).
-
-The free plan puts the server to sleep after about 15 minutes with nobody online, and the shared world's state resets when it does.
-
-## Run on Google Cloud (Cloud Run)
-
-Game rooms live in the server's memory, so run exactly one instance.
-
-```bash
-gcloud run deploy brushy-creek-adventures --source . --region us-central1 --allow-unauthenticated --min-instances 1 --max-instances 1 --timeout 3600 --session-affinity --cpu 1 --memory 512Mi --no-cpu-throttling
-```
-
-- `--max-instances 1` keeps every player on the same server, so there really is one world.
-- `--timeout 3600` lets a connection stay open for up to an hour; the game reconnects by itself after that.
-- `--allow-unauthenticated` makes the address public: anyone who has it can join the online world.
-
-To try the container locally first:
-
-```bash
-docker build -t brushy-creek-adventures .
-```
-
-```bash
-docker run --rm -p 8080:8080 brushy-creek-adventures
-```
+How the public copy is hosted (GitHub Pages plus a free Render server) is in [docs/HOSTING.md](docs/HOSTING.md).
 
 ## Credits
 
 Map data © OpenStreetMap contributors, available under the Open Database License.
+3D engine: [three.js](https://threejs.org) (MIT License).

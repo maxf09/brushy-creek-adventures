@@ -1,0 +1,111 @@
+# Contributing to Brushy Creek Adventures
+
+Thank you for helping. This game belongs to the families who play it, and changes come in as pull requests (PRs): you propose a change, someone looks it over, and when it is merged it goes live for every kid.
+
+This guide assumes you may never have sent a pull request before.
+
+## The rules of the world
+
+Every change has to keep these true. A PR that breaks one of them won't be merged.
+
+1. **Gentle.** No violence, weapons, scares, or ways to hurt or bully another player. Nothing to lose or fail.
+2. **Private.** No accounts, ads, analytics or tracking. The game makes no requests to other websites, and collects nothing about players.
+3. **No free-text between players.** Players talk only through the fixed phrases and emotes. Player names are the single typed thing; don't add more.
+4. **Free.** No purchases, no currencies that cost real money.
+5. **Runs on a school-age kid's tablet.** Test on a tablet or phone if you can, and keep it smooth.
+6. **Yours to give.** Only add code, art and sounds you made or that are clearly licensed for reuse; say where they came from in the PR.
+
+## Your first pull request
+
+### 1. Get your own copy
+
+On the [repository page](https://github.com/orzelig/brushy-creek-adventures), click **Fork**. That makes a copy under your GitHub account. Then download your copy (replace `YOUR-NAME`):
+
+```bash
+git clone https://github.com/YOUR-NAME/brushy-creek-adventures.git
+```
+
+```bash
+cd brushy-creek-adventures
+```
+
+### 2. Run the game
+
+You need [Node.js](https://nodejs.org) 18 or newer.
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+Open `http://localhost:8080`. There is no build step: change a file in `client/`, reload the page, and you see it. (If you change `server/server.js`, stop the server with Ctrl+C and start it again.)
+
+### 3. Make your change on a branch
+
+```bash
+git checkout -b add-armadillo-hat
+```
+
+Keep a PR to one idea. Small PRs get reviewed quickly.
+
+### 4. Try it
+
+- Play with your change, alone and online. Open two browser tabs and choose **Play online with everyone** in both to see what another player sees.
+- Open the browser's developer console and check there are no red errors.
+- If you have a tablet on the same Wi-Fi, open the Wi-Fi address that `npm start` prints and try it there.
+
+### 5. Send it
+
+```bash
+git add -A
+```
+
+```bash
+git commit -m "Add an armadillo hat"
+```
+
+```bash
+git push -u origin add-armadillo-hat
+```
+
+GitHub prints a link to open the pull request, or go to your fork on github.com and click **Compare & pull request**. Fill in the short form: what changed, how you tested it, and a screenshot if it's something you can see.
+
+### 6. Review and going live
+
+A maintainer reads the change and plays it. You may get questions or requests; push more commits to the same branch to answer them. When the PR is merged:
+
+- Changes in `client/` are live at the play link within a couple of minutes.
+- Changes in `server/` go live when a maintainer redeploys the online server (see [docs/HOSTING.md](docs/HOSTING.md)).
+
+## Where things are
+
+| You want to… | Look in |
+|---|---|
+| Add a phrase or emote, a backpack item, a fish, something to dig up | `client/js/game.js` (the lists at the top) |
+| Add a hat, hair or shirt colour, a vehicle, an animal | `client/js/models.js` |
+| Change how streets, houses, trees or park equipment look | `client/js/world.js` |
+| Change the lobby, buttons, menus or map screen | `client/index.html`, `client/style.css`, `client/js/main.js` |
+| Change what is shared between online players | `server/server.js` and `client/js/net.js` |
+| Fix something wrong on the map (a missing trail, park or bench) | Fix it on [OpenStreetMap](https://www.openstreetmap.org), then rebuild the map with `tools/` |
+
+Two things to keep in mind when changing the world:
+
+- **Everyone must see the same world.** Anything placed by chance uses the seeded random helper (`rng` in `client/js/util.js`), never `Math.random()`, so it lands in the same spot for every player.
+- **The map is real.** Don't hand-edit `client/data/map.json`; it is generated from OpenStreetMap.
+
+## Ideas that need someone
+
+- More to do at the real places: the Community Center pool, the Sports Park fields, the disc golf course.
+- Seasons and weather: bluebonnets in spring, fireflies on summer evenings.
+- More animals: deer, armadillos, turtles on the logs.
+- Sounds and music (that you made or that are free to reuse).
+- A neighborhood near you that looks wrong or empty.
+
+Not a coder? Open an [issue](https://github.com/orzelig/brushy-creek-adventures/issues) with an idea or a bug, ideally with a screenshot and the name shown at the top of the screen where it happened. Kids' ideas are especially welcome.
+
+## Being a good neighbor
+
+This is a neighborhood project for children. Be kind and patient in issues and reviews, assume good intent, and remember that some contributors are doing this for the first time. Maintainers may edit or close anything that isn't appropriate for a kids' project.
