@@ -511,6 +511,7 @@ function dig() {
 function digDone() {
   const me = G.me;
   me.digging = false;
+  if (me.item === 3 && !G.in && !me.veh && cell(me.x, me.z) === 0 && G.openFossil?.()) return;
   if (!firstTry('dig') && Math.random() >= .55) return G.toast('Just dirt this time. Try another spot.');
   const i = Math.floor(Math.random() * FINDS.length);
   G.toast(`You dug up ${FINDS[i]}!`);
