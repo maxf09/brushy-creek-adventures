@@ -85,6 +85,42 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 #cab .rows { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; } #cab button.go { background: #e9c46a; color: #2a2107; } #cab button.back { margin-top: 9px; width: 100%; background: transparent; border: 2px solid #39424d; }
 #cab button.cell { font-size: 26px; min-height: 58px; padding: 4px; } #cab button.pad { min-height: 70px; opacity: .6; } #cab button.lit { filter: brightness(1.5); opacity: 1; transform: scale(1.04); }
 
+/* A stitched pocket of enamel pins. The clues stay readable on short phones. */
+.packHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+.packHead h2 { margin: 0; }
+.packHead button, #tryClue { border-radius: 14px; min-height: 44px; padding: 8px 12px; font-size: 15px; font-weight: 800; }
+#packMenu:has(+ #treasures[open]) { visibility: hidden; }
+#pocket { background: #184a62; color: #fff; }
+#tally { color: #ffe58b; }
+#treasures { width: min(398px, 94vw); max-height: 92vh; max-height: 92dvh; border: 0; border-radius: 26px; background: #184a62; color: #fff; padding: 20px; outline: 2px dashed #82b6c6; outline-offset: -8px; box-shadow: 0 8px 0 #0f3147; touch-action: pan-y; }
+#treasures::backdrop { background: #10294391; }
+#treasures .packHead { margin: 0; }
+#treasureTitle { color: #ffe58b; font-size: 23px; }
+#backToPack { background: #10374b; color: white; width: 44px; }
+#treasureCount, #clueText { font-size: 15px; line-height: 1.35; margin: 4px 0 12px; }
+.pocketBody { display: grid; gap: 14px; }
+#charms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#charms button { border-radius: 17px; padding: 6px 2px 9px; position: relative; background: #d1e7e7; color: #143f56; font-size: 14px; font-weight: 800; }
+#charms svg { display: block; width: min(60px, 15vw); margin: auto; }
+#charms .found { background: #fff5c7; }
+#charms button:not(.found) svg { filter: brightness(0) opacity(.25); }
+#charms button::after { content: '?'; position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); color: #163e54; font-size: 28px; }
+#charms .found::after { content: '✓'; left: 85%; top: 15%; color: #176844; font-size: 15px; }
+#charms [aria-pressed="true"] { box-shadow: 0 0 0 4px #ffc442; }
+#treasures button:focus-visible { outline: 3px solid #1c55aa; outline-offset: -4px; }
+.clue { padding: 14px; background: #fffdf6; border-radius: 16px; color: #163e54; }
+.clue strong { font-size: 18px; }
+#tryClue { width: 100%; background: #ffd23f; }
+@media (min-width: 620px) and (max-height: 540px) {
+  #treasures { width: min(680px, 94vw); }
+  .pocketBody { grid-template-columns: 1.2fr 1fr; align-items: center; }
+  #charms svg { width: 48px; }
+}
+@media (max-width: 360px) {
+  #pocket { font-size: 13px; padding: 8px; }
+  #charms button { font-size: 12px; }
+}
+
 /* soft darker corners, like looking through a toy camera */
 #vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 58%, rgba(20,40,60,.20) 100%); }
 

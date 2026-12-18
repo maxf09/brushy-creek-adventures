@@ -1,12 +1,13 @@
 // Boot, rendering, camera, touch controls and all the menus.
 import * as THREE from 'three';
 import { W, initWorld, updateWorld, whereAmI, cell, BOUNDS, coverAt } from './world.js';
-import { TOTAL, ALL, THINGS } from './things.js';
+import { TOTAL, HINTS } from './things.js';
 import { initCab } from './cab.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
-import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS } from './game.js';
+import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
+import { initTreasures } from './treasures.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
@@ -139,11 +140,39 @@ $('map').onkeydown = e => {
   if (!e.repeat) openPanel('mapPanel');
 };
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
+initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
-ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${it.icon}</b>`; b.append(it.label); if (!i) b.classList.add('on'); b.onclick = () => { setItem(i); for (const c of $('items').children) c.classList.remove('on'); b.classList.add('on'); $('packMenu').hidden = true; if (i === 1) G.toast('Run or ride to make your kite climb!'); if (i === 2) G.toast('Stand by the water and tap “Cast line”.'); if (i === 8) G.toast('Draw anywhere. Pavement works best.'); if (i === 14) G.toast('Face an open space and throw.'); if (i === 6) G.toast('Stand on the grass and tap “Catch a bug”.'); if (i === 7) G.toast('Look for birds anywhere. Different ones live by the water.'); }; $('items').append(b); });
+ITEMS.forEach((it, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${it.icon}</b>`; b.append(it.label); if (!i) b.classList.add('on'); b.onclick = () => { setItem(i); for (const c of $('items').children) c.classList.remove('on'); b.classList.add('on'); $('packMenu').hidden = true; if (i === 1) G.toast('Run or ride to make your kite climb!'); if (i === 2) G.toast('Stand by the water and tap “Cast line”.'); if (i === 8) G.toast('Draw anywhere. Pavement works best.'); if (i === 14) G.toast('Face an open space and throw.'); if (i === 6) G.toast('Stand on the grass and tap “Catch a bug”.'); if (i === 7) G.toast('Look for birds outside. Different ones live by the water.'); }; $('items').append(b); });
 $('emoteBtn').onclick = () => { $('packMenu').hidden = true; $('emoteMenu').hidden = !$('emoteMenu').hidden; };
-$('packBtn').onclick = () => { $('emoteMenu').hidden = true; const box = $('journal'); box.textContent = ''; const all = Object.keys(G.journal), found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !k.startsWith('📍') && !k.startsWith('✅')); { const s = document.createElement('span'); s.className = 'head'; s.textContent = `Things done: ${thingsDone()} of ${TOTAL}`; box.append(s); const left = ALL.filter(a => !G.journal['✅ ' + a.t[0]]), off = Math.floor(Math.random() * Math.max(1, left.length)), kinds = new Set(); for (let j = 0; j < left.length && kinds.size < 3; j++) { const a = left[(off + j * 7) % left.length]; if (kinds.has(a.k)) continue; kinds.add(a.k); const h = document.createElement('span'); h.className = 'hint'; h.textContent = `Try: ${a.t[0]} (${THINGS[a.k].where})`; box.append(h); } } { const s = document.createElement('span'); s.className = 'head'; s.textContent = `Places found: ${found.length} of ${W.placeNames.size}`; box.append(s); } if (!keys.length) { const s = document.createElement('span'); s.textContent = 'Go fishing, digging or exploring to fill your scrapbook.'; box.append(s); } for (const k of keys) { const s = document.createElement('span'); s.textContent = `${k} × ${G.journal[k]}`; box.append(s); } for (const k of found) { const s = document.createElement('span'); s.textContent = k; box.append(s); } $('packMenu').hidden = !$('packMenu').hidden; };
+$('packBtn').onclick = () => {
+  $('emoteMenu').hidden = true;
+  const menu = $('packMenu');
+  menu.hidden = !menu.hidden;
+  if (menu.hidden) return;
+  menu.scrollTop = 0;
+  $('saveHint').hidden = G.progress.canSave;
+  const box = $('journal'), all = Object.keys(G.journal);
+  box.textContent = '';
+  const chip = (text, kind = '') => {
+    const span = document.createElement('span');
+    span.className = kind; span.textContent = text; box.append(span);
+  };
+  chip(`Things done: ${thingsDone()} of ${TOTAL}`, 'head');
+  const left = HINTS.filter(([label]) => !G.journal['✅ ' + label]);
+  const offset = Math.floor(Math.random() * left.length), shown = new Set();
+  for (let j = 0; j < left.length && shown.size < 3; j++) {
+    const [label, where] = left[(offset + j) % left.length];
+    if (shown.has(where)) continue;
+    shown.add(where);
+    chip(`Try: ${label} (${where})`, 'hint');
+  }
+  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !k.startsWith('📍') && !k.startsWith('✅'));
+  chip(`Places found: ${found.length} of ${W.placeNames.size}`, 'head');
+  if (!keys.length) chip('Go fishing, digging or exploring to fill your scrapbook.');
+  for (const k of keys) chip(`${k} × ${G.journal[k]}`);
+  for (const k of found) chip(k);
+};
 for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement('button'); b.textContent = q.label; b.dataset.q = n; b.onclick = () => { qManual = true; store('bca_quality', n); applyQuality(n); }; $('qual').append(b); }
 for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }
 $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hidden = true; };
