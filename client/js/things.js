@@ -74,7 +74,7 @@ export const THINGS = {
     ['Sit in the driver\'s seat', '🚌', 3, 'Next stop: the playground!'],
     ['Sing the bus song', '🎶', 5, 'The wheels on the bus go round and round…']] },
   bell: { where: 'at a school or church door', list: [
-    ['Draw with chalk', '🖍️', 8, 'A hopscotch grid and a big yellow sun.'],
+    ['Draw with chalk', '🖍️', 8, 'A sunny drawing! Walk across it to smudge it.', 'chalk'],
     ['Play four square', '🟦', 14, 'You are in the king square!'],
     ['Do show and tell', '🧸', 6, 'Everyone loved your shiny rock.'],
     ['Listen to the music', '🎵', 0, 'Somebody inside is practising a song.']] },
