@@ -99,6 +99,23 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 .fine { margin: 0; font-size: 12px; line-height: 1.35; color: #535f4d; } .fine a { color: #2169a1; }
 .chips .head{flex-basis:100%;background:none;font-weight:800;padding-left:2px}
 .list .pin{background:#2f6fe0;color:#fff} .list .pin:disabled{background:#dfe7f5;color:#5a6a85} #bigMap{cursor:crosshair;touch-action:none}
+/* Fit the map and its close button together, even on a short landscape phone. */
+#mapPanel .wide { width: min(1100px, 96vw, calc(145dvh + 23px)); }
+.mapSheet { flex: 1; min-width: 0; }
+.mapSheet #bigMap { display: block; }
+.mapViews { display: flex; gap: 4px; margin-bottom: 8px; }
+.mapViews button { flex: 1; min-height: 44px; padding: 3px; font-size: 14px; font-weight: 800; border-radius: 14px; background: #e3f2f1; color: #16445b; }
+.mapViews button[aria-pressed=true] { background: #16445b; color: white; }
+.mapViews button:disabled { opacity: 1; background: #eceae0; color: #606455; }
+#mapPanel .list button { min-height: 44px; }
+#mapPanel .pin:disabled { opacity: 1; }
+@media (min-width: 721px), (min-width: 460px) and (orientation: landscape) {
+  .maprow { flex-direction: row; }
+  #mapPanel .side { max-height: none; width: 220px; contain: size; display: block; }
+}
+@media (min-width: 460px) and (max-height: 520px) and (orientation: landscape) { #mapPanel .side { width: 188px; } }
+@media (max-width: 459px) and (max-height: 520px) { #mapPanel .side { max-height: 24vh; } }
+
 .chips .hint{background:#fff3c4;flex-basis:100%;border-radius:12px}
 .menu{max-height:calc(100vh - 170px);overflow-y:auto;-webkit-overflow-scrolling:touch} #items{grid-template-columns:repeat(4,1fr)} #items button{font-size:12px;padding:9px 4px}
 

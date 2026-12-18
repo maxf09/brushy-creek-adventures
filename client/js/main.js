@@ -6,7 +6,7 @@ import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrail } from './trail.js';
 import { prepRoutes } from './roads.js';
-import { initIndoor, mapAt } from './indoor.js';
+import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
@@ -16,6 +16,7 @@ import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
 import { hyp, clamp, angDiff } from './util.js';
+import { initAtlas } from './atlas.js';
 
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -147,7 +148,7 @@ function retry() { if (retries++ > 6) return; setTimeout(async () => { const r =
 $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(true);
 
 // ---------- panels ----------
-function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(); if (id === 'codePanel') G.onPlayers(); }
+function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(true); if (id === 'codePanel') G.onPlayers(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.overlay').hidden = true; };
 $('friendsPill').onclick = () => openPanel('codePanel'); $('map').onclick = () => openPanel('mapPanel'); $('gear').onclick = () => openPanel('settings');
 $('map').tabIndex = 0;
@@ -217,41 +218,56 @@ $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hid
 $('leave').onclick = () => location.reload();
 // tap the big map to drop a pin, then "Go to my pin" takes you there
 let pin = null;
-$('bigMap').addEventListener('pointerdown', e => { const cv = $('bigMap'), mm = W.minimap, r = cv.getBoundingClientRect(), k = cv.width / mm.canvas.width * mm.MS, x = (e.clientX - r.left) * cv.width / r.width / k + W.grid.GX, z = (e.clientY - r.top) * cv.height / r.height / k + W.grid.GZ, B = W.BOUNDS;
-  if (x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) { G.toast('That spot is outside the play area.'); return; } pin = { x, z }; G.sfx('pop'); drawBigMap(); });
 // Indoor rooms sit beyond the outdoor map. Never draw or travel to their raw coordinates.
 function onMap(x, z, margin = 0) {
   return Number.isFinite(x) && Number.isFinite(z) && x >= BOUNDS[0] + margin && x <= BOUNDS[2] - margin
     && z >= BOUNDS[1] + margin && z <= BOUNDS[3] - margin;
 }
-// Size pins and labels in displayed pixels, even when the world map shrinks
-// from 1200 pixels to the width of a phone. Keep names inside its edges.
-function paintMap() {
-  const mm = W.minimap, cv = $('bigMap'), c = cv.getContext('2d'), s = cv.width / mm.canvas.width;
-  cv.height = Math.round(mm.canvas.height * s);
-  c.drawImage(mm.canvas, 0, 0, cv.width, cv.height);
-  const unit = cv.width / cv.clientWidth;
-  c.font = `800 ${13 * unit}px system-ui`;
-  c.lineJoin = 'round'; c.textBaseline = 'middle';
-  const dot = (x, z, col, name) => {
-    const px = mm.X(x) * s, pz = mm.Z(z) * s;
-    c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2 * unit;
-    c.beginPath(); c.arc(px, pz, 6 * unit, 0, 2 * Math.PI); c.fill(); c.stroke();
-    const width = c.measureText(name).width;
-    const tx = px + width + 14 * unit > cv.width ? px - width - 10 * unit : px + 10 * unit;
-    const ty = clamp(pz, 12 * unit, cv.height - 12 * unit);
-    c.lineWidth = 4 * unit; c.strokeText(name, tx, ty);
-    c.fillStyle = '#17384a'; c.fillText(name, tx, ty);
-  };
-  for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) dot(o.x, o.z, '#6240b2', o.name);
-  const at = mapAt();
-  dot(at.x, at.z, '#e4481b', 'You');
-  if (pin) dot(pin.x, pin.z, '#145ebe', 'Pin');
+// Tapping the map canvas can leave focus on the page body.
+document.addEventListener('keydown', e => {
+  if ($('mapPanel').hidden || document.querySelector('dialog[open]')) return;
+  e.stopPropagation();
+  if (e.key === 'Escape') {
+    $('mapPanel').hidden = true;
+    $('map').focus();
+  }
+});
+const paintMap = initAtlas($('bigMap'), W, mapAt,
+  () => [...G.others.values()].filter(o => o.has && onMap(o.x, o.z)),
+  point => {
+    if (!onMap(point.x, point.z, 10)) return G.toast('That spot is outside the play area.');
+    pin = point;
+    G.sfx('pop');
+    drawBigMap();
+  });
+function visit(point) {
+  const d = W.doors.get(point.n);
+  teleport(d ? d[0] : point.x, d ? d[1] : point.z);
+  // Generic travel keeps clear of buildings. For a known entrance, finish
+  // on the outdoor step so the next action is Go inside.
+  const door = W.entries.find(e => e.n === point.n);
+  if (door && onMap(door.ox, door.oz) && [0, 3].includes(cell(door.ox, door.oz))) standAtDoor(door, true);
+  $('mapPanel').hidden = true;
+  G.toast(point.n ? 'Welcome to ' + point.n + '!' : 'Here you are!');
 }
-addEventListener('resize', () => { if (!$('mapPanel').hidden) paintMap(); });
-function drawBigMap() {
-  paintMap();
-  const pl = $('places'); pl.textContent = ''; { const b = document.createElement('button'); b.className = 'pin'; b.textContent = pin ? '📍 Go to my pin' : '📍 Tap the map to drop a pin'; b.disabled = !pin; b.onclick = () => { teleport(pin.x, pin.z); pin = null; $('mapPanel').hidden = true; G.toast('Here you are!'); }; pl.append(b); } for (const n of PLACES) { const l = W.labels.find(v => v.n === n); if (!l) continue; const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const d = W.doors.get(n); teleport(d ? d[0] : l.x, d ? d[1] : l.z); $('mapPanel').hidden = true; G.toast('Welcome to ' + n + '!'); }; pl.append(b); }
+function drawBigMap(reset = false) {
+  paintMap(pin, reset);
+  $('mapPanel').querySelector('.side').scrollTop = 0;
+  const pl = $('places');
+  const go = document.createElement('button');
+  go.className = 'pin';
+  go.textContent = pin ? '📍 Go to my pin' : '📍 Tap a spot or name to pin it';
+  go.disabled = !pin;
+  go.onclick = () => { visit(pin); pin = null; };
+  pl.replaceChildren(go);
+  for (const name of PLACES) {
+    const point = W.labels.find(l => l.n === name);
+    if (!point) continue;
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.onclick = () => visit(point);
+    pl.append(button);
+  }
   const fl = $('friendList'); fl.textContent = ''; if (!G.others.size) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = online ? 'Nobody else is online right now.' : 'You are playing alone.'; fl.append(p); }
   for (const o of G.others.values()) {
     const b = document.createElement('button'); b.textContent = o.name;
