@@ -86,6 +86,7 @@ function school(K) {
   shell(K, 0xd9d2c0, 0xf2ecd8);
   // classroom (back left)
   K.box(-9, 1, .08, 5.4, 1.5, .08, WHITE); K.box(-9, .95, .1, 5.6, .06, .14, STEEL); K.sign('Classroom', -9, 3, .3, .6); K.spot('in_board', -9, 1.7, 2);
+  K.sign('Draw · Solve · Write', -9, 1.8, .24, .62);
   K.table(-13, 3.2, 1.6, .9, 0x8a6b45);
   for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { const x = -12 + c * 3, z = 5.6 + r * 2.6; K.table(x, z, 1.1, .7, 0xf0c987); K.chair(x, z + .95, Math.PI, [0x3f8fe0, 0xe2392f, 0x4fb043][c]); }
   K.block(-3, 4.5, .25, 1.25, 9, 0x9fb8cf);
@@ -102,7 +103,7 @@ function school(K) {
   // cafeteria (front left)
   K.block(-14.1, 16.5, 1, .95, 6, STEEL); for (let i = 0; i < 5; i++) K.box(-14.1, .95, 14.2 + i * 1.15, .6, .08, .8, PROD[i + 1]); K.sign('Lunch', -14.1, 2.5, 16.5, .6); K.spots.push({ k: 'lunch', x: -12.6, z: 16.5, r: 2 });
   for (const z of [14.2, 18.8]) { K.table(-7.6, z, 4.6, 1); for (let i = 0; i < 3; i++) { K.chair(-9.1 + i * 1.5, z - 1.05, 0, 0x4fb043); K.chair(-9.1 + i * 1.5, z + 1.05, Math.PI, 0x4fb043); } }
-  K.hello = () => 'Classroom, library, music, gym and lunch: have a look around!';
+  K.hello = () => 'Try duckling math at the whiteboard in the back left corner!';
 }
 // ---------- 4. a community center ----------
 function center(K) {

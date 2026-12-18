@@ -214,7 +214,7 @@ export const THINGS = {
     ['Set the long table', '🍽️', 8, 'A place for everybody.']] },
   in_board: { where: 'at the whiteboard in a school', list: [
     ['Draw on the whiteboard', '🖍️', 6, 'A longhorn with a party hat.'],
-    ['Solve a sum', '➕', 0, 'Seven plus eight is fifteen.'],
+    ['Solve a sum', '➕', 0, 'You brought the ducklings together!', 'sum'],
     ['Write your name', '✏️', 6, 'In your very best letters.']] },
   in_library: { where: 'in a school library', list: [
     ['Read a picture book', '📖', 3, 'The one about the armadillo who learns to swim.'],

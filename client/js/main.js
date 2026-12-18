@@ -15,6 +15,7 @@ import { initBirdQuiz } from './birds.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
+import { initSums } from './sums.js';
 import { hyp, clamp, angDiff } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -310,7 +311,15 @@ function drawMinimap(c, me, at) {
 
 // ---------- controls ----------
 const keys = {}, joy = { x: 0, y: 0, id: null }, joyEl = $('joy'), knob = $('knob');
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = true; if (!playing) return; if (e.code === 'Space') { G.input.jump = true; e.preventDefault(); } if (e.code === 'KeyE' && !e.repeat) doAction(); if (e.code === 'KeyM' && !e.repeat) openPanel('mapPanel'); });
+addEventListener('keydown', e => {
+  // A disabled button can move focus to the body while a dialog is still open.
+  if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
+  keys[e.code] = true;
+  if (!playing) return;
+  if (e.code === 'Space') { G.input.jump = true; e.preventDefault(); }
+  if (e.code === 'KeyE' && !e.repeat) doAction();
+  if (e.code === 'KeyM' && !e.repeat) openPanel('mapPanel');
+});
 addEventListener('keyup', e => { keys[e.code] = false; });
 // Grab anywhere on the thumb pad without drifting. Press a rim arrow for
 // immediate movement. Only the finger that started the drag can steer or stop.
@@ -358,6 +367,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) reset
 matchMedia('(orientation: portrait)').addEventListener('change', resetControls);
 cv.addEventListener('wheel', e => { G.cam.dist = clamp(G.cam.dist * (1 + Math.sign(e.deltaY) * .08), 4.5, 18); e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
+G.solveSum = initSums(resetControls, G.sfx);
 let camDist = 8.5, action = null; function doAction() { if (action) action.fn(); }
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
 tap($('act'), doAction); tap($('jump'), () => { G.input.jump = true; });

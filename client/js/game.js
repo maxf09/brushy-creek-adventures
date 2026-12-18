@@ -197,7 +197,16 @@ export function currentAction() {
   if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
     const ex = THINGS[act.k], n = (SPOT[act.k] ? 1 : 0) + (ex ? ex.list.length : 0), i = (thingIx['@' + act.k] || 0) % n;
     if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
-    const q = { kind: act.k, i: i - (SPOT[act.k] ? 1 : 0), t: ex.list[i - (SPOT[act.k] ? 1 : 0)] }; return { label: q.t[0], fn: () => { doThing(q); thingIx['@' + act.k] = i + 1; } };
+    const index = i - (SPOT[act.k] ? 1 : 0);
+    const q = { kind: act.k, i: index, t: ex.list[index] };
+    return { label: q.t[0], fn: () => {
+      // Move to the next activity even if the player closes the puzzle early.
+      thingIx['@' + act.k] = i + 1;
+      if (q.t[4] === 'sum') {
+        me.speed = 0;
+        G.solveSum(() => doThing(q));
+      } else doThing(q);
+    } };
   }
   if (me.item >= 8) return { label: TOOLS[me.item - 8], fn: () => useTool(me.item - 8) };
   if (me.item === 6) return { label: 'Catch a bug', fn: bugs };
