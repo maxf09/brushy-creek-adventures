@@ -339,22 +339,29 @@ function birds() {
 // the passport: walking up to a real place for the first time adds it to the scrapbook
 function found(n) { const k = '📍 ' + n; if (!n || G.journal[k] || !W.placeNames.has(n)) return; note(k); G.toast(`New place found: ${n}! (${Object.keys(G.journal).filter(v => v.startsWith('📍')).length} of ${W.placeNames.size})`); G.sfx('win'); }
 function lookAround() { const me = G.me; for (const l of W.labels) { const r = l.k === 'building' ? 60 : 75; if (Math.abs(l.x - me.x) < r && Math.abs(l.z - me.z) < r) found(l.n); } found(parkAt(me.x, me.z)); }
+// Cues travel with the selected action. A ride or door can temporarily
+// take priority over the item in hand, even if the item never changed.
+const rideIcons = {
+  bike: '🚲', scooter: '🛴', board: '🛹', cart: '🛺', trolley: '🛒',
+  kayak: '🛶', car: '🚗', cab: '🚕', bus: '🚌', firetruck: '🚒',
+};
+
 export function currentAction() {
   const me = G.me;
   if (me.slide) return { label: 'Wheee!', fn: () => {} };
-  if (me.ride) return { label: 'Get out', fn: () => alight() };
-  if (me.veh) { const s = nearAct(); if (s && (s.k === 'wash' || s.k === 'air')) return { label: SPOT[s.k], fn: () => doSpot(s) }; return { label: VEH[me.veh.type].big ? 'Get out' : 'Hop off', fn: dismount }; }
-  if (me.sit) { const q = thingFor(me.sit.tbl ? 'table' : me.sit.k); return q ? { label: q.t[0], fn: () => doThing(q) } : { label: 'Stand up', fn: () => { me.sit = null; } }; }
+  if (me.ride) return { label: 'Get out', cue: 'exit', icon: '👟', fn: () => alight() };
+  if (me.veh) { const s = nearAct(); if (s && (s.k === 'wash' || s.k === 'air')) return { label: SPOT[s.k], fn: () => doSpot(s) }; return { label: VEH[me.veh.type].big ? 'Get out' : 'Hop off', cue: 'exit', icon: '👟', fn: dismount }; }
+  if (me.sit) { const q = thingFor(me.sit.tbl ? 'table' : me.sit.k); return q ? { label: q.t[0], icon: q.t[1], fn: () => doThing(q) } : { label: 'Stand up', fn: () => { me.sit = null; } }; }
   if (me.fish) {
-    if (me.fish.state === 'bite') return { label: 'Reel in!', hot: true, fn: reel };
+    if (me.fish.state === 'bite') return { label: 'Reel in!', icon: '🐟', hot: true, fn: reel };
     // A bite can arrive between HUD refreshes. Honour a tap on the first
     // visible tug even when the previous button is still on screen.
-    return { label: 'Stop fishing', fn: () => me.fish?.state === 'bite' ? reel() : stopFishing() };
+    return { label: 'Stop fishing', cue: 'toy', icon: '🎣', fn: () => me.fish?.state === 'bite' ? reel() : stopFishing() };
   }
-  if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', hot: true, fn: takeGear };
-  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', hot: true, fn: () => enterRoom(en) }; }
-  { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, hot: true, fn: () => board(rd) }; }
-  const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, fn: () => mount(e) };
+  if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', icon: '🤿', hot: true, fn: takeGear };
+  if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
+  { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
+  const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, cue: 'ride', icon: rideIcons[e.type], fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
   const act = nearAct();
   if (act && !(act.k === 'disc' && me.item > 1) && (SPOT[act.k] || !me.item)) {       // the main thing first, then the extras from the list, round and round
@@ -362,7 +369,7 @@ export function currentAction() {
     if (SPOT[act.k] && i === 0) return { label: SPOT[act.k], fn: () => { doSpot(act); if (ex && !TREATS[act.k]) thingIx['@' + act.k] = 1; else if (ex && G.t < (act.next || 0)) thingIx['@' + act.k] = 1; } };
     const index = i - (SPOT[act.k] ? 1 : 0);
     const q = { kind: act.k, i: index, t: ex.list[index] };
-    return { label: q.t[0], fn: () => {
+    return { label: q.t[0], icon: q.t[1], fn: () => {
       // Move to the next activity even if the player closes the puzzle early.
       thingIx['@' + act.k] = i + 1;
       if (q.t[4] === 'sum') {
@@ -371,6 +378,13 @@ export function currentAction() {
       } else doThing(q);
     } };
   }
+  if (me.item) return { ...itemAction(me), cue: 'toy', icon: ITEMS[me.item].icon };
+  const q = thingFor(zoneKind());
+  if (q) return { label: q.t[0], icon: q.t[1], fn: () => doThing(q) };
+  return { label: 'Wave', cue: 'plain', icon: '👋', fn: () => emote(0) };
+}
+
+function itemAction(me) {
   if (me.item >= 8) return { label: TOOLS[me.item - 8], fn: () => useTool(me.item - 8) };
   if (me.item === 6) return { label: 'Catch a bug', fn: bugs };
   if (me.item === 7) return G.in ? { label: 'Find birds outside', fn: () => G.toast('Go outside to look for birds. Try the lake!') } : { label: 'Look for birds', fn: birds };
@@ -388,8 +402,6 @@ export function currentAction() {
     me.loopUntil = G.t + LOOP_TIME;
     G.sfx('blip');
   } };
-  if (!me.item) { const q = thingFor(zoneKind()); if (q) return { label: q.t[0], fn: () => doThing(q) }; }
-  return { label: 'Wave', fn: () => emote(0) };
 }
 function mount(e) {
   const me = G.me;

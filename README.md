@@ -20,7 +20,7 @@ Pick how your explorer looks, type a name, then choose **Play alone** or **Play 
 | Move | Drag the left stick or hold an arrow | WASD or arrow keys |
 | Look around | Drag outside the stick | Drag with the mouse |
 | Zoom | Pinch | Mouse wheel |
-| Action (ride, sit, cast, dig…) | Big orange button | E |
+| Action (ride, sit, cast, dig…) | Big button with a picture | E |
 | Jump or do the named ride trick | Jump or trick button | Space |
 | Drive a car, bus, fire truck or golf cart | Up to go, left/right to steer, hold down to brake and back up | Arrow keys or WASD |
 | Map | Tap the small map | M |
