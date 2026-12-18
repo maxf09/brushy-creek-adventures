@@ -24,6 +24,7 @@ import { initSums } from './sums.js';
 import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
 import { initAtlas } from './atlas.js';
+import { defaultUnits, getUnits, setUnits } from './units.js';
 import { initUpdate, takeResume } from './update.js';
 
 const $ = id => document.getElementById(id);
@@ -265,6 +266,17 @@ for (const button of $('skyMode').children) button.onclick = () => {
   store('bca_sunset', sunsetOn);
 };
 selectSky(sunsetOn);
+// Miles or kilometres: the player's choice, or a guess from the browser's country until they choose.
+function selectUnits(units) {
+  setUnits(units);
+  for (const button of $('units').children) {
+    const selected = button.dataset.units === getUnits();
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+}
+for (const button of $('units').children) button.onclick = () => { selectUnits(button.dataset.units); store('bca_units', getUnits()); };
+selectUnits(store('bca_units') || defaultUnits(navigator.language));
 $('unstuck').onclick = () => { teleport(W.spawn.x, W.spawn.z); $('settings').hidden = true; };
 $('leave').onclick = () => location.reload();
 // tap the big map to drop a pin, then "Go to my pin" takes you there
