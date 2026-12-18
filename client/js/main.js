@@ -12,7 +12,9 @@ import { initDive, updateDive } from './dive.js';
 import { initEvening } from './evening.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES } from './game.js';
 import { initTreasures } from './treasures.js';
+import { RUN_DELAY } from './sprint.js';
 import { initBirdQuiz } from './birds.js';
+import { initBuilder } from './builder.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
@@ -147,7 +149,7 @@ async function start(wantOnline) {
   portrait.finish();
   online = joined; G.net = joined ? net : null; G.me.name = name; playing = true; $('lobby').hidden = true; $('hud').hidden = false; G.onPlayers();
   G.toast(joined ? 'You are in the online world. Say hi with the Say button!' : 'You are exploring on your own.');
-  G.toast(touch ? 'Drag the arrows to move. Drag elsewhere to look around.' : 'Move with WASD or arrow keys. Drag to look around. E = action, Space = jump.');
+  G.toast(touch ? 'Move with the arrows. Hold ↑ to run. Drag elsewhere to look.' : 'Move with WASD or arrows. Hold W or ↑ to run. Drag to look. E = action, Space = jump.');
 }
 let retries = 0;
 function retry() { if (retries++ > 6) return; setTimeout(async () => { const r = await net.connect({ t: 'join', name: G.me.name, look, re: 1 }); if (r.t === 'joined') { retries = 0; G.toast('Back online!'); } else if (r.m === 'offline') retry(); }, 3000); }
@@ -166,6 +168,7 @@ $('map').onkeydown = e => {
 };
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
 initBirdQuiz(resetControls, G.sfx);
+initBuilder(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
@@ -403,6 +406,7 @@ function resetControls() {
   releaseStick(); ptrs.clear(); pinch = 0;
   for (const key in keys) keys[key] = false;
   G.input.x = G.input.y = 0; G.input.jump = false;
+  if (G.me) G.me.runTime = 0;
 }
 addEventListener('blur', resetControls);
 addEventListener('pagehide', resetControls);
@@ -416,13 +420,14 @@ function refreshAction() {
   action = currentAction();
   const button = $('act');
   const cue = action.cue || 'nearby', icon = action.icon || '⭐';
+  // Timed actions (Reel in!, Throw!, Hit!) light up without changing their name.
+  button.classList.toggle('hot', !!action.hot);
   if (button.textContent === action.label && button.dataset.action === cue && button.dataset.icon === icon) return;
   button.textContent = action.label;
   button.setAttribute('aria-label', action.label);
   button.dataset.action = cue;
   button.dataset.icon = icon;
   button.toggleAttribute('data-passenger', !!action.passenger);
-  button.classList.toggle('hot', !!action.hot);
   // One brief ring on a change. Never move the tap target under a thumb.
   if (!reducedMotion.matches) button.animate([
     { boxShadow: '0 4px 0 #0003, 0 0 0 0 #fff' },
@@ -477,6 +482,7 @@ function loop() {
   // Like the wall itself, the doorway sign is visible only from inside.
   if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
+  joyEl.classList.toggle('sprinting', me.runTime === RUN_DELAY && me.speed > 7);
   // HUD
   if (playing) {
     if (frame % 8 === 0) refreshAction();

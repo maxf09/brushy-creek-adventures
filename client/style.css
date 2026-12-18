@@ -98,6 +98,11 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
   background: rgba(16,58,71,.49); border: 3px solid rgba(255,255,255,.95); box-shadow: 0 3px 0 rgba(0,0,0,.18); }
 /* Catch a thumb landing just outside the ring. Keep gaps between buttons transparent to drags. */
 #joy::before { content: ''; position: absolute; inset: -23px; border-radius: 50%; }
+#joy.sprinting::after {
+  content: '2×'; position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
+  padding: 2px 11px; background: #10475b; color: #ffe37f; border: 2px solid white;
+  border-radius: 20px; font-size: 16px; font-weight: 900; line-height: 1; pointer-events: none;
+}
 #joy svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: white; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 #joy #knob { display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #103a47; position: absolute; inset: 0; margin: auto; width: 42%; height: 42%; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.2); pointer-events: none; }
 #joy.held { background: rgba(16,58,71,.7); }
@@ -114,6 +119,8 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 #act[data-action="toy"] { background: #c9b2ff; color: #2d1953; }
 #act[data-action="exit"] { background: #ffaf78; color: #512205; }
 #act:active { transform: none; }
+/* A glow, not a size change, so the tap target never moves under a thumb. */
+#act.hot { animation: hotGlow .5s infinite alternate; } @keyframes hotGlow { to { box-shadow: 0 4px 0 #0003, 0 0 0 8px #ffffffc0; } }
 #btns #act[data-passenger] { font-size: 12px; padding: 2px; letter-spacing: -.1px; }
 #act[data-icon]::before {
   content: attr(data-icon); pointer-events: none; position: absolute; top: -8%; left: -6%;
@@ -212,7 +219,7 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
     max-width: calc(100vw - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right)) - 114px); }
 }
 @media (max-height: 380px) { #map { width: 84px; height: 84px; } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #act.hot, .toast { animation: none; } #act.hot { box-shadow: 0 4px 0 #0003, 0 0 0 6px #fff; } }
 
 /* the screen inside the Cybercab */
 #cab { position: fixed; z-index: 15; left: max(18px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: min(330px, 78vw); max-height: calc(100vh - 90px); overflow-y: auto; background: #14181d; color: #f2f4f6; border-radius: 22px; padding: 14px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
@@ -367,4 +374,9 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
   #toasts { left: max(14px, env(safe-area-inset-left)); transform: none; bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + var(--toast-offset, 46px));
     width: min(38vw, 300px); align-items: flex-start; gap: 5px; }
   .toast { font-size: 13px; padding: 7px 10px; border-radius: 13px; text-align: left; overflow-wrap: anywhere; }
+}
+/* Keep the top arrow and its speed indicator clear on short screens. */
+@media (max-height: 460px) {
+  #toasts { left: max(166px, calc(env(safe-area-inset-left) + 142px)); width: min(46vw, 300px); }
+  #toasts .toast:not(:last-child) { display: none; }
 }
