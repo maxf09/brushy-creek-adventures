@@ -63,7 +63,10 @@ export function initGame(sc) {
     G.gear = localStorage.getItem('bca_gear') === '1'; G.me.depth = 0; diveBag = new THREE.Group(); G.gearAt = { x: d.x + d.inx * 14.3 - d.inz * .6, z: d.z + d.inz * 14.3 + d.inx * .6 }; diveBag.position.set(G.gearAt.x, .95, G.gearAt.z);
     part(ball, 0xe2392f, 0, 0, 0, .8, .5, .5); part(ball, 0xffffff, 0, 0, 0, .82, .12, .52); part(ball, 0x1f4f8f, 0, .3, .05, .5, .22, .3); part(ball, 0xa8e6ff, 0, .3, .13, .44, .17, .2); part(new THREE.CylinderGeometry(.03, .03, .45, 8), 0xffd23f, .22, .45, 0, 1, 1, 1);
     for (const sd of [-1, 1]) part(ball, 0xffd23f, sd * .2, -.28, .22, .2, .06, .55);
-    const tag = textSprite('Diving gear', '#ffffff', '#1f4f8f', 40); tag.scale.multiplyScalar(.55); tag.position.y = 1.05; diveBag.add(tag); scene.add(diveBag); }
+    const tag = G.gearTag = textSprite('Diving gear', '#17384a', '#ffffff');
+    // A wayfinding marker over the treetops, even if a branch crosses the dock.
+    tag.material.depthTest = false; tag.renderOrder = 1;
+    tag.center.y = 0; tag.position.y = .74; diveBag.add(tag); scene.add(diveBag); }
   bobber = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshLambertMaterial({ color: 0xff3b30 })); bobber.visible = false; scene.add(bobber);
 }
 export function setLook(look) {

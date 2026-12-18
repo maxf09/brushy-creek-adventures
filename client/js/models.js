@@ -1,5 +1,6 @@
 // Characters, vehicles and animals. Everything is built from simple rounded shapes – no downloaded art.
 import * as THREE from 'three';
+import { Acc, C, appendExtrude, blob } from './geo.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export const SKIN = [0xf5c49c, 0xe0a878, 0xb9794c, 0x8a5633, 0xffd9b8];
@@ -22,6 +23,35 @@ const rbox = (x, y, z, r) => geo(`r${x},${y},${z},${r}`, () => new RoundedBoxGeo
 const shaped = (x, y, z, r, f, b, n, d = 0) => geo(`h${x},${y},${z},${r},${f},${b},${n},${d}`, () => { const q = new RoundedBoxGeometry(x, y, z, 4, r), P = q.attributes.position; for (let i = 0; i < P.count; i++) { const t = Math.max(0, P.getY(i) / y + .5), pz = P.getZ(i), e = Math.max(0, Math.abs(pz) / (z / 2) - .45) / .55; P.setXYZ(i, P.getX(i) * (1 - n * t), P.getY(i) - d * e * e * t * (pz > 0 ? 1 : .5), pz > 0 ? pz - f * t * (pz / (z / 2)) : pz - b * t * (pz / (z / 2))); } q.computeVertexNormals(); return q; });
 function add(g, m, x, y, z, parent) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; }
 
+// A little trail pack. Batch the straps, bedroll and compass patch into one
+// shared mesh so a crowd still costs one backpack draw per explorer.
+const packMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+function trailPack() {
+  const a = new Acc(), ink = C(0x163950), trim = C(0x244967), gold = C(0xffcd48);
+  const part = (w, h, d, r, x, y, z, color) => {
+    const shape = new RoundedBoxGeometry(w, h, d, 1, r);
+    // appendExtrude reads its input in x, -z, up order.
+    appendExtrude(a, shape.translate(x, y, z).rotateX(Math.PI / 2), color);
+  };
+  part(.44, .52, .26, .10, 0, .86, -.25, ink);
+  part(.40, .47, .23, .09, 0, .87, -.29, C(0xff702f));
+  part(.32, .21, .09, .04, 0, .77, -.40, C(0xe04a22));
+  part(.32, .045, .04, .02, 0, .87, -.44, gold);
+  part(.53, .15, .16, .07, 0, 1.10, -.27, gold);
+  for (const side of [-1, 1]) {
+    blob(a, .16 * side, .94, 0, .047, .235, .21, trim, 10);
+    part(.05, .16, .17, .025, .15 * side, 1.10, -.27, trim);
+  }
+  blob(a, 0, .91, -.46, .115, .115, .032, ink, 12);
+  const center = a.v(0, .91, -.50, 0, 0, -1, C(0xffffff));
+  for (let i = 0; i <= 8; i++) {
+    const t = i * Math.PI / 4, r = i % 2 ? .035 : .095;
+    const v = a.v(Math.sin(t) * r, .91 + Math.cos(t) * r, -.50, 0, 0, -1, gold);
+    if (i) a.idx.push(center, v - 1, v);
+  }
+  return a.geometry();
+}
+
 // ---------- kid ----------
 export function makeKid(look = {}, grown = false) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g); if (grown) root.scale.set(1.12, 1.3, 1.12);
@@ -29,7 +59,9 @@ export function makeKid(look = {}, grown = false) {
   const u = root.userData = { inner: g, legs: [], arms: [], look };
   for (const s of [-1, 1]) {
     const pv = new THREE.Group(); pv.position.set(s * .13, .52, 0); add(cap(.1, .26), pants, 0, -.22, 0, pv); add(sph(.13, 12, 8), lam(0xffffff), 0, -.45, .05, pv).scale.set(1, .6, 1.5); g.add(pv); u.legs.push(pv);
-    const av = new THREE.Group(); av.position.set(s * .3, 1.02, 0); add(cap(.075, .26), skin, 0, -.2, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
+    const av = new THREE.Group(); av.position.set(s * .256, 1.02, 0);
+    add(sph(.116, 10, 8), shirt, 0, -.04, 0, av).scale.y = 1.2;
+    add(cap(.078, .23), skin, 0, -.22, 0, av); av.rotation.z = s * .22; av.userData.side = s; g.add(av); u.arms.push(av);
   }
   add(cap(.23, .26), shirt, 0, .84, 0, g);
   const head = new THREE.Group(); head.position.y = 1.5; g.add(head); u.head = head;
@@ -43,7 +75,7 @@ export function makeKid(look = {}, grown = false) {
   if (hat === 1) { add(geo('capd', () => new THREE.SphereGeometry(.36, 20, 12, 0, 6.2832, 0, 1.3)), shirt, 0, .06, 0, head); add(cylg(.2, .2, .03, 14), shirt, 0, .13, .32, head).scale.set(1.2, 1, 1); }
   else if (hat === 2) { add(cylg(.55, .55, .03, 20), lam(0xf2dfa0), 0, .2, 0, head); add(geo('sunh', () => new THREE.SphereGeometry(.34, 20, 12, 0, 6.2832, 0, 1.4)), lam(0xf2dfa0), 0, .1, 0, head); }
   else if (hat === 3) { for (const s of [-1, 1]) add(sph(.11, 10, 8), lam(0xff5a8a), s * .12, .36, 0, head).scale.set(1.2, .8, .5); add(sph(.05, 8, 6), lam(0xffffff), 0, .36, 0, head); }
-  add(cap(.16, .16), lam(0xff7a2f), 0, .87, -.27, g).scale.z = .75;                    // backpack
+  add(geo('trailPack', trailPack), packMaterial, 0, 0, 0, g);
   return root;
 }
 // anim: 0 walk/idle, 2 swim, 18 dive, 3 sit, 4 swing, 5 dance, 6 wave, 7 cheer, 8 dig, 9 ride, 10 paddle, 11 fish

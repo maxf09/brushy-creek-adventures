@@ -25,7 +25,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 1, 3200);
 const sunDir = new THREE.Vector3(0.45, 0.78, 0.43).normalize();
 const sun = new THREE.DirectionalLight(0xfff3dc, 2.5);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 500 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xe2f2ff, 0xa6d77a, 1.25));
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xe2f2ff, 0xc0dfa8, 1.35));
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2900, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uT: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `varying vec3 vDir; uniform float uT;
@@ -131,6 +131,13 @@ $('btnSolo').onclick = () => start(false); $('btnOnline').onclick = () => start(
 function openPanel(id) { resetControls(); for (const p of ['codePanel', 'mapPanel', 'settings']) $(p).hidden = p !== id; $('emoteMenu').hidden = $('packMenu').hidden = true; if (id === 'mapPanel') drawBigMap(); if (id === 'codePanel') G.onPlayers(); }
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => { b.closest('.overlay').hidden = true; };
 $('friendsPill').onclick = () => openPanel('codePanel'); $('map').onclick = () => openPanel('mapPanel'); $('gear').onclick = () => openPanel('settings');
+$('map').tabIndex = 0;
+$('map').setAttribute('role', 'button');
+$('map').onkeydown = e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); e.stopPropagation();
+  if (!e.repeat) openPanel('mapPanel');
+};
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
 $('callCab').onclick = () => { $('packMenu').hidden = true; summonCab(); };
@@ -146,13 +153,93 @@ const PLACES = ['Brushy Creek Lake Park', 'Champion Park', 'Brushy Creek Communi
 let pin = null;
 $('bigMap').addEventListener('pointerdown', e => { const cv = $('bigMap'), mm = W.minimap, r = cv.getBoundingClientRect(), k = cv.width / mm.canvas.width * mm.MS, x = (e.clientX - r.left) * cv.width / r.width / k + W.grid.GX, z = (e.clientY - r.top) * cv.height / r.height / k + W.grid.GZ, B = W.BOUNDS;
   if (x < B[0] + 10 || x > B[2] - 10 || z < B[1] + 10 || z > B[3] - 10) { G.toast('That spot is outside the play area.'); return; } pin = { x, z }; G.sfx('pop'); drawBigMap(); });
+// Indoor rooms sit beyond the outdoor map. Never draw or travel to their raw coordinates.
+function onMap(x, z, margin = 0) {
+  return Number.isFinite(x) && Number.isFinite(z) && x >= BOUNDS[0] + margin && x <= BOUNDS[2] - margin
+    && z >= BOUNDS[1] + margin && z <= BOUNDS[3] - margin;
+}
+// Size pins and labels in displayed pixels, even when the world map shrinks
+// from 1200 pixels to the width of a phone. Keep names inside its edges.
+function paintMap() {
+  const mm = W.minimap, cv = $('bigMap'), c = cv.getContext('2d'), s = cv.width / mm.canvas.width;
+  cv.height = Math.round(mm.canvas.height * s);
+  c.drawImage(mm.canvas, 0, 0, cv.width, cv.height);
+  const unit = cv.width / cv.clientWidth;
+  c.font = `800 ${13 * unit}px system-ui`;
+  c.lineJoin = 'round'; c.textBaseline = 'middle';
+  const dot = (x, z, col, name) => {
+    const px = mm.X(x) * s, pz = mm.Z(z) * s;
+    c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2 * unit;
+    c.beginPath(); c.arc(px, pz, 6 * unit, 0, 2 * Math.PI); c.fill(); c.stroke();
+    const width = c.measureText(name).width;
+    const tx = px + width + 14 * unit > cv.width ? px - width - 10 * unit : px + 10 * unit;
+    const ty = clamp(pz, 12 * unit, cv.height - 12 * unit);
+    c.lineWidth = 4 * unit; c.strokeText(name, tx, ty);
+    c.fillStyle = '#17384a'; c.fillText(name, tx, ty);
+  };
+  for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) dot(o.x, o.z, '#6240b2', o.name);
+  const at = mapAt();
+  dot(at.x, at.z, '#e4481b', 'You');
+  if (pin) dot(pin.x, pin.z, '#145ebe', 'Pin');
+}
+addEventListener('resize', () => { if (!$('mapPanel').hidden) paintMap(); });
 function drawBigMap() {
-  const mm = W.minimap, cv = $('bigMap'), c = cv.getContext('2d'), s = cv.width / mm.canvas.width; cv.height = Math.round(mm.canvas.height * s); c.drawImage(mm.canvas, 0, 0, cv.width, cv.height);
-  const dot = (x, z, col, name) => { const px = mm.X(x) * s, pz = mm.Z(z) * s; c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(px, pz, 9, 0, 6.3); c.fill(); c.stroke(); if (name) { c.font = '800 15px system-ui'; c.lineWidth = 4; c.strokeText(name, px + 12, pz + 5); c.fillStyle = '#26331f'; c.fillText(name, px + 12, pz + 5); } };
-  for (const o of G.others.values()) if (o.has) dot(o.x, o.z, '#7d6fe0', o.name); dot(G.me.x, G.me.z, '#ff5a2f', 'You'); if (pin) dot(pin.x, pin.z, '#2f6fe0', 'Pin');
+  paintMap();
   const pl = $('places'); pl.textContent = ''; { const b = document.createElement('button'); b.className = 'pin'; b.textContent = pin ? '📍 Go to my pin' : '📍 Tap the map to drop a pin'; b.disabled = !pin; b.onclick = () => { teleport(pin.x, pin.z); pin = null; $('mapPanel').hidden = true; G.toast('Here you are!'); }; pl.append(b); } for (const n of PLACES) { const l = W.labels.find(v => v.n === n); if (!l) continue; const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const d = W.doors.get(n); teleport(d ? d[0] : l.x, d ? d[1] : l.z); $('mapPanel').hidden = true; G.toast('Welcome to ' + n + '!'); }; pl.append(b); }
   const fl = $('friendList'); fl.textContent = ''; if (!G.others.size) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = online ? 'Nobody else is online right now.' : 'You are playing alone.'; fl.append(p); }
-  for (const o of G.others.values()) { const b = document.createElement('button'); b.textContent = o.name; b.onclick = () => { if (o.has) teleport(o.x + 2, o.z + 2); $('mapPanel').hidden = true; }; fl.append(b); }
+  for (const o of G.others.values()) {
+    const b = document.createElement('button'); b.textContent = o.name;
+    b.onclick = () => {
+      $('mapPanel').hidden = true;
+      if (G.others.get(o.id) !== o) return G.toast('Your friend has left the game.');
+      // Check the latest position when tapped. Allow for the 2 m offset and teleport's 70 m search for open ground.
+      if (!o.has || !onMap(o.tx, o.tz, 80)) return G.toast('Try meeting outside, away from the edge of the map.');
+      teleport(o.tx + 2, o.tz + 2);
+    };
+    fl.append(b);
+  }
+}
+
+// Scale the dock label in screen pixels so it is readable from the path
+// but never fills the view when a child stands beside the bag.
+const tagPosition = new THREE.Vector3();
+function showGearTag() {
+  const tag = G.gearTag;
+  const away = hyp(G.me.x - G.gearAt.x, G.me.z - G.gearAt.z);
+  tag.visible = playing && !G.gear && camera.position.y > 0 && away > 2.8 && away < 75;
+  if (!tag.visible) return;
+  camera.updateMatrixWorld();
+  const depth = -tag.getWorldPosition(tagPosition).applyMatrix4(camera.matrixWorldInverse).z;
+  if (depth <= camera.near) { tag.visible = false; return; }
+  const height = 26 * 2 * depth / (innerHeight * camera.projectionMatrix.elements[5]);
+  tag.scale.set(height * tag.userData.aspect, height, 1);
+}
+
+// North stays up. The translucent wedge follows the camera even when
+// the explorer is standing still and looking over a shoulder.
+function drawMinimap(c, me, at) {
+  const mm = W.minimap, radius = me.veh || me.ride ? 210 : 90, R = radius * mm.MS;
+  c.fillStyle = '#b5dbae'; c.fillRect(0, 0, 300, 300);
+  c.drawImage(mm.canvas, mm.X(at.x) - R, mm.Z(at.z) - R, R * 2, R * 2, 0, 0, 300, 300);
+  c.save();
+  c.translate(150, 150);
+  c.rotate(-G.cam.yaw);
+  const spread = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+  c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 112, -Math.PI / 2 - spread, -Math.PI / 2 + spread); c.closePath();
+  c.fillStyle = 'rgba(20,69,98,.24)'; c.fill();
+  c.restore();
+  for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) {
+    const dx = o.x - at.x, dz = o.z - at.z, k = Math.min(150 / radius, 130 / hyp(dx, dz));
+    c.fillStyle = '#6240b2'; c.strokeStyle = '#fff'; c.lineWidth = 5;
+    c.beginPath(); c.arc(150 + dx * k, 150 + dz * k, 13, 0, 2 * Math.PI); c.fill(); c.stroke();
+  }
+  c.save(); c.translate(150, 150); c.rotate(Math.PI - me.h);
+  c.lineJoin = 'round'; c.beginPath(); c.moveTo(0, -25); c.lineTo(18, 18); c.lineTo(0, 10); c.lineTo(-18, 18); c.closePath();
+  c.strokeStyle = '#17384a'; c.lineWidth = 13; c.stroke();
+  c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke(); c.fillStyle = '#ef451c'; c.fill();
+  c.restore();
+  c.fillStyle = '#17384a'; c.beginPath(); c.arc(42, 42, 23, 0, 2 * Math.PI); c.fill();
+  c.fillStyle = '#fff'; c.font = 'bold 31px system-ui'; c.textAlign = 'center'; c.fillText('N', 42, 53);
 }
 
 // ---------- controls ----------
@@ -225,16 +312,21 @@ function loop() {
     if (me.auto && G.t - lastDrag > 1.5 && !ptrs.size) { cam.yaw += angDiff(me.h + Math.PI, cam.yaw) * Math.min(1, dt * 1.6); cam.pitch += (.34 - cam.pitch) * Math.min(1, dt * .8); }   // the camera rides along behind the cab
     const want = cam.dist + (me.veh ? (me.veh.type === 'bus' || me.veh.type === 'firetruck' ? 11 : me.veh.type === 'car' || me.veh.type === 'cab' ? 5.5 : 2.5) : 0), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw); let free = want; for (let d = .8; d <= want; d += .5) { const qx = me.x + sy * cp * d, qz = me.z + cy * cp * d, qy = me.y + 1.6 + sp * d, roof = coverAt(qx, qz); if (!G.in && cell(qx, qz) === 1 && qy < 12 || roof && qy > roof - .5 && me.y < roof) { free = d - .8; break; } } camDist += (Math.max(1.1, free) - camDist) * Math.min(1, dt * (free < camDist ? 30 : 4)); const px = me.x + sy * cp * camDist, pz = me.z + cy * cp * camDist, py = me.y + 1.6 + sp * camDist;
     const dv = me.depth > .6;                                 // diving: the camera comes under the water with you
-    camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz); camera.lookAt(me.x, me.y + (dv ? .6 : 1.7), me.z); }
+    camera.position.set(px, dv ? clamp(py, me.y + .2, -.5) : Math.max(.6, py), pz);
+    // On short portrait phones, keep the explorer's feet above the controls.
+    const target = innerWidth < 560 && innerWidth < innerHeight && !me.veh && !me.ride
+      ? clamp((innerHeight - 440) / 175, .55, 1.7) : 1.7;
+    camera.lookAt(me.x, me.y + (dv ? .6 : target), me.z); }
   updateDive(G.t, me, camera);
+  showGearTag();
+  // Like the wall itself, the doorway sign is visible only from inside.
+  if (G.in) G.in.K.exitSign.visible = camera.position.z < G.in.oz + G.in.K.exitSign.position.z;
   sun.target.position.set(me.x, 0, me.z); sun.position.set(me.x, 0, me.z).addScaledVector(sunDir, 220);
   // HUD
   if (playing && frame % 8 === 0) { action = currentAction(); const b = $('act'); if (b.textContent !== action.label) b.textContent = action.label; b.classList.toggle('hot', !!action.hot); const jl = G.jumpLabel || 'Jump', jb = $('jump'); if (jb.textContent !== jl) jb.textContent = jl; }
-  if (playing && frame % 30 === 0) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
+  if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) { const mm = W.minimap, R = 210 * mm.MS; mctx.drawImage(mm.canvas, mm.X(at.x) - R, mm.Z(at.z) - R, R * 2, R * 2, 0, 0, 300, 300);
-    for (const o of G.others.values()) if (o.has && o.x < BOUNDS[2]) { const dx = clamp((o.x - at.x) / 210, -1, 1) * 140 + 150, dz = clamp((o.z - at.z) / 210, -1, 1) * 140 + 150; mctx.fillStyle = '#7d6fe0'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 4; mctx.beginPath(); mctx.arc(dx, dz, 10, 0, 6.3); mctx.fill(); mctx.stroke(); }
-    mctx.save(); mctx.translate(150, 150); mctx.rotate(-me.h + Math.PI); mctx.fillStyle = '#ff5a2f'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 4; mctx.beginPath(); mctx.moveTo(0, -16); mctx.lineTo(11, 12); mctx.lineTo(0, 6); mctx.lineTo(-11, 12); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore(); }
+  if (playing && frame % 3 === 0) drawMinimap(mctx, me, at);
   renderer.render(scene, camera);
   // step graphics down automatically on slower tablets
   fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (playing && !qManual && fps < 24 && qName !== 'low') { if (++slow >= 2) { slow = 0; applyQuality(qName === 'high' ? 'medium' : 'low'); G.toast('Graphics set to ' + QUALITY[qName].label + ' so the game runs smoothly.'); } } else slow = 0; }
