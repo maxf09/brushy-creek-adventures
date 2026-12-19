@@ -43,30 +43,47 @@ export const spotted = (things, x, z) => things.filter(t => t.at.some(a => hyp(a
 
 const plural = (t) => t.n > 1 ? `${t.n} ${t.label === 'bench' ? 'benches' : t.label + 's'}` : `${/^[aeiou]/.test(t.label) ? 'an' : 'a'} ${t.label}`;
 
-export function initSpotReal(scene, G, W) {
+export function initSpotReal(scene, G, W, resetControls) {
   const parks = parksOf(W.M), seen = new Map();   // park name -> Set of kinds spotted
-  const card = document.createElement('div'); card.id = 'spotReal'; card.hidden = true; document.getElementById('hud').append(card);
-  const css = document.createElement('style'); css.textContent = `#spotReal { top: max(64px, calc(env(safe-area-inset-top) + 50px)); left: max(14px, env(safe-area-inset-left)); width: 230px; background: #fffdf6; border: 3px solid #fff; border-radius: 18px; padding: 10px 12px; box-shadow: 0 0 0 2px #244967, 0 5px 0 #16395040; color: #163950; font-weight: 800; font-size: 14px; pointer-events: none; }
-#spotReal h3 { margin: 0 0 4px; font-size: 15px; } #spotReal p { margin: 0 0 6px; font-size: 12px; font-weight: 700; opacity: .8; } #spotReal ul { margin: 0; padding: 0; list-style: none; } #spotReal li { padding: 2px 0; } #spotReal li.got { color: #2f7a4a; } #spotReal li.got::after { content: ' ✔'; }
-#toasts { z-index: 11; }
-@media (max-width: 720px), (max-height: 520px) { #spotReal { width: 176px; font-size: 12px; padding: 8px 10px; border-radius: 14px; } #spotReal h3 { font-size: 13px; } #spotReal p { display: none; } #spotReal li { padding: 1px 0; } }
-@media (max-width: 720px) { #spotReal { top: calc(max(14px, env(safe-area-inset-top)) + 92px); } }`; document.head.append(css);
+  const card = document.getElementById('spotReal'), button = document.getElementById('spotCount');
+  const list = document.getElementById('spotList');
+  button.onclick = () => {
+    resetControls();
+    list.prepend(card);
+    list.showModal();
+  };
+  list.onclose = () => document.getElementById('hud').append(card);
   // a soft sparkle floats over every thing still to spot in this park
   const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '48px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('✨', 32, 36); return new THREE.CanvasTexture(c); })();
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }), marks = [];
-  let park = null, things = [];
+  let area = null, park = null, things = [];
   const draw = () => { const got = seen.get(park.n);
     const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }, ul = el('ul', '');
     for (const t of things) ul.append(el('li', `${t.icon} ${plural(t)}`, got.has(t.key) ? 'got' : ''));
+    button.textContent = `🔎 ${got.size}/${things.length}`;
+    button.setAttribute('aria-label', `Real things here, ${got.size} of ${things.length} spotted`);
     card.replaceChildren(el('h3', '🔎 Real things here'), el('p', `People really mapped these in ${park.n}. Can you spot them?`), ul); };
   const place = () => { for (const s of marks) scene.remove(s); marks.length = 0; if (!park) return; const got = seen.get(park.n);
     for (const t of things) if (!got.has(t.key)) for (const a of t.at.slice(0, 3)) { const s = new THREE.Sprite(mat); s.scale.set(2.2, 2.2, 1); s.position.set(a.x, 4, a.z); s.userData.y = 4 + (a.x % 1); scene.add(s); marks.push(s); } };
   return {
     update() {
-      const me = G.me; if (!me || G.in) { card.hidden = true; return; }
-      const now = parkAt(parks, me.x, me.z);
-      if (now !== park) { park = now; things = park ? realThings(W.M, park) : []; if (!things.length) park = null; if (park && !seen.has(park.n)) seen.set(park.n, new Set()); card.hidden = !park; if (park) draw(); place(); }
+      // Treat going indoors like leaving. Returning to the same park must
+      // restore its card and sparkles, while keeping the checks earned here.
+      const now = G.me && !G.in ? parkAt(parks, G.me.x, G.me.z) : null;
+      if (now !== area) {
+        area = now;
+        things = area ? realThings(W.M, area) : [];
+        park = things.length ? area : null;
+        if (list.open) list.close();
+        button.hidden = card.hidden = !park;
+        if (park) {
+          if (!seen.has(park.n)) seen.set(park.n, new Set());
+          draw();
+        }
+        place();
+      }
       if (!park) return;
+      const me = G.me;
       for (const s of marks) s.position.y = s.userData.y + Math.sin(G.t * 2 + s.userData.y) * .3;
       const got = seen.get(park.n); let news = 0;
       for (const k of spotted(things, me.x, me.z)) if (!got.has(k)) { got.add(k); news++; const t = things.find(v => v.key === k); G.toast(`You spotted the real ${t.label}! ${t.icon}`); }

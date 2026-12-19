@@ -494,3 +494,31 @@ body:has(#hud:not([hidden])) #updateBubble { z-index: 12; top: calc(max(14px, en
   #updateBtn { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { #updateBubble .pill { animation: none; } }
+
+/* The park list stays open at a desk. On a phone, tuck it behind the count
+   so the explorer, messages and movement arrows all stay in view. */
+#spotCount { display: none; }
+#spotReal { font-weight: 800; font-size: 14px; color: #163950; }
+#spotReal h3 { margin: 0 0 4px; font-size: 16px; }
+#spotReal p { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+#spotReal ul { margin: 0; padding: 0; list-style: none; }
+#spotReal li { padding: 3px 0; }
+#spotReal li.got { color: #276942; }
+#spotReal li.got::after { content: ' ✔'; }
+#hud > #spotReal, #spotList { background: #fffdf6; border: 3px solid #fff; border-radius: 18px;
+  padding: 12px; box-shadow: 0 0 0 2px #244967, 0 5px 0 #16395040; }
+#hud > #spotReal { top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  left: max(14px, env(safe-area-inset-left)); width: 230px; pointer-events: none; }
+#spotList { width: min(320px, 92vw); max-height: 92dvh; touch-action: pan-y; }
+#spotList::backdrop { background: #113443a8; }
+#spotList li { padding: 6px; margin-top: 4px; border-radius: 10px; background: #eaf3ee; }
+#spotList button { width: 100%; margin-top: 12px; min-height: 44px; }
+@media (max-width: 720px), (max-height: 520px) {
+  #hud > #spotReal { display: none; }
+  #tl { gap: 5px; max-width: calc(100vw - max(14px, env(safe-area-inset-left)) - max(14px, env(safe-area-inset-right)) - 112px); }
+  #spotCount:not([hidden]) { display: block; white-space: nowrap; padding: 5px 8px; min-height: 44px;
+    background: #fff8d9; border: 2px solid white; color: #163950; font-size: 13px; }
+}
+@media (max-width: 359px) {
+  #tl #friendsPill { padding: 4px 6px; font-size: 12px; }
+}

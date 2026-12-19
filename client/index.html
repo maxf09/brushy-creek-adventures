@@ -60,7 +60,7 @@
 </div>
 
 <div id="hud" hidden>
-  <div id="tl"><button id="friendsPill" class="pill">Just you</button></div>
+  <div id="tl"><button id="friendsPill" class="pill">Just you</button><button id="spotCount" class="pill" aria-haspopup="dialog" hidden></button></div>
   <div id="place" class="pill">Brushy Creek</div>
   <button id="trailGuide" class="pill" hidden aria-label="Read the treasure clue">
     <svg id="trailNeedle" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" hidden>
@@ -82,10 +82,14 @@
     <button id="jump" class="round">Jump</button>
     <button id="act" class="round big">Wave</button>
   </div>
+  <div id="spotReal" hidden></div>
   <div id="toasts"></div>
   <div id="credit">Map data © OpenStreetMap contributors</div>
 </div>
 
+<dialog id="spotList" aria-label="Real things here">
+  <form method="dialog"><button class="primary">Back to the park</button></form>
+</dialog>
 <div id="hop"><div><canvas width="640" height="400"></canvas><p></p><span>Play a mini game while you ride!</span></div></div>
 <dialog id="duckMath" aria-labelledby="duckTitle" aria-describedby="duckGoal">
   <header>

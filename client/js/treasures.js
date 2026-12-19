@@ -92,7 +92,7 @@ export function initTreasures(game, groups, items, equip, openMap) {
     progress = next;
     if (won >= 0) {
       if (!dialog.open) selected = won;
-      game.toast(`✨ ${progress[won].name} charm added to your pocket!`);
+      game.toast(`✨ ${progress[won].name} added to your pocket!`);
     }
     update();
   };

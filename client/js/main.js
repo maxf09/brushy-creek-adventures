@@ -577,7 +577,7 @@ function loop() {
     spots = playSpots(W);
     birdBook = initBirdBook({ game: G, scene, note, resetControls });
     boards = initBoards(G, scene, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click());
-    spotReal = initSpotReal(scene, G, W);   // the "Real things here" card in named parks
+    spotReal = initSpotReal(scene, G, W, resetControls);   // the "Real things here" card in named parks
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails, spotReal };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
