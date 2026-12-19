@@ -24,7 +24,7 @@ test('repeat discoveries cannot substitute for a missing pin', () => {
   const journal = { Mallard: 9, 'Shiny Rock': 5, Bluegill: 3, '📍 Lake': 5, '📍 Park': 1 };
   const recipes = patchRecipes(treasureProgress(journal, DISCOVERIES));
   assert.deepEqual(recipes.map(r => r.ready), [false, false, false]);
-  assert.deepEqual(recipes.map(r => r.parts.find(pin => !pin.found).name), ['Flutter pin', 'Compass', 'Lake coin']);
+  assert.deepEqual(recipes.map(r => r.parts.find(pin => !pin.found).name), ['Flutter charm', 'Compass', 'Lake coin']);
 });
 
 test('an existing scrapbook unlocks all three patches without consuming finds or writing a new key', () => {

@@ -166,7 +166,7 @@ test('something a clue asks you to do must be done after the clue is read', () =
 });
 
 test('the scrapbook counts hunts without saying where the others are', () => {
-  assert.deepEqual(trailBook({}), { found: 0, total: TRAILS.length, treasures: [], going: [] });
+  assert.deepEqual(trailBook({}), { found: 0, total: TRAILS.length, treasures: [], prizes: [], going: [] });
   assert.deepEqual(trailBook({ '🧭 lake': 2 }).going, [`${lake.name}: clue 3 of 8`]);
   const done = trailBook({ '🧭 lake': 8, '💎 lake': 1 });
   assert.equal(done.found, 1);

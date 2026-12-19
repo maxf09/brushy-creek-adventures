@@ -14,7 +14,8 @@ import { initEvening } from './evening.js';
 import { thingsDone, G, initGame, updateGame, onNet, setLook, setItem, emote, teleport, currentAction, summonCab, EMOTES, ITEMS, DISCOVERIES, note } from './game.js';
 import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
-import { initBirdQuiz } from './birds.js';
+import { initBirdBook, NATURE_BOX } from './birdbook.js';
+const BOOK_SPOT = { kind: 'book', icon: '📖', label: 'Bird book', group: 'adventure', x: NATURE_BOX.x, z: NATURE_BOX.z };
 import { initBuilder } from './builder.js';
 import { initBoards, boardBook, BOARDS } from './boards.js';
 import { playSpots, adventureSpots } from './poi.js';
@@ -127,7 +128,7 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-let trails, boards, spots = [];
+let trails, boards, birdBook, spots = [];
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
@@ -186,7 +187,6 @@ $('map').onkeydown = e => {
   if (!e.repeat) openPanel('mapPanel');
 };
 G.onPlayers = () => { const n = G.others.size; $('friendsPill').textContent = !online ? 'Playing alone' : n ? `Online · ${n} other${n > 1 ? 's' : ''}` : 'Online · just you'; $('whoMsg').textContent = online ? 'Everyone playing online shares this world.' : 'You are playing alone. Leave this world from Settings to go online.'; const who = $('who'); who.textContent = ''; for (const nm of [G.me.name + ' (you)', ...[...G.others.values()].map(o => o.name)]) { const s = document.createElement('span'); s.textContent = nm; who.append(s); } };
-initBirdQuiz(resetControls, G.sfx);
 initBuilder(resetControls, G.sfx);
 initTreasures(G, DISCOVERIES, ITEMS, i => $('items').children[i].click(), () => openPanel('mapPanel'));
 EMOTES.forEach((e, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${e.icon}</b>`; b.append(e.label); b.onclick = () => { emote(i); $('emoteMenu').hidden = true; }; $('emoteMenu').append(b); });
@@ -228,7 +228,8 @@ $('packBtn').onclick = () => {
     const span = document.createElement('span');
     span.className = kind; span.textContent = text; box.append(span);
   };
-  chip(`Things done: ${thingsDone()} of ${TOTAL}`, 'head');
+  // Four sections, one count each: things done, finds, places, and treasures with stamps.
+  chip(`✅ Things done: ${thingsDone()} of ${TOTAL}`, 'head');
   const left = HINTS.filter(([label]) => !G.journal['✅ ' + label]);
   const offset = Math.floor(Math.random() * left.length), shown = new Set();
   for (let j = 0; j < left.length && shown.size < 3; j++) {
@@ -237,17 +238,16 @@ $('packBtn').onclick = () => {
     shown.add(where);
     chip(`Try: ${label} (${where})`, 'hint');
   }
-  const hunts = trailBook(G.journal);
-  chip(`Treasure hunts: ${hunts.found} of ${hunts.total}`, 'head');
-  if (hunts.found < hunts.total) chip('Try: Look for a treasure chest out in the world. Walk up to it!', 'hint');
-  for (const text of [...hunts.going, ...hunts.treasures]) chip(text);
-  const played = boardBook(G.journal, DISCOVERIES);
-  if (played.length) { chip('Play boards', 'head'); for (const text of played) chip(text); }
-  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !/^(📍|✅|🧭|💎 |🪧 )/u.test(k));
-  chip(`Places found: ${found.length} of ${W.placeNames.size}`, 'head');
-  if (!keys.length) chip('Go fishing, digging or exploring to fill your scrapbook.');
+  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !/^(📍|✅|🧭|💎 |🪧 |📖 )/u.test(k));
+  chip('🔎 Finds', 'head');
+  if (!keys.length) chip('Go fishing, digging, bug catching or bird spotting to fill this page.', 'hint');
   for (const k of keys) chip(`${k} × ${G.journal[k]}`);
+  chip(`📍 Places: ${found.length} of ${W.placeNames.size}`, 'head');
   for (const k of found) chip(k);
+  const hunts = trailBook(G.journal), played = boardBook(G.journal, DISCOVERIES);
+  chip('💎 Treasures and stamps', 'head');
+  for (const text of [...hunts.treasures, ...hunts.going, ...played]) chip(text);
+  if (hunts.found < hunts.total) chip('Try: Look for a treasure chest or a play board out in the world. Walk up to it!', 'hint');
 };
 for (const [n, q] of Object.entries(QUALITY)) { const b = document.createElement('button'); b.textContent = q.label; b.dataset.q = n; b.onclick = () => { qManual = true; store('bca_quality', n); applyQuality(n); }; $('qual').append(b); }
 for (const on of [true, false]) { const b = document.createElement('button'); b.textContent = on ? 'On' : 'Off'; if (on === soundOn) b.classList.add('on'); b.onclick = () => { soundOn = on; store('bca_sound', on); for (const c of $('snd').children) c.classList.toggle('on', c === b); if (on) { wakeSound(); setTimeout(() => G.sfx('win'), 80); } else if (silent) silent.pause(); }; $('snd').append(b); }
@@ -307,7 +307,7 @@ const paintMap = initAtlas($('bigMap'), W, mapAt,
     G.sfx('pop');
     drawBigMap();
   },
-  () => [...adventureSpots(BOARDS, TRAILS, G.journal), ...spots]);
+  () => [...adventureSpots(BOARDS, TRAILS, G.journal), BOOK_SPOT, ...spots]);
 function visit(point) {
   const d = W.doors.get(point.n);
   teleport(d ? d[0] : point.x, d ? d[1] : point.z);
@@ -372,7 +372,7 @@ function drawMinimap(c, me, at) {
   if (G.t - nearAt > .5 || G.t < nearAt) {
     nearAt = G.t;
     const reach = (me.veh || me.ride ? 210 : 90) * 1.5;
-    nearSpots = [...adventureSpots(BOARDS, TRAILS, G.journal), ...spots].filter(s => Math.abs(s.x - at.x) < reach && Math.abs(s.z - at.z) < reach);
+    nearSpots = [...adventureSpots(BOARDS, TRAILS, G.journal), BOOK_SPOT, ...spots].filter(s => Math.abs(s.x - at.x) < reach && Math.abs(s.z - at.z) < reach);
   }
   const mm = W.minimap, radius = me.veh || me.ride ? 210 : 90, R = radius * mm.MS;
   c.fillStyle = '#b5dbae'; c.fillRect(0, 0, 300, 300);
@@ -555,7 +555,7 @@ function loop() {
   }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) { trails.update(); boards.update(); drawMinimap(mctx, me, at); }
+  if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
@@ -574,6 +574,7 @@ function loop() {
     initCab({ W, places: PLACES, getPin: () => pin });
     trails = initTrails(scene, resetControls, i => $('items').children[i].click());
     spots = playSpots(W);
+    birdBook = initBirdBook({ game: G, scene, note, resetControls });
     boards = initBoards(G, scene, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click());
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;

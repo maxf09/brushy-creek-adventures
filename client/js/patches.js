@@ -112,7 +112,7 @@ export function initPatches(game, showClue) {
       button.replaceChildren(icon, title, state);
       button.onclick = () => clue(pin);
     });
-    hint.textContent = ready ? 'Both pins are here!' : 'Choose a missing pin for a clue.';
+    hint.textContent = ready ? 'Both charms are here!' : 'Choose a missing charm for a clue.';
     stitch.textContent = ready ? 'Stitch ' + name : 'Find ' + parts.find(pin => !pin.found).name;
   }
 

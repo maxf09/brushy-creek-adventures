@@ -175,7 +175,7 @@ export const TRAILS = [
         clue: 'Walk around to the back of the station, away from the road. A gold chest sits on the grass. Its lock asks an important number.',
         q: 'If there is a fire, what number do you call?', choices: ['411', '911', '119', '711'], answer: 1,
         hints: ['It is nine, one, one.'],
-        win: 'Yes! Call 911 for help. Get out and stay out.' },
+        win: 'Yes! First get out and stay out. Then call 911 from outside.' },
     ] },
   { id: 'pool', name: 'Splash and play hunt', x: 3918, z: 322,
     story: 'A note in the chest says: “Cat Hollow Park has a pool, courts and swings. Splash, count and look closely!”',
@@ -291,6 +291,7 @@ export function trailBook(journal, trails = TRAILS) {
   return {
     found: won.length, total: trails.length,
     treasures: won.map(t => t.treasure.icon + ' ' + t.treasure.name),
+    prizes: won.map(t => t.treasure),
     going: trails.filter(t => journal['🧭 ' + t.id] && !journal['💎 ' + t.id])
       .map(t => `${t.name}: clue ${Math.min(journal['🧭 ' + t.id], t.steps.length - 1) + 1} of ${t.steps.length}`),
   };

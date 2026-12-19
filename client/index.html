@@ -141,11 +141,11 @@
 <div id="cab" hidden></div>
 <div id="emoteMenu" class="menu" hidden></div>
 <div id="packMenu" class="menu" hidden>
-  <div class="packHead"><h2>Backpack</h2><button id="pocket" aria-haspopup="dialog">💎 Treasures <span id="tally"></span></button></div>
+  <div class="packHead"><h2>Backpack</h2><button id="pocket" aria-haspopup="dialog">💎 My pocket</button></div>
   <p id="saveHint" role="status" hidden>You can still play! New finds will only last until you leave this page.</p>
   <div class="packActions">
     <button id="callCab">🚕 Call a Cybercab</button>
-    <button id="birdQuiz" aria-haspopup="dialog">🪶 Bird quiz</button>
+    <button id="birdBtn" aria-haspopup="dialog" hidden>🪶 Bird book</button>
     <button id="playBtn" aria-haspopup="dialog" hidden>🪧 Play boards</button>
     <button id="creekBuilder" aria-haspopup="dialog">
       <svg viewBox="0 0 40 36" width="35" aria-hidden="true">
@@ -160,7 +160,10 @@
   <div id="items" class="grid"></div><h2>Scrapbook</h2><div id="journal" class="chips"></div>
 </div>
 <dialog id="treasures" aria-labelledby="treasureTitle">
-  <div class="packHead"><h2 id="treasureTitle">Treasure pocket</h2><button id="backToPack" aria-label="Back to backpack">✕</button></div>
+  <div class="packHead"><h2 id="treasureTitle">My pocket</h2><button id="backToPack" aria-label="Back to backpack">✕</button></div>
+  <h3 class="pocketHead">Treasures</h3>
+  <div id="prizes"></div>
+  <h3 class="pocketHead">Charms</h3>
   <p id="treasureCount"></p>
   <button id="makePatches" aria-haspopup="dialog"><span id="pocketPatch"></span>Make patches<span id="patchReady"></span></button>
   <button id="fossilKit" aria-haspopup="dialog">🪨 Fossil field kit <span id="fossilTally"></span></button>
@@ -212,32 +215,24 @@
   </div>
   <p id="buildOffline" hidden>This creek lasts until you leave this page.</p>
 </dialog>
-<dialog id="birdBook" aria-labelledby="birdTitle" aria-describedby="birdQuestion">
+<dialog id="birdBook" aria-labelledby="birdTitle" aria-describedby="birdIntro">
   <div class="packHead">
-    <h2 id="birdTitle">Bird detective</h2>
-    <span id="birdRound"></span>
-    <button id="closeBirds" aria-label="Back to backpack">✕</button>
+    <h2 id="birdTitle">🪶 Bird book</h2>
+    <button id="closeBirds" aria-label="Back to the game">✕</button>
   </div>
-  <h3 id="birdQuestion" tabindex="-1"></h3>
-  <div id="birdChoices" role="group" aria-labelledby="birdQuestion"></div>
-  <template id="birdCard">
-    <button><svg viewBox="0 0 160 150" aria-hidden="true"><use></use></svg><span></span></button>
-  </template>
-  <div class="birdNotes">
-    <p id="birdTip" role="status"></p>
-    <button id="birdAction"></button>
-  </div>
+  <p id="birdIntro"></p>
+  <div id="birdPages"></div>
 </dialog>
 <dialog id="patchBook" aria-labelledby="patchTitle" aria-describedby="patchIntro">
   <div class="packHead">
     <h2 id="patchTitle">Trail patches</h2>
-    <button id="closePatches" aria-label="Back to treasures">✕</button>
+    <button id="closePatches" aria-label="Back to my pocket">✕</button>
   </div>
-  <p id="patchIntro">Choose a pattern. You keep both pins!</p>
+  <p id="patchIntro">Choose a pattern. You keep both charms!</p>
   <div class="patchBench">
     <div id="patchPatterns" role="group" aria-label="Patch patterns"></div>
     <div class="patchPaper">
-      <div id="patchPins" role="group" aria-label="Pins for this pattern">
+      <div id="patchPins" role="group" aria-label="Charms for this pattern">
         <button></button><span aria-hidden="true">+</span><button></button>
       </div>
       <div id="patchPreview" hidden></div>

@@ -126,7 +126,9 @@ function nearSpot() { const me = G.me; let best = null, bd = 2.2; for (const s o
 const thingIx = {}, marks = [];
 export const thingsDone = () => countThings(G.journal);
 function thingFor(kind) { const g = THINGS[kind]; if (!g) return null; const i = (thingIx[kind] || 0) % g.list.length; return { kind, i, t: g.list[i] }; }
-function ticked(label, msg, quiet) { const k = '✅ ' + label, first = !G.journal[k]; note(k); if (first) G.toast(`${msg} (${thingsDone()} of ${TOTAL} things done)`); else if (!quiet) G.toast(msg); return first; }
+// The count only shows up now and then, so a new thing to do never feels like a chore list.
+export const MILESTONES = [10, 25, 50, 75, 100, 150];
+function ticked(label, msg, quiet) { const k = '✅ ' + label, first = !G.journal[k]; note(k); if (first) { const n = thingsDone(); G.toast(MILESTONES.includes(n) || n === TOTAL ? `${msg} That's ${n} things done!` : msg); } else if (!quiet) G.toast(msg); return first; }
 function doThing(q, quiet) {
   const me = G.me, [label, icon, anim, msg, fx] = q.t; thingIx[q.kind] = q.i + 1; bubble(me, icon);
   if (anim && !me.veh && !me.sit) { me.emote = { anim, until: G.t + 2.2 }; me.busy = Math.max(me.busy, .9); }
@@ -367,6 +369,7 @@ export function currentAction() {
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', icon: '🤿', hot: true, fn: takeGear };
   { const hunt = G.trailAction?.(); if (hunt) return hunt; }                       // a treasure chest or a clue (trail.js)
   { const board = G.boardAction?.(); if (board) return board; }                   // a play board (boards.js)
+  { const book = G.bookAction?.(); if (book) return book; }                       // the nature box with the bird book (birdbook.js)
   if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
   // A big parked bus is wide: by its side, the little library or garden next to it comes first.

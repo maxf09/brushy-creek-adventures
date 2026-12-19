@@ -176,7 +176,7 @@ export function initTrails(scene, resetControls, equip) {
     G.sfx(r.won ? 'win' : 'blip');
     if (r.won) {
       setActive(null);
-      G.toast(`${t.treasure.icon} ${t.treasure.name} added to your backpack!`);
+      G.toast(`${t.treasure.icon} ${t.treasure.name} added to your pocket!`);
       G.net?.send({ t: 'fx', k: 40, d: TRAILS.indexOf(t) });
     }
     open(q, r.step.win);

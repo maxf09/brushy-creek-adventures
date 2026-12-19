@@ -1,15 +1,16 @@
-// Small enamel pins for the backpack. A pin is a view of an existing scrapbook
+// Small enamel charms for the pocket (called pins in the code). A charm is a view of an existing scrapbook
 // entry, so old explorers get credit too and there is nothing extra to save.
 import { initPatches } from './patches.js';
+import { trailBook } from './trails.js';
 
 const pins = [
   { kind: 'dig', name: 'Sunstone', label: 'Dig', item: 3,
     clue: 'Stand on grass and tap “Dig” with your shovel.',
     story: 'A tiny sunset trapped in a stone!',
     art: '<path fill="#ff943b" d="M6 25 18 11h28l12 14-26 30Z"/><path fill="#ffe472" d="m6 25 26 30-11-30 11-14 11 14-11 30 26-30Z"/><path d="M7 25h50" fill="none"/><path stroke="white" d="m15 21 5-6h5"/>' },
-  { kind: 'bug', name: 'Flutter pin', label: 'Catch bugs', item: 6,
+  { kind: 'bug', name: 'Flutter charm', label: 'Catch bugs', item: 6,
     clue: 'Take your bug net to the grass. Tap “Catch a bug”.',
-    story: 'The bug flew free. Its tiny wings inspired this pin.',
+    story: 'The bug flew free. Its tiny wings inspired this charm.',
     art: '<path fill="#f188bc" d="M32 30C22 5 1 4 7 23q2 8 10 10C1 51 25 61 32 39c7 22 31 12 15-6q8-2 10-10C63 4 42 5 32 30Z"/><path fill="#ffe76b" d="m32 29-11-9-3 5Zm0 0 11-9 3 5Z"/><path fill="none" d="m27 12 5 11 5-11M32 34l-12 7m12-7 12 7"/><rect fill="#7459a3" x="29" y="22" width="6" height="21" rx="3"/>' },
   { kind: 'bird', name: 'Sky plume', label: 'Spot birds', item: 7,
     clue: 'Use your binoculars. Tap “Look for birds” anywhere outside.',
@@ -68,8 +69,14 @@ export function initTreasures(game, groups, items, equip, openMap) {
   });
   function update() {
     updatePatches(progress);
-    $('tally').textContent = `${count()}/${pins.length}`;
-    $('treasureCount').textContent = count() === pins.length ? 'You found every treasure!' : `${count()} of ${pins.length} found · Tap a mystery for a clue`;
+    const won = trailBook(game.journal);
+    $('prizes').replaceChildren(...(won.prizes.length ? won.prizes.map(t => {
+      const tile = document.createElement('div'), icon = document.createElement('b'), name = document.createElement('strong'), story = document.createElement('p');
+      icon.textContent = t.icon; name.textContent = t.name; story.textContent = t.story;
+      tile.append(icon, name, story);
+      return tile;
+    }) : [Object.assign(document.createElement('p'), { textContent: 'Find a treasure chest out in the world and solve its hunt. The prize goes here.' })]));
+    $('treasureCount').textContent = count() === pins.length ? 'You found every charm!' : 'Tap a mystery charm for a clue.';
     progress.forEach((p, i) => {
       const b = buttons.children[i];
       b.classList.toggle('found', p.found);
@@ -85,7 +92,7 @@ export function initTreasures(game, groups, items, equip, openMap) {
     progress = next;
     if (won >= 0) {
       if (!dialog.open) selected = won;
-      game.toast(`💎 ${progress[won].name} added to your backpack!`);
+      game.toast(`✨ ${progress[won].name} charm added to your pocket!`);
     }
     update();
   };
