@@ -330,7 +330,6 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 #duckMath .duckControls[hidden] { display: none; }
 .duckActions, #duckAnswers:not([hidden]) { display: flex; gap: 8px; }
 #duckMath .duckActions button { flex: 1; font-size: 17px; background: #ffd047; }
-#duckMath #duckStories { background: #175970; color: white; }
 #duckAnswers button { flex: 1; }
 #duckAnswers button:disabled { opacity: 1; }
 #duckAnswers button.right { background: #166451; color: white; }

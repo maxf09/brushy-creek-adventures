@@ -48,3 +48,10 @@ test('pond stories offer three distinct choices and solve for the right group', 
     }
   }
 });
+
+test('a single duck is one duck, not one ducks', () => {
+  for (const a of [0, .34, .67, .999]) for (const b of [0, .34, .67, .999]) {
+    let calls = 0;
+    for (const r of pondStories(() => calls++ % 2 ? b : a)) assert.doesNotMatch(r.question, /\b1 ducks\b/);
+  }
+});

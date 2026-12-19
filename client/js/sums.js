@@ -22,7 +22,7 @@ export function pondStories(random = Math.random) {
     return {
       total, here, answer, choices: [first, first + 1, first + 2],
       question: [
-        `${here} ducks meet ${away} more. How many now?`,
+        `${here} ${here === 1 ? 'duck meets' : 'ducks meet'} ${away} more. How many now?`,
         `${total} ducks. ${away} swim home. How many stay?`,
         `${total} ducks. Only ${here} stay. How many swam home?`,
       ][i],
@@ -48,22 +48,21 @@ export function initSums(resetControls, sound) {
     pond.append(duck);
     cells.push(duck);
   }
-  const bonus = $('duckStories'), answers = $('duckAnswers');
-  let rounds, index, count, solved, hint, credit;
+  const answers = $('duckAnswers');
+  let rounds, index, count, solved, hint, credit, credited;
 
   function storyMode(on) {
     book.classList.toggle('stories', on);
     $('duckTitle').textContent = on ? 'Pond stories' : 'Duckling math';
     book.querySelector('.duckControls').hidden = on;
     answers.hidden = !on;
-    bonus.hidden = true;
+    $('duckRound').hidden = on;
     water.disabled = on;
     water.setAttribute('aria-label', on ? 'Duckling picture' : 'Add a duckling to the pond');
   }
 
   function story() {
     const round = rounds[index];
-    $('duckRound').textContent = `${index + 1} of ${rounds.length}`;
     $('duckGoal').textContent = round.question;
     clue.textContent = 'Pick a number or ask for a clue.';
     check.textContent = 'Show a clue';
@@ -85,23 +84,17 @@ export function initSums(resetControls, sound) {
         solved = true;
         button.className = 'right';
         for (const b of answers.children) b.disabled = true;
-        const last = index === rounds.length - 1;
-        clue.textContent = round.equation + (last ? ' · All three stories solved!' : ' · You found it!');
-        check.textContent = last ? 'Done' : 'Next story';
+        clue.textContent = round.equation + ' · You found it!';
+        check.textContent = 'Another story';
         check.focus();
-        sound('win');
+        // One scrapbook entry for the story spot, however many stories are read.
+        if (!credited) { credited = true; credit(); } else sound('win');
       };
       answers.append(button);
     }
     $('duckGoal').focus();
   }
 
-  bonus.onclick = () => {
-    rounds = pondStories();
-    index = 0;
-    storyMode(true);
-    story();
-  };
 
   function paint() {
     const { start, target } = rounds[index];
@@ -138,8 +131,7 @@ export function initSums(resetControls, sound) {
   check.onclick = () => {
     if (!answers.hidden) {
       if (!solved) clue.textContent = rounds[index].clue;
-      else if (++index === rounds.length) book.close();
-      else story();
+      else { rounds = pondStories(); index = (index + 1) % rounds.length; story(); }   // a fresh story of the next kind
       return;
     }
     if (solved) {
@@ -154,10 +146,9 @@ export function initSums(resetControls, sound) {
     // The whiteboard has one scrapbook entry, even if all three rounds are played.
     if (index === 0) credit();
     else sound('win');
-    bonus.hidden = index !== rounds.length - 1;
-    check.textContent = bonus.hidden ? 'Next pond' : 'Done';
+    check.textContent = index === rounds.length - 1 ? 'Done' : 'Next pond';
   };
-  return onSolve => {
+  const ponds = onSolve => {
     resetControls();
     credit = onSolve;
     storyMode(false);
@@ -166,4 +157,17 @@ export function initSums(resetControls, sound) {
     book.showModal();
     showRound();
   };
+  // Pond stories have their own spot (a picture book in the school library):
+  // one story at a time, any kind, as many as you like.
+  ponds.stories = onSolve => {
+    resetControls();
+    credit = onSolve;
+    credited = false;
+    storyMode(true);
+    rounds = pondStories();
+    index = Math.floor(Math.random() * rounds.length);
+    book.showModal();
+    story();
+  };
+  return ponds;
 }
