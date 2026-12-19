@@ -1,5 +1,6 @@
 import { clamp } from './util.js';
-import { scaleBar } from './units.js';
+import { bearing, distance } from './trails.js';
+import { howFar, scaleBar } from './units.js';
 import { PLACES, destinationCode } from './destinations.js';
 
 import { GROUPS } from './poi.js';
@@ -17,6 +18,43 @@ export function mapFrame({ GX, GZ, GW, GH, CS }, center) {
     project: p => [(p.x - x) / w, (p.z - z) / h],
     pick: (u, v) => ({ x: x + u * w, z: z + v * h }),
   };
+}
+
+// The big map is always north-up. Use the same game coordinates as the
+// treasure clues, independent of the camera and of the map's zoom.
+const directions = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
+export function pinCompass(from, to) {
+  const metres = distance(from, to);
+  if (metres < 1) return { text: 'Right here' };
+  const angle = bearing(from, to);
+  const direction = directions[(Math.round(angle * 4 / Math.PI) + 8) % 8];
+  return { angle, text: direction + ' · ' + howFar(metres) };
+}
+
+function drawBearing(c, frame, from, to, w, h, compass) {
+  // The player may still be moving in a cab. Every repaint must measure
+  // from the same position as the dot, including after zoom and resize.
+  const { angle, text } = pinCompass(from, to);
+  compass.className = 'pinCompass';
+  compass.replaceChildren();
+  if (angle !== undefined) {
+    const needle = document.createElement('i');
+    needle.setAttribute('aria-hidden', 'true');
+    needle.style.transform = 'rotate(' + angle + 'rad)';
+    compass.append(needle);
+  }
+  compass.append(text);
+  const [x, y] = frame.project(from), [u, v] = frame.project(to);
+  // Draw beneath the labels. The canvas clips the line in close-up views.
+  c.save();
+  c.beginPath();
+  c.moveTo(x * w, y * h);
+  c.lineTo(u * w, v * h);
+  c.lineCap = 'round';
+  c.setLineDash([2, 8]);
+  c.strokeStyle = 'white'; c.lineWidth = 6; c.stroke();
+  c.strokeStyle = '#174d83'; c.lineWidth = 3; c.stroke();
+  c.restore();
 }
 
 // A second finger, a cancelled touch or a drag must never move a pin.
@@ -79,7 +117,7 @@ export function initAtlas(canvas, world, getPlayer, getFriends, placePin, getSpo
     layers.append(b);
   }
   canvas.setAttribute('aria-label', 'Tap a spot or a place name to drop a pin');
-  let center, pin, frame;
+  let center, pin, frame, compass;
   const targets = [];
   function select(button, point) {
     center = point;
@@ -112,15 +150,18 @@ export function initAtlas(canvas, world, getPlayer, getFriends, placePin, getSpo
     c.scale(canvas.width / w, canvas.height / h);
     c.font = '800 13px system-ui';
     c.textBaseline = 'middle';
+    const player = getPlayer();
+    if (pin) drawBearing(c, frame, player, pin, w, h, compass);
     const bar = scaleBar(center), scale = bar.m / frame.w * w;
+    const barWidth = scale + 22 + Math.ceil(c.measureText(bar.label).width);
     c.fillStyle = '#fffdf6';
-    c.beginPath(); c.roundRect(7, h - 31, scale + 55, 24, 9); c.fill();
+    c.beginPath(); c.roundRect(7, h - 31, barWidth, 24, 9); c.fill();
     c.fillStyle = '#17384a';
     c.fillRect(15, h - 20, scale, 3);
     c.fillRect(15, h - 24, 2, 6);
     c.fillRect(13 + scale, h - 24, 2, 6);
     c.fillText(bar.label, scale + 21, h - 19);
-    const occupied = [{ left: 7, top: h - 31, right: scale + 62, bottom: h - 7 }];
+    const occupied = [{ left: 7, top: h - 31, right: 7 + barWidth, bottom: h - 7 }];
     targets.length = 0;
     function mark(point, label, color, place = false) {
       const [u, v] = frame.project(point);
@@ -142,7 +183,7 @@ export function initAtlas(canvas, world, getPlayer, getFriends, placePin, getSpo
       c.fillStyle = color; c.strokeStyle = '#fff'; c.lineWidth = 2;
       c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); c.stroke();
     }
-    mark(getPlayer(), 'You', '#bd3817');
+    mark(player, 'You', '#bd3817');
     if (pin) mark(pin, 'Pin', '#115ec2');
     for (const friend of getFriends()) mark(friend, friend.name, '#6240b2');
     // Places to play: a round badge each. One that would cover a label or another badge waits for a closer view.
@@ -173,7 +214,8 @@ export function initAtlas(canvas, world, getPlayer, getFriends, placePin, getSpo
     badges(true);
   }
   addEventListener('resize', () => { if (canvas.clientWidth) paint(); });
-  return (currentPin, reset = false) => {
+  return (currentPin, reset, readout) => {
+    compass = readout;
     pin = currentPin;
     closeUp.disabled = !pin;
     if (reset) {

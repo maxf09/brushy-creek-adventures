@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapFrame, labelBox } from '../client/js/atlas.js';
+import { setUnits } from '../client/js/units.js';
+import { mapFrame, labelBox, pinCompass } from '../client/js/atlas.js';
 
 const grid = { GX: -1820, GZ: -2620, GW: 3820, GH: 2470, CS: 2 };
 
@@ -56,4 +57,21 @@ test('a map visit and an exit use opposite views of the same reachable doorstep'
   assert.equal(nearEntry(), entry);
   assert.equal(G.cam.yaw, Math.PI);
   assert.equal(G.me.h, 0);
+});
+
+test('pin directions match the compass rose, including west of north', () => {
+  const from = { x: 501, z: -902 };
+  const directions = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
+  for (let i = 0; i < directions.length; i++) {
+    const a = i * Math.PI / 4;
+    const to = { x: from.x + 80 * Math.sin(a), z: from.z - 80 * Math.cos(a) };
+    const { angle, text } = pinCompass(from, to);
+    assert.equal(text, directions[i] + ' · 80 m');
+    assert.ok(Math.abs(Math.cos(angle - a) - 1) < 1e-9);
+  }
+  assert.deepEqual(pinCompass(from, from), { text: 'Right here' });
+  setUnits('imperial');
+  try {
+    assert.equal(pinCompass(from, { x: 501, z: -98 }).text, 'South · ½ mile');
+  } finally { setUnits('metric'); }
 });
