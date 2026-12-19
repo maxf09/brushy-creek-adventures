@@ -214,6 +214,10 @@ button:disabled { opacity: .5; } button:active:not(:disabled) { transform: trans
 @media (max-width: 500px) { .mapLayers button { font-size: 12px; } }
 .mapLayers button[aria-pressed=false] { border-color: #d8d4c4; background: #f2f0e8; color: #77776d; text-decoration: line-through; }
 #mapPanel .list button { min-height: 44px; }
+#mapPanel .pin:enabled { background: #134d77; }
+.pinCompass { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; font-weight: 800; color: #fff4bc; }
+.pinCompass i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #fff9e1; }
+.pinCompass i::before { content: ""; display: block; width: 100%; height: 100%; background: #bc3917; clip-path: polygon(50% 6%, 81% 80%, 50% 65%, 19% 80%); }
 #mapPanel .pin:disabled { opacity: 1; }
 @media (min-width: 721px), (min-width: 460px) and (orientation: landscape) {
   .maprow { flex-direction: row; }

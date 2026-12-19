@@ -320,12 +320,14 @@ function visit(point) {
   G.toast(point.n ? 'Welcome to ' + point.n + '!' : point.spot ? point.spot + ': have fun!' : 'Here you are!');
 }
 function drawBigMap(reset = false) {
-  paintMap(pin, reset);
   $('mapPanel').querySelector('.side').scrollTop = 0;
   const pl = $('places');
   const go = document.createElement('button');
   go.className = 'pin';
   go.textContent = pin?.spot ? '📍 Go to ' + pin.spot : pin ? '📍 Go to my pin' : '📍 Tap a spot or name to pin it';
+  const compass = document.createElement('span');
+  if (pin) go.append(compass);
+  paintMap(pin, reset, compass);
   go.disabled = !pin;
   go.onclick = () => { visit(pin); pin = null; };
   pl.replaceChildren(go);
