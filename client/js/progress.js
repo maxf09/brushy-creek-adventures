@@ -1,5 +1,8 @@
 // The scrapbook, diving gear and the treasure hunt being followed belong to this browser. Keep playing in memory
 // if storage is unavailable, and never overwrite a save we couldn't read.
+// Scrapbook entries that got a new name. An old save keeps its tick under the new name.
+export const RENAMED = { '✅ Win Pop the Stars': '✅ Pop ten stars', '✅ Win Memory Match': '✅ Match all the pairs', '✅ Win Copy the Tune': '✅ Play the whole tune' };
+
 export function loadProgress(storage = () => localStorage) {
   const journal = Object.create(null);
   let gear = false, trail = '', canSave = true;
@@ -12,7 +15,7 @@ export function loadProgress(storage = () => localStorage) {
       const entries = JSON.parse(raw);
       if (!entries || typeof entries !== 'object' || Array.isArray(entries)) canSave = false;
       else for (const [name, count] of Object.entries(entries)) {
-        if (Number.isSafeInteger(count) && count > 0) journal[name] = count;
+        if (Number.isSafeInteger(count) && count > 0) { const to = RENAMED[name] || name; journal[to] = (journal[to] || 0) + count; }
         else canSave = false;
       }
     }

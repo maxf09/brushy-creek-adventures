@@ -35,23 +35,23 @@ export function initCab({ W, places, getPin }) {
       l.append(mk('button', 'go', '🎲 Surprise me', () => go(all[1 + Math.floor(Math.random() * (all.length - 1))]))); for (const d of all) l.append(mk('button', '', d[0], () => go(d))); },
     games() { const { st, body } = frame('Mini games', true); st.textContent = 'Something to play on the way.'; const l = mk('div', 'rows'); body.append(l);
       l.append(mk('button', '', '⭐ Pop the Stars', () => show('stars')), mk('button', '', '🃏 Memory Match', () => show('match')), mk('button', '', '🎹 Copy the Tune', () => show('simon'))); },
-    // tap the star before it moves – 10 in 20 seconds wins
-    stars() { const { st, body } = frame('Pop the Stars', true); const g = mk('div', 'g g3'); body.append(g); let score = 0, at = -1, left = 20, over = false; const cells = [];
-      const move = () => { if (over) return; if (at >= 0) cells[at].textContent = ''; let n; do n = Math.floor(Math.random() * 9); while (n === at); at = n; cells[at].textContent = '⭐'; later(move, 950); };
-      for (let i = 0; i < 9; i++) { const b = mk('button', 'cell', '', () => { if (over || i !== at) return; score++; G.sfx('pop'); b.textContent = ''; at = -1; st.textContent = `${score} stars · ${left} s`; }); cells.push(b); g.append(b); }
-      const sec = () => { left--; st.textContent = `${score} stars · ${left} s`; if (left > 0) return later(sec, 1000); over = true; if (at >= 0) cells[at].textContent = ''; st.textContent = score >= 10 ? `You popped ${score} stars. You win!` : `You popped ${score} stars. Pop 10 to win.`; if (score >= 10) { G.sfx('win'); cabThing(1); } body.append(mk('button', 'go wide', 'Play again', () => show('stars'))); };
-      st.textContent = 'Tap the star! Pop 10 to win.'; later(move, 500); later(sec, 1000); },
+    // tap the star before it hops away. No clock: pop ten for the scrapbook, then keep popping as long as you like
+    stars() { const { st, body } = frame('Pop the Stars', true); const g = mk('div', 'g g3'); body.append(g); let score = 0, at = -1; const cells = [];
+      const move = () => { if (at >= 0) cells[at].textContent = ''; let n; do n = Math.floor(Math.random() * 9); while (n === at); at = n; cells[at].textContent = '⭐'; later(move, 1100); };
+      for (let i = 0; i < 9; i++) { const b = mk('button', 'cell', '', () => { if (i !== at) return; score++; G.sfx('pop'); b.textContent = ''; at = -1;
+        st.textContent = score === 10 ? 'Ten stars! Keep popping as long as you like.' : `${score} ${score === 1 ? 'star' : 'stars'}`; if (score === 10) { G.sfx('win'); cabThing(1); } }); cells.push(b); g.append(b); }
+      st.textContent = 'Tap the star before it hops away!'; later(move, 500); },
     // find the six pairs
     match() { const { st, body } = frame('Memory Match', true); const g = mk('div', 'g g4'); body.append(g); const pics = ['🐢', '🦆', '🚲', '🛶', '🌳', '⭐'], deck = [...pics, ...pics]; for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-      let open = [], found = 0, moves = 0, lock = false; st.textContent = 'Find the six pairs.';
-      deck.forEach(pic => { const b = mk('button', 'cell', '❔', () => { if (lock || b.dataset.up) return; b.dataset.up = 1; b.textContent = pic; open.push(b); G.sfx('blip'); if (open.length < 2) return; moves++; const [a, c] = open; open = [];
-        if (a.textContent === c.textContent) { found++; a.classList.add('lit'); c.classList.add('lit'); st.textContent = `${found} of 6 pairs`; if (found === 6) { st.textContent = `All six pairs in ${moves} turns!`; G.sfx('win'); cabThing(2); body.append(mk('button', 'go wide', 'Play again', () => show('match'))); } }
+      let open = [], found = 0, lock = false; st.textContent = 'Find the six pairs.';
+      deck.forEach(pic => { const b = mk('button', 'cell', '❔', () => { if (lock || b.dataset.up) return; b.dataset.up = 1; b.textContent = pic; open.push(b); G.sfx('blip'); if (open.length < 2) return; const [a, c] = open; open = [];
+        if (a.textContent === c.textContent) { found++; a.classList.add('lit'); c.classList.add('lit'); st.textContent = `${found} of 6 pairs`; if (found === 6) { st.textContent = 'You found all six pairs!'; G.sfx('win'); cabThing(2); body.append(mk('button', 'go wide', 'Play again', () => show('match'))); } }
         else { lock = true; later(() => { for (const x of [a, c]) { x.textContent = '❔'; delete x.dataset.up; } lock = false; }, 800); } }); g.append(b); }); },
-    // watch the pads light up, then tap them in the same order – five rounds wins
+    // watch the pads light up, then tap them in the same order. A different note just plays the tune again; five rounds is the whole tune
     simon() { const { st, body } = frame('Copy the Tune', true); const g = mk('div', 'g'); body.append(g); const notes = ['do', 'mi', 'sol', 'la'], cols = ['#e2392f', '#3f8fe0', '#4fb043', '#ffc93c'], seq = [], pads = []; let pos = 0, mine = false;
       const flash = i => { pads[i].classList.add('lit'); G.sfx(notes[i]); later(() => pads[i].classList.remove('lit'), 300); };
       const round = () => { mine = false; pos = 0; seq.push(Math.floor(Math.random() * 4)); st.textContent = `Round ${seq.length - 1} of 5: watch…`; seq.forEach((n, i) => later(() => flash(n), 600 + i * 520)); later(() => { mine = true; st.textContent = `Round ${seq.length - 1} of 5: your turn!`; }, 600 + seq.length * 520); };
-      for (let i = 0; i < 4; i++) { const b = mk('button', 'cell pad', '', () => { if (!mine) return; flash(i); if (seq[pos] !== i) { mine = false; st.textContent = 'Oops! That was a different note.'; body.append(mk('button', 'go wide', 'Try again', () => show('simon'))); return; }
+      for (let i = 0; i < 4; i++) { const b = mk('button', 'cell pad', '', () => { if (!mine) return; flash(i); if (seq[pos] !== i) { mine = false; pos = 0; st.textContent = 'A different note! Listen again…'; seq.forEach((n, k) => later(() => flash(n), 900 + k * 520)); later(() => { mine = true; st.textContent = `Round ${seq.length - 1} of 5: your turn!`; }, 900 + seq.length * 520); return; }
         if (++pos < seq.length) return; if (seq.length >= 6) { mine = false; st.textContent = 'Perfect! You copied the whole tune.'; G.sfx('win'); cabThing(3); body.append(mk('button', 'go wide', 'Play again', () => show('simon'))); } else later(round, 700); }); b.style.background = cols[i]; pads.push(b); g.append(b); }
       seq.push(Math.floor(Math.random() * 4)); round(); },
   };
