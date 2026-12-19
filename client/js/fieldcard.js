@@ -61,15 +61,27 @@ export function illustrate(c, name) {
     const [head, wing, chest] = bird;
     const tall = name === 'Great Egret' || name === 'Great Blue Heron';
     const fork = name === 'Scissor-tailed Flycatcher';
-    for (const x of [177, 203]) line(ink, 6, x, 138, x, 179, x - 9, 182);
+    for (const x of [177, 203]) {
+      line(ink, 6, x, 138, x, 179, x - 9, 182);
+      if (name === 'Osprey') {
+        line(ink, 4, x + 5, 185, x + 5, 178, x, 176, x - 12, 178, x - 15, 186);
+        line(ink, 4, x - 5, 180, x - 8, 188);
+      }
+    }
     line(name === 'Red-tailed Hawk' ? '#c74e2a' : wing, fork ? 9 : 19, 215, 123, 305, fork ? 98 : 155);
     if (fork) line(wing, 9, 215, 123, 309, 162);
     oval(198, 122, 64, 41, chest, .26);
     oval(224, 117, 50, 23, wing, .32);
-    line(white, 6, 218, 108, 244, 117);
+    if (name === 'Mockingbird') {
+      line(white, 10, 236, 105, 225, 130);
+    } else {
+      line(white, 6, 218, 108, 244, 117);
+    }
     if (tall) {
-      line(ink, 25, 163, 122, 142, 92, 159, 56);
-      line(chest, 19, 163, 122, 142, 92, 159, 56);
+      for (const [color, width] of [[ink, 25], [chest, 19]]) {
+        c.beginPath(); c.moveTo(163, 124); c.bezierCurveTo(98, 100, 188, 87, 156, 51);
+        c.lineWidth = width; c.strokeStyle = color; c.stroke();
+      }
     }
     const y = tall ? 48 : 79;
     if (['Northern Cardinal', 'Blue Jay', 'Roadrunner', 'Belted Kingfisher'].includes(name)) {
@@ -77,12 +89,22 @@ export function illustrate(c, name) {
     }
     if (name === 'Barn Owl') {
       oval(168, 76, 56, 50, head);
-      oval(152, 76, 25, 27, white); oval(187, 76, 25, 27, white);
+      c.beginPath(); c.moveTo(169, 57);
+      c.bezierCurveTo(137, 20, 99, 79, 169, 113);
+      c.bezierCurveTo(239, 79, 201, 20, 169, 57);
+      c.fillStyle = white; c.fill(); c.stroke();
       eye(154, 77); eye(184, 77); oval(169, 94, 5, 10, gold);
     } else {
       const long = tall || name === 'Belted Kingfisher';
-      line(ink, long ? 14 : 19, 130, y + 9, long ? 68 : 93, y + 9);
-      line(gold, long ? 8 : 13, 130, y + 9, long ? 68 : 93, y + 9);
+      if (name === 'Mallard') {
+        oval(98, 91, 30, 11, gold); line('#bc5f20', 3, 69, 94, 111, 92);
+      } else {
+        const h = name === 'Northern Cardinal' ? 17 : long ? 6 : 10;
+        c.beginPath(); c.moveTo(132, y + 9 - h); c.lineTo(long ? 57 : 84, y + 10);
+        c.lineTo(132, y + 9 + h); c.closePath();
+        c.fillStyle = name === 'Northern Cardinal' ? '#ff8021' : gold;
+        c.fill(); c.lineWidth = 3; c.strokeStyle = ink; c.stroke();
+      }
       oval(153, y, tall ? 30 : 41, tall ? 23 : 38, head);
       if (['Northern Cardinal', 'Osprey', 'Blue Jay'].includes(name)) line(ink, 17, 121, y + 5, 158, y - 3);
       if (name === 'Carolina Chickadee') oval(161, y + 16, 21, 9, white, -.36, null);

@@ -5,6 +5,7 @@
 // before the book was found are in it straight away.
 import * as THREE from 'three';
 import { Acc, C, box } from './geo.js';
+import { CLOSE_UPS } from './birdlens.js';
 import { illustrate } from './fieldcard.js';
 
 export const BOOK_KEY = '📖 Bird book';
@@ -57,26 +58,92 @@ export function initBirdBook({ game, scene, note, resetControls }) {
   let hinted = false;
   const has = () => game.journal[BOOK_KEY] > 0;
 
+  const lens = $('birdLens'), print = $('birdPrint'), ask = $('birdAsk'), message = $('birdAnswer');
+  const intro = $('birdIntro'), next = $('birdNext');
+  function showPages() {
+    lens.hidden = true;
+    pages.hidden = intro.hidden = false;
+  }
+
+  function illustration(name) {
+    const art = document.createElement('canvas');
+    art.width = 400; art.height = 228;
+    art.setAttribute('aria-hidden', 'true');
+    illustrate(art.getContext('2d'), name);
+    return art;
+  }
+
+  function look(list, index, opener, scroll = book.scrollTop) {
+    const name = list[index].name, clue = CLOSE_UPS[name];
+    pages.hidden = intro.hidden = true;
+    lens.hidden = false;
+    const picture = illustration(name);
+    print.replaceChildren(picture);
+    $('birdName').textContent = name;
+    $('birdQuestion').textContent = clue.ask;
+    message.textContent = 'Tap a circle on the picture.';
+    next.hidden = list.length < 2;
+    next.onclick = () => look(list, (index + 1) % list.length, opener, scroll);
+    $('birdBack').onclick = () => {
+      showPages();
+      opener.focus({ preventScroll: true });
+      book.scrollTop = scroll;
+    };
+
+    let found = false;
+    for (const part of clue.parts) {
+      const [label, x, y, diameter] = part, ring = document.createElement('button');
+      ring.setAttribute('aria-label', label);
+      ring.style.left = x / picture.width * 100 + '%';
+      ring.style.top = y / picture.height * 100 + '%';
+      if (diameter) ring.style.width = diameter / picture.width * 100 + '%';
+      ring.onclick = () => {
+        if (found) return;
+        found = part === clue.answer;
+        if (found) {
+          ring.className = 'found';
+          message.textContent = label + '! ' + clue.explain;
+          for (const button of print.querySelectorAll('button')) {
+            button.setAttribute('aria-disabled', 'true');
+            button.tabIndex = -1;
+          }
+          game.sfx('win');
+        } else {
+          message.textContent = label + '. ' + clue.hint;
+        }
+      };
+      print.append(ring);
+    }
+    ask.focus();
+    book.scrollTop = 0;
+  }
+
   function render() {
-    launcher.hidden = !has();
     const list = birdPages(game.journal);
-    $('birdIntro').textContent = list.length ? 'Every bird you spot with your binoculars gets a page.'
+    const playable = list.filter(({ name }) => CLOSE_UPS[name]);
+    intro.textContent = list.length ? 'Every bird you spot with your binoculars gets a page.'
       : 'Your book is ready! Look with your binoculars to spot your first bird.';
-    pages.replaceChildren(...list.map(({ name, fact }) => {
-      const page = document.createElement('figure'), art = document.createElement('canvas'), words = document.createElement('figcaption');
-      art.width = 400; art.height = 228;
-      art.setAttribute('aria-hidden', 'true');
-      illustrate(art.getContext('2d'), name);
+    pages.replaceChildren(...list.map(entry => {
+      const { name, fact } = entry;
+      const page = document.createElement('figure'), words = document.createElement('figcaption');
       const title = document.createElement('strong'), text = document.createElement('p');
       title.textContent = name; text.textContent = fact;
       words.append(title, text);
-      page.append(art, words);
+      if (CLOSE_UPS[name]) {
+        const button = document.createElement('button');
+        button.textContent = 'Look closer';
+        button.setAttribute('aria-label', 'Look closer at ' + name);
+        button.onclick = () => look(playable, playable.indexOf(entry), button);
+        words.append(button);
+      }
+      page.append(illustration(name), words);
       return page;
     }));
   }
 
   function open() {
     resetControls();
+    showPages();
     render();
     if (!book.open) book.showModal();
     $('closeBirds').focus();
@@ -94,13 +161,16 @@ export function initBirdBook({ game, scene, note, resetControls }) {
     onDiscovery?.();
     // A first bird before the book: say once where the book is.
     if (!has() && !hinted && birdPages(game.journal).length) { hinted = true; setTimeout(() => game.toast('Tip: a bird book waits in a little nature box by Brushy Creek Lake.'), 2500); }
-    render();
+    // A binocular search can finish with the book open. Keep unrelated
+    // discoveries (like entering a park) from replacing the focused page.
+    launcher.hidden = !has();
+    if (book.open && lens.hidden && pages.childElementCount !== birdPages(game.journal).length) render();
   };
   launcher.onclick = open;
   launcher.onkeydown = e => { if (e.code === 'Space') e.stopPropagation(); };
   book.onkeydown = e => e.stopPropagation();
   $('closeBirds').onclick = () => book.close();
-  render();
+  launcher.hidden = !has();
 
   return {
     update() { crate.visible = !game.in && Math.hypot(me.x - NATURE_BOX.x, me.z - NATURE_BOX.z) < SEE; },

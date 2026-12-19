@@ -73,7 +73,8 @@ test('all ten small discoveries and fifteen sightings have distinct artwork', ()
   const images = new Set();
   for (const name of names) {
     const strokes = [];
-    const c = { beginPath() {}, fillRect() {}, stroke() {}, fill() { strokes.push(this.fillStyle); },
+    const c = { beginPath() {}, closePath() {}, fillRect() {}, stroke() {}, fill() { strokes.push(this.fillStyle); },
+      moveTo(...args) { strokes.push(args); }, bezierCurveTo(...args) { strokes.push(args); },
       ellipse(...args) { strokes.push(args); }, lineTo(...args) { strokes.push(args); } };
     illustrate(c, name);
     images.add(JSON.stringify(strokes));
