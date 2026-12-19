@@ -29,11 +29,12 @@ function shovel(a) {
   for (const z of [-.018, .054]) blob(a, 0, -.60, z, .04, .22, .028, C(0xd4f9ff));
 }
 
+const NET_RIM = 1.18;
 function net(a) {
   cyl(a, 0, -.16, 0, .04, .04, 1, gold);
   cyl(a, 0, -.17, 0, .055, .055, .37, coral);
   // A tapered woven basket that you can see through from either side.
-  const rim = .41, y = 1.18;
+  const rim = .41, y = NET_RIM;
   part(a, new THREE.TorusGeometry(rim, .045, 8, 28).translate(0, y, 0), coral);
   for (let i = 1; i <= 4; i++) {
     const r = rim * Math.sqrt(1 - (i / 4.1) ** 2);
@@ -81,7 +82,12 @@ export function gardenTool(item) {
   const hand = new THREE.Group();
   hand.name = item === 3 ? 'Shovel' : item === 6 ? 'Bug net' : 'Watering can';
   hand.add(mesh(build));
-  if (build !== net) {
+  if (build === net) {
+    const rim = new THREE.Object3D();
+    rim.position.y = NET_RIM;
+    hand.children[0].add(rim);
+    hand.userData.rim = rim;
+  } else {
     for (let i = 0; i < 9; i++) {
       const bit = mesh(build === shovel ? clod : droplets);
       bit.visible = false;
