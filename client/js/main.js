@@ -6,6 +6,7 @@ import { isDriver } from './driving.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrails } from './trail.js';
+import { initSpotReal } from './spotreal.js';
 import { trailBook, TRAILS } from './trails.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
@@ -128,7 +129,7 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-let trails, boards, birdBook, spots = [];
+let trails, boards, birdBook, spotReal, spots = [];
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
@@ -555,7 +556,7 @@ function loop() {
   }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); drawMinimap(mctx, me, at); }
+  if (playing && frame % 3 === 0) { trails.update(); boards.update(); birdBook.update(); spotReal.update(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
@@ -576,7 +577,8 @@ function loop() {
     spots = playSpots(W);
     birdBook = initBirdBook({ game: G, scene, note, resetControls });
     boards = initBoards(G, scene, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click());
-    window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
+    spotReal = initSpotReal(scene, G, W);   // the "Real things here" card in named parks
+    window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails, spotReal };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);
     const again = takeResume(); if (again) start(again === 'online');   // straight back in after tapping Refresh
