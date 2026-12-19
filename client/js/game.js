@@ -28,7 +28,7 @@ import { showFieldCard, developPrint } from './fieldcard.js';
 import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame, cancelSports } from './sports.js';
 
 export const EMOTES = [
-  { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
+  { icon: '👋', label: 'Wave', gesture: 'wave' }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
   { icon: '🧭', label: 'Follow me', say: 'Follow me!', gesture: 'beckon' }, { icon: '👀', label: 'Look!', say: 'Look at this!', gesture: 'point' }, { icon: '🏁', label: 'Race you', say: 'Race you!', gesture: 'ready' }, { icon: '💛', label: 'Thanks', say: 'Thank you!', gesture: 'bow' },
 ];
 export const ITEMS = [
@@ -455,7 +455,15 @@ function dismount(silent) {
   if (land) { me.x = land[0]; me.z = land[1]; } else { const off = VEH[e.type].long ? 2.7 : VEH[e.type].big ? 2.2 : 1.1, sx = me.x + Math.cos(me.h) * off, sz = me.z - Math.sin(me.h) * off; if (walkable(cell(sx, sz))) { me.x = sx; me.z = sz; } }
   me.speed = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); return true;
 }
-export function emote(k) { const me = G.me, e = EMOTES[k]; if (!e) return; showEmote(me, k); G.net && G.net.send({ t: 'e', k }); }
+export function emote(k) {
+  const me = G.me, e = EMOTES[k];
+  if (!e) return;
+  // Keep the finishing timer for a toy. Don't start a dance on a friend's
+  // screen while this player is still catching the yo-yo or skipping.
+  if (e.anim && me.emote?.toy) return G.toast('Finish your trick first!');
+  showEmote(me, k);
+  G.net?.send({ t: 'e', k });
+}
 function showEmote(p, k) {
   const e = EMOTES[k];
   if (!e) return;
