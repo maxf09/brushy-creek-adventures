@@ -2,8 +2,11 @@ import { clamp } from './util.js';
 import { scaleBar } from './units.js';
 import { PLACES, destinationCode } from './destinations.js';
 
+import { GROUPS } from './poi.js';
+
 // Keep one frame in world metres for both drawing and picking. A close-up
 // spans about 240 m, enough to place a pin on a path with a thumb.
+
 export function mapFrame({ GX, GZ, GW, GH, CS }, center) {
   const zoom = center ? 32 : 1;
   const w = GW * CS / zoom, h = GH * CS / zoom;
@@ -51,14 +54,30 @@ export function labelBox(x, y, width, w, h, occupied) {
   }
 }
 
-export function initAtlas(canvas, world, getPlayer, getFriends, placePin) {
+export function initAtlas(canvas, world, getPlayer, getFriends, placePin, getSpots = () => []) {
   const sheet = document.createElement('div'), bar = document.createElement('div');
   sheet.className = 'mapSheet';
   bar.className = 'mapViews';
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Map view');
   canvas.before(sheet);
-  sheet.append(bar, canvas);
+  const layers = document.createElement('div');
+  layers.className = 'mapLayers';
+  layers.setAttribute('role', 'group');
+  layers.setAttribute('aria-label', 'Show on the map');
+  sheet.append(bar, layers, canvas);
+  const shown = new Set(GROUPS.map(g => g.id));
+  for (const g of GROUPS) {
+    const b = document.createElement('button');
+    b.textContent = `${g.icon} ${g.label}`;
+    b.setAttribute('aria-pressed', 'true');
+    b.onclick = () => {
+      if (shown.has(g.id)) shown.delete(g.id); else shown.add(g.id);
+      b.setAttribute('aria-pressed', String(shown.has(g.id)));
+      paint();
+    };
+    layers.append(b);
+  }
   canvas.setAttribute('aria-label', 'Tap a spot or a place name to drop a pin');
   let center, pin, frame;
   const targets = [];
@@ -126,14 +145,32 @@ export function initAtlas(canvas, world, getPlayer, getFriends, placePin) {
     mark(getPlayer(), 'You', '#bd3817');
     if (pin) mark(pin, 'Pin', '#115ec2');
     for (const friend of getFriends()) mark(friend, friend.name, '#6240b2');
-    if (center) {
-      if (world.dock) mark(world.dock, 'Dock', '#78452c', true);
-      if (world.splash) mark(world.splash, 'Splash pad', '#006993', true);
+    // Places to play: a round badge each. One that would cover a label or another badge waits for a closer view.
+    function badges(first) {
+    const r = w < 500 ? 9 : 12;   // smaller on a phone, so a little map isn't all badges
+    c.font = (r + 3) + 'px system-ui';
+    c.textAlign = 'center';
+    for (const spot of getSpots()) {
+      if (!shown.has(spot.group) || (spot.group === 'adventure') !== first) continue;
+      const [u, v] = frame.project(spot);
+      if (u < 0 || v < 0 || u > 1 || v > 1) continue;
+      const x = u * w, y = v * h, box = { left: x - r, top: y - r, right: x + r, bottom: y + r };
+      const overlaps = occupied.some(o => box.right > o.left && box.left < o.right && box.bottom > o.top && box.top < o.bottom);
+      if (overlaps && !first) continue;   // play boards and found chests always show, on top
+      occupied.push(box);
+      targets[first ? 'unshift' : 'push']({ ...box, point: { x: spot.x, z: spot.z, spot: `${spot.icon} ${spot.label}` } });
+      c.fillStyle = spot.group === 'adventure' ? '#ffe7a3' : '#fffdf6'; c.strokeStyle = '#17384a'; c.lineWidth = 2;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#000'; c.fillText(spot.icon, x, y + 1);
+    }
+    c.textAlign = 'start';
+    c.font = '800 13px system-ui';
     }
     for (const name of PLACES) {
       const l = world.labels.find(l => l.n === name);
       if (l) mark(l, destinationCode(name), '#165949', true);
-    }
+    }    badges(false);
+    badges(true);
   }
   addEventListener('resize', () => { if (canvas.clientWidth) paint(); });
   return (currentPin, reset = false) => {

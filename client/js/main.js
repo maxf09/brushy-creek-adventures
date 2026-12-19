@@ -6,7 +6,7 @@ import { isDriver } from './driving.js';
 import { initCab } from './cab.js';
 import { PLACES } from './destinations.js';
 import { initTrails } from './trail.js';
-import { trailBook } from './trails.js';
+import { trailBook, TRAILS } from './trails.js';
 import { prepRoutes } from './roads.js';
 import { initIndoor, mapAt, standAtDoor } from './indoor.js';
 import { initDive, updateDive } from './dive.js';
@@ -16,7 +16,8 @@ import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdQuiz } from './birds.js';
 import { initBuilder } from './builder.js';
-import { initBoards, boardBook } from './boards.js';
+import { initBoards, boardBook, BOARDS } from './boards.js';
+import { playSpots, adventureSpots } from './poi.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
@@ -126,7 +127,7 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-let trails, boards;
+let trails, boards, spots = [];
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
@@ -305,7 +306,8 @@ const paintMap = initAtlas($('bigMap'), W, mapAt,
     pin = point;
     G.sfx('pop');
     drawBigMap();
-  });
+  },
+  () => [...adventureSpots(BOARDS, TRAILS, G.journal), ...spots]);
 function visit(point) {
   const d = W.doors.get(point.n);
   teleport(d ? d[0] : point.x, d ? d[1] : point.z);
@@ -314,7 +316,7 @@ function visit(point) {
   const door = W.entries.find(e => e.n === point.n);
   if (door && onMap(door.ox, door.oz) && [0, 3].includes(cell(door.ox, door.oz))) standAtDoor(door, true);
   $('mapPanel').hidden = true;
-  G.toast(point.n ? 'Welcome to ' + point.n + '!' : 'Here you are!');
+  G.toast(point.n ? 'Welcome to ' + point.n + '!' : point.spot ? point.spot + ': have fun!' : 'Here you are!');
 }
 function drawBigMap(reset = false) {
   paintMap(pin, reset);
@@ -322,7 +324,7 @@ function drawBigMap(reset = false) {
   const pl = $('places');
   const go = document.createElement('button');
   go.className = 'pin';
-  go.textContent = pin ? '📍 Go to my pin' : '📍 Tap a spot or name to pin it';
+  go.textContent = pin?.spot ? '📍 Go to ' + pin.spot : pin ? '📍 Go to my pin' : '📍 Tap a spot or name to pin it';
   go.disabled = !pin;
   go.onclick = () => { visit(pin); pin = null; };
   pl.replaceChildren(go);
@@ -365,7 +367,13 @@ function showGearTag() {
 
 // North stays up. The translucent wedge follows the camera even when
 // the explorer is standing still and looking over a shoulder.
+let nearSpots = [], nearAt = -1;
 function drawMinimap(c, me, at) {
+  if (G.t - nearAt > .5 || G.t < nearAt) {
+    nearAt = G.t;
+    const reach = (me.veh || me.ride ? 210 : 90) * 1.5;
+    nearSpots = [...adventureSpots(BOARDS, TRAILS, G.journal), ...spots].filter(s => Math.abs(s.x - at.x) < reach && Math.abs(s.z - at.z) < reach);
+  }
   const mm = W.minimap, radius = me.veh || me.ride ? 210 : 90, R = radius * mm.MS;
   c.fillStyle = '#b5dbae'; c.fillRect(0, 0, 300, 300);
   c.drawImage(mm.canvas, mm.X(at.x) - R, mm.Z(at.z) - R, R * 2, R * 2, 0, 0, 300, 300);
@@ -376,6 +384,16 @@ function drawMinimap(c, me, at) {
   c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 112, -Math.PI / 2 - spread, -Math.PI / 2 + spread); c.closePath();
   c.fillStyle = 'rgba(20,69,98,.24)'; c.fill();
   c.restore();
+  // Places to play close by, so you can spot them on the way.
+  c.font = '24px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const spot of nearSpots) {
+    const x = 150 + (spot.x - at.x) * 150 / radius, y = 150 + (spot.z - at.z) * 150 / radius;
+    if (x < 14 || y < 14 || x > 286 || y > 286 || (x < 70 && y < 70)) continue;   // keep clear of the N
+    c.fillStyle = spot.group === 'adventure' ? '#ffe7a3' : '#fffdf6'; c.strokeStyle = '#17384a'; c.lineWidth = 3;
+    c.beginPath(); c.arc(x, y, 17, 0, 2 * Math.PI); c.fill(); c.stroke();
+    c.fillStyle = '#000'; c.fillText(spot.icon, x, y + 1);
+  }
+  c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   for (const o of G.others.values()) if (o.has && onMap(o.x, o.z)) {
     const dx = o.x - at.x, dz = o.z - at.z, k = Math.min(150 / radius, 130 / hyp(dx, dz));
     c.fillStyle = '#6240b2'; c.strokeStyle = '#fff'; c.lineWidth = 5;
@@ -555,6 +573,7 @@ function loop() {
     updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
     initCab({ W, places: PLACES, getPin: () => pin });
     trails = initTrails(scene, resetControls, i => $('items').children[i].click());
+    spots = playSpots(W);
     boards = initBoards(G, scene, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click());
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;
