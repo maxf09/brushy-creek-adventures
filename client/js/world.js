@@ -218,7 +218,16 @@ export async function initWorld(scene, progress = () => {}) {
     else if (/residential|living_street|unclassified/.test(r.k)) { let side = 1; for (let d = 26; d < L - 8; d += 88) { at(r.p, d, o); side = -side; const off = r.w / 2 + 1.0, x = o.x - o.dz * off * side, z = o.z + o.dx * off * side; if (cell(x, z) !== 1 && cell(x, z) !== 2) addProp({ t: 'hydrant', x, z, c: d % 3 < 1 ? 1 : 0 }); if (!STREETS[r.n] && d + 40 < L) { at(r.p, d + 40, o); const lx = o.x + o.dz * (off + .2) * side, lz = o.z - o.dx * (off + .2) * side; if (cell(lx, lz) !== 1) addProp({ t: 'lamp', x: lx, z: lz, r: Math.atan2(-o.dz * side, o.dx * side) }); } } }
     else if (/cycleway|path|footway/.test(r.k) && L > 110 && !r.f) for (let d = 45; d < L - 20; d += 120) { at(r.p, d, o); const x = o.x - o.dz * 2.6, z = o.z + o.dx * 2.6; if (cell(x, z) === 0) { addProp({ t: 'bench', x, z, r: Math.atan2(o.dz, -o.dx) + Math.PI / 2 }); if (R() < .4) addProp({ t: 'bin', x: x + o.dx * 2, z: z + o.dz * 2 }); if (R() < .3 && cell(x - o.dz * 5, z + o.dx * 5) === 0) addProp({ t: 'table', x: x - o.dz * 5, z: z + o.dx * 5, r: Math.atan2(o.dx, o.dz) }); } }
   }
-  for (const pg of M.playgrounds) { const [x, z] = centroid(pg.p), [a, b, c, d] = bbox(pg.p), r = (c - a) > (d - b) ? 0 : Math.PI / 2; addProp({ t: 'swing', x: x - Math.cos(r) * 3, z: z + Math.sin(r) * 3, r }); addProp({ t: 'slide', x: x + Math.cos(r) * 3.5, z: z - Math.sin(r) * 3.5, r }); addProp({ t: 'spring', x: x + Math.sin(r) * 4, z: z + Math.cos(r) * 4, r }); W.seeds.wheels.push([x + 6, z + 5]); }
+  // Real things people mapped one by one (tools/build_map.py). A playground with mapped
+  // equipment gets exactly that equipment; the others get a swing, a slide and a spring rider.
+  const REAL = (M.real || []).filter(t => inBounds(t.x, t.z)), KIT = new Set(['swing', 'slide', 'merry', 'climb', 'zip']);
+  for (const pg of M.playgrounds) { const [x, z] = centroid(pg.p), [a, b, c, d] = bbox(pg.p), r = (c - a) > (d - b) ? 0 : Math.PI / 2;
+    if (!REAL.some(t => KIT.has(t.k) && pip(pg.p, t.x, t.z))) { addProp({ t: 'swing', x: x - Math.cos(r) * 3, z: z + Math.sin(r) * 3, r }); addProp({ t: 'slide', x: x + Math.cos(r) * 3.5, z: z - Math.sin(r) * 3.5, r }); addProp({ t: 'spring', x: x + Math.sin(r) * 4, z: z + Math.cos(r) * 4, r }); }
+    W.seeds.wheels.push([x + 6, z + 5]); }
+  for (const t of REAL) { const c = cell(t.x, t.z); if (t.k === 'splash' || c === 1 || c === 2) continue;
+    const r = t.r ?? hash2(t.x, t.z) * 6.28;
+    if (t.k === 'zip') addProp({ t: 'zip', x: t.x, z: t.z, r: Math.atan2(t.e[0] - t.x, t.e[1] - t.z), ex: t.e[0], ez: t.e[1] });
+    else addProp({ t: t.k, x: t.x, z: t.z, r: t.k === 'statue' ? 0 : r, d: t.d }); }
   for (const pt of M.pitches) { const p = pt.p, n = p.length / 2 - 1; let bl = 0, ang = 0; for (let i = 0; i < n; i++) { const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = hyp(dx, dz); if (L > bl) { bl = L; ang = Math.atan2(dz, dx); } }
     const [x, z] = centroid(p.slice(0, n * 2)), ux = Math.cos(ang), uz = Math.sin(ang); let half = 0, wide = 0; for (let i = 0; i < n; i++) { half = Math.max(half, Math.abs((p[i * 2] - x) * ux + (p[i * 2 + 1] - z) * uz)); wide = Math.max(wide, Math.abs(-(p[i * 2] - x) * uz + (p[i * 2 + 1] - z) * ux)); }
     if (pt.s === 'soccer' || pt.s === 'american_football') { for (const s of [-1, 1]) addProp({ t: 'goal', x: x + ux * (half - .6) * s, z: z + uz * (half - .6) * s, r: -ang + (s > 0 ? Math.PI : 0) }); W.seeds.balls.push([x, z, 0]); }
@@ -242,8 +251,11 @@ export async function initWorld(scene, progress = () => {}) {
   W.seeds.kayaks.push([T[0] - inx * 4 + inz * 5, T[1] - inz * 4 - inx * 5, 1], [T[0] - inx * 4 - inz * 5, T[1] - inz * 4 + inx * 5, 2]);
   for (const b of M.buildings) if (b.mail) addProp({ t: 'mail', x: b.mail[0], z: b.mail[1] });
   for (const b of M.buildings) if (b.drv && b.seed % 3 === 0) { const [gx, gz, ex, ez] = b.drv, l = hyp(ex - gx, ez - gz) || 1, ux = (ex - gx) / l, uz = (ez - gz) / l, x = ex - ux * 1.9 - uz * 2.6, z = ez - uz * 1.9 + ux * 2.6; if (l > 6 && cell(x, z) === 0) addProp({ t: 'trash', x, z, r: Math.atan2(ux, uz), c: b.seed % 2 }); }
-  // splash pad next to the Lake Park dock
-  W.splash = { x: T[0] - inx * 26 + inz * 14, z: T[1] - inz * 26 - inx * 14 };
+  // the splash pad stands where it really is, or next to the Lake Park dock if it isn't mapped
+  const pad = REAL.find(t => t.k === 'splash');
+  W.splash = pad ? { x: pad.x, z: pad.z } : { x: T[0] - inx * 26 + inz * 14, z: T[1] - inz * 26 - inx * 14 };
+  // no trees on the splash pad or on the real playground things
+  W.keepClear = [[W.splash.x, W.splash.z, 13], ...REAL.filter(t => t.k !== 'splash').map(t => t.k === 'zip' ? [(t.x + t.e[0]) / 2, (t.z + t.e[1]) / 2, 10] : [t.x, t.z, t.k === 'tower' ? 8 : 4])];
   for (const pool of M.pools) if (pool.n) { const [x, z] = centroid(pool.p); W.seeds.balls.push([x + 6, z + 6, 2]); }
 
   for (let i = 0; i < M.fitness.length; i += 2) if (inBounds(M.fitness[i], M.fitness[i + 1]) && cell(M.fitness[i], M.fitness[i + 1]) !== 1) addProp({ t: 'fitness', x: M.fitness[i], z: M.fitness[i + 1], r: (i * 1.7) % 3.1 });
@@ -251,12 +263,14 @@ export async function initWorld(scene, progress = () => {}) {
   setupPlaces(M, { cell, addProp, inBounds, clear: p => rasterPoly(p, 0, 1), seeds: W.seeds, spots: W.spots, sitSpots: W.sitSpots, doors: W.doors, covers: W.covers, entries: W.entries = [] });
   // things to do at playground and sports equipment
   for (const list of W.props.values()) for (const pr of list) { const cs = Math.cos(pr.r || 0), sn = Math.sin(pr.r || 0);
-    const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4 };
+    const TH = { bin: 2, mail: 1.7, stop: 1.8, lamp: 1.5, sign: 1.8, ramp: 5, spring: 1.8, flagpole: 2, monument: 3, shelter: 4, fitness: 2.4, merry: 2.6, climb: 2.6, bubbler: 1.6, fountain: 3.4, statue: 2.8, bleachers: 3.6 };
     if ((pr.t === 'sign' || pr.t === 'stop') && cell(pr.x, pr.z) === 3) offRoad(pr);
     if (pr.t === 'goal' || pr.t === 'net') W.courts.push(pr);                     // real games live in sports.js
     if (TH[pr.t]) W.spots.push({ k: pr.t === 'stop' ? 'stopsign' : pr.t, x: pr.x, z: pr.z, r: TH[pr.t] });
     if (pr.t === 'hoop') W.spots.push({ k: 'hoop', x: pr.x + sn * 3.6, z: pr.z + cs * 3.6, tx: pr.x + sn * .95, tz: pr.z + cs * .95, ty: 2.8 });
     else if (pr.t === 'basket') W.spots.push({ k: 'disc', x: pr.x, z: pr.z, tx: pr.x, tz: pr.z, ty: 1.1, r: 9 });
+    else if (pr.t === 'bikefix') W.spots.push({ k: 'air', x: pr.x, z: pr.z, r: 3 });
+    else if (pr.t === 'zip') W.spots.push({ k: 'zip', x: pr.x - Math.sin(pr.r) * 1.6, z: pr.z - Math.cos(pr.r) * 1.6, ax: pr.x, az: pr.z, bx: pr.ex, bz: pr.ez, top: 2.7, long: 3.2 });
     else if (pr.t === 'slide') W.spots.push({ k: 'slide', x: pr.x - sn * 2.6, z: pr.z - cs * 2.6, ax: pr.x + sn * .9, az: pr.z + cs * .9, bx: pr.x + sn * 4.6, bz: pr.z + cs * 4.6 }); }
   // sit spots from benches and swings
   for (const list of W.props.values()) for (const pr of list) { if (pr.t === 'bench') W.sitSpots.push({ k: 'bench', x: pr.x, z: pr.z, r: pr.r }); else if (pr.t === 'swing') for (const s of [-.8, .8]) W.sitSpots.push({ k: 'swing', x: pr.x + Math.cos(pr.r) * s, z: pr.z - Math.sin(pr.r) * s, r: pr.r }); else if (pr.t === 'table') W.sitSpots.push({ k: 'bench', tbl: 1, x: pr.x, z: pr.z + .9, r: pr.r }); }
@@ -284,6 +298,9 @@ export async function initWorld(scene, progress = () => {}) {
   for (const o of M.woods) zone('woods', o.p); for (const o of M.parks) zone(/Greenbelt|Preserve|Woods/.test(o.n || '') ? 'woods' : 'park', o.p);
   W.namedParks = M.parks.filter(p => p.n).map(p => ({ n: p.n, p: p.p, b: bbox(p.p), big: /Greenbelt|Golf/.test(p.n) }));
   W.namedRoads = M.roads.filter(r => r.n && !isPath(r.k)).map(r => ({ n: r.n, p: r.p, b: bbox(r.p) }));
+  // trails and creeks people named on the map, so the place pill can say where you walk
+  W.namedTrails = M.roads.filter(r => r.n && isPath(r.k) && /Trail/.test(r.n)).map(r => ({ n: r.n, p: r.p, b: bbox(r.p) }));
+  W.namedCreeks = M.streams.filter(s => s.n && /Creek|Branch/.test(s.n)).map(s => ({ n: s.n, p: s.p, b: bbox(s.p) }));
   W.driveRoads = M.roads.filter(r => /residential|tertiary|secondary/.test(r.k) && r.p.length > 12).map(r => ({ p: r.p, w: r.w, L: pathLen(r.p), b: bbox(r.p) })).filter(r => r.L > 90);
   W.walkRoads = M.roads.filter(r => r.w && r.p.length > 6 && (/footway|path|cycleway|pedestrian|track/.test(r.k) && !r.b || /residential|living_street/.test(r.k))).map(r => ({ p: r.p, L: pathLen(r.p), b: bbox(r.p), off: isPath(r.k) ? 0 : r.w / 2 + .9 })).filter(r => r.L > 70);
   W.scene = scene; initShared(scene);
@@ -293,8 +310,17 @@ export async function initWorld(scene, progress = () => {}) {
 const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });   // yields to the page without timer throttling
 
 // ---------- where am I ----------
+// how far (x, z) is from a line, if it is closer than `near`
+function lineNear(list, x, z, near) {
+  let bn = '', bd = near;
+  for (const r of list) { if (x < r.b[0] - near || x > r.b[2] + near || z < r.b[1] - near || z > r.b[3] + near) continue;
+    for (let i = 0; i + 3 < r.p.length; i += 2) { const ax = r.p[i], az = r.p[i + 1], dx = r.p[i + 2] - ax, dz = r.p[i + 3] - az, l2 = dx * dx + dz * dz || 1, t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), d = hyp(ax + dx * t - x, az + dz * t - z); if (d < bd) { bd = d; bn = r.n; } } }
+  return bn;
+}
 export function whereAmI(x, z) {
   for (const o of W.namedParks) if (!o.big && x > o.b[0] && x < o.b[2] && z > o.b[1] && z < o.b[3] && pip(o.p, x, z)) return o.n;
+  const trail = lineNear(W.namedTrails || [], x, z, 5); if (trail) return trail;       // outside the small parks, say which trail or creek
+  const creek = lineNear(W.namedCreeks || [], x, z, 14); if (creek) return creek;
   let bn = '', bd = 38;
   for (const r of W.namedRoads) { if (x < r.b[0] - 40 || x > r.b[2] + 40 || z < r.b[1] - 40 || z > r.b[3] + 40) continue; for (let i = 0; i < r.p.length; i += 2) { const d = hyp(r.p[i] - x, r.p[i + 1] - z); if (d < bd) { bd = d; bn = r.n; } } }
   for (const l of W.labels) if (l.k !== 'water' && Math.abs(l.x - x) < 55 && Math.abs(l.z - z) < 55) return l.n;
@@ -380,7 +406,8 @@ function initShared(scene) {
   const fluffy = new THREE.SphereGeometry(1, 12, 8), fp = fluffy.attributes.position;       // a lumpy ball, so a canopy reads as clumps of leaves
   for (let k = 0; k < fp.count; k++) { const x = fp.getX(k), y = fp.getY(k), z = fp.getZ(k), d = 1 + .13 * Math.sin(x * 5.1 + 1.3) * Math.sin(y * 4.7 + .4) * Math.sin(z * 5.3 + 2.1) + .07 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 - y * 5); fp.setXYZ(k, x * d, y * d, z * d); }
   G = { trunk, blob: new THREE.IcosahedronGeometry(1, 1), blobHi: fluffy, cone, trunkMat: new THREE.MeshLambertMaterial({ color: 0x8a5d3b }), leafMat: lm(), coneMat: lm() };
-  updateMeadow = createMeadow(scene, cell, W.M, SW);
+  const clear = (x, z) => W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r);
+  updateMeadow = createMeadow(scene, (x, z) => cell(x, z) || (clear(x, z) ? 9 : 0), W.M, SW);
 }
 const _col = new THREE.Color();
 function put(m, x, y, z, ry, sx, sy, sz, color) { _d.position.set(x, y, z); _d.rotation.set(0, ry, 0); _d.scale.set(sx, sy, sz); _d.updateMatrix(); m.setMatrixAt(m.count, _d.matrix); if (color !== undefined) m.setColorAt(m.count, _col.set(color)); m.count++; }
@@ -405,7 +432,7 @@ let pend = null;
 function install(k, c) { const old = chunks.get(k); if (old) dropChunk(old); W.solids.set(k, c.sol); W.scene.add(c.group); chunks.set(k, c); }
 function dropChunk(c) { W.solids.delete(c.cx + ',' + c.cz); W.scene.remove(c.group); c.group.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.tex) o.userData.tex.dispose(); }); }
 
-const SOLID = { lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, tether: .15, library: .3, bed: 1.2, barrel: .5, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
+const SOLID = { merry: 1.7, climb: 1.6, bubbler: .3, fountain: 2.2, statue: 1.1, bleachers: -1, bikefix: .25, tower: 4.5, lamp: .22, bin: .38, mail: .2, stop: .12, sign: .12, bench: .7, table: 1.05, hoop: .18, basket: .3, spring: .45, flagpole: .3, plaque: .2, tether: .15, library: .3, bed: 1.2, barrel: .5, hydrant: .26, trash: .6, shed: 1.6, flag: .08, bus: -1, firetruck: -1 };
 // A generator: it pauses (yield) whenever its few milliseconds for this frame are used up.
 function* buildChunk(cx, cz, lod) {
   const late = () => performance.now() > W._dl;
@@ -428,7 +455,7 @@ function* buildChunk(cx, cz, lod) {
   yield;
   // ----- trees -----
   const pts = [], used = new Set();
-  const take = (x, z, kind) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind); };
+  const take = (x, z, kind) => { if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || cell(x, z) !== 0 || W.keepClear.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < r * r)) return; const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); if (used.has(k)) return; used.add(k); pts.push(x, z, kind); };
   for (const o of W.polyIdx.get(key) || []) { const a = Math.max(o.bb[0], x0), b = Math.max(o.bb[1], z0), c = Math.min(o.bb[2], x0 + CH), d = Math.min(o.bb[3], z0 + CH); if (c <= a || d <= b) continue; const n = Math.min(900, (c - a) * (d - b) / o.per); for (let i = 0; i < n; i++) { const x = a + R() * (c - a), z = b + R() * (d - b); if (pip(o.p, x, z)) take(x, z, 0); } if (late()) yield; }
   const st = W.streamIdx.get(key); if (st) for (let i = 0; i < st.length; i += 5) for (const sd of [-1, 1]) if (R() < .55) { const off = st[i + 4] / 2 + 5 + R() * 22; take(st[i] - st[i + 3] * off * sd, st[i + 1] + st[i + 2] * off * sd, R() < .3 ? 2 : 0); }
   const oaks = W.oakIdx.get(key); if (oaks) for (let i = 0; i < oaks.length; i += 2) take(oaks[i], oaks[i + 1], 3);
@@ -529,6 +556,20 @@ function drawProp(a, o, lod, boards) {
     case 'net': { const hw = (o.w || 10) / 2, hgt = o.hi ? 2.3 : 1; for (const s of [-hw, hw]) { const [px, pz] = L(s, 0); cyl(a, px, 0, pz, .06, .06, hgt + .1, C(0x444a52), 6); } box(a, x, o.hi ? 1.9 : .55, z, hw * 2, o.hi ? .9 : .9, .04, r, C(0xf2f2f2)); break; }
     case 'ramp': { const g = C(0xaab0b8); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const [px, pz] = L(s * (4 + i * .6), 0); box(a, px, .2 + i * .18, pz, .7, .4 + i * .36, 5, r, g); } } box(a, x, .25, z, 2.4, .3, .5, r, C(0xff8a3c)); break; }
     case 'shelter': { const p = o.p, n = p.length / 2 - 1, post = C(0x8a6238); for (let i = 0; i < n; i++) cyl(a, p[i * 2], 0, p[i * 2 + 1], .14, .14, 3, post, 6); const sh = new THREE.Shape(); sh.moveTo(p[0], -p[1]); for (let i = 1; i < n; i++) sh.lineTo(p[i * 2], -p[i * 2 + 1]); const g = new THREE.ExtrudeGeometry(sh, { depth: .05, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 2.2, bevelOffset: -1.6, bevelSegments: 1 }); g.translate(0, 0, 3.4); appendExtrude(a, g, C(0x9a4f3c)); break; }
+    case 'merry': { cyl(a, x, 0, z, .14, .14, .5, C(0x555b63), 8); cyl(a, x, .45, z, 1.6, 1.6, .12, C(0xff5a4f), 18); for (let i = 0; i < 4; i++) { const q = r + i * Math.PI / 2, hx = x + Math.cos(q) * 1.1, hz = z + Math.sin(q) * 1.1; cyl(a, hx, .55, hz, .05, .05, .7, C(0xffd23f), 6); box(a, x + Math.cos(q) * .55, 1.25, z + Math.sin(q) * .55, 1.1, .06, .06, -q, C(0xffd23f)); } break; }
+    case 'climb': { const rope = C(0xd84f8f), post = C(0x3f8fe0); cyl(a, x, 0, z, .1, .08, 3.4, post, 6); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, ex = x + Math.cos(q) * 2.4, ez = z + Math.sin(q) * 2.4; disc(a, ex, .05, ez, .14, C(0x555b63), 6); const mx = (x + ex) / 2, mz = (z + ez) / 2; box(a, mx, 1.7, mz, .05, 3.7, .05, 0, rope); } for (const h of [.9, 1.8, 2.6]) { const rr = 2.4 * (1 - h / 3.4); cyl(a, x, h, z, rr, rr, .05, rope, 16, false); } break; }
+    case 'zip': { const post = C(0x3f8fe0), ex = o.ex, ez = o.ez, len = hyp(ex - x, ez - z), q = Math.atan2(ex - x, ez - z); for (const [px, pz, h] of [[x, z, 3.2], [ex, ez, 2.6]]) { cyl(a, px, 0, pz, .12, .12, h, post, 6); box(a, px, h, pz, 1.4, .12, .12, q + Math.PI / 2, post); } box(a, x, 1.5, z, 1.4, .12, 1.2, q, C(0xffd23f)); for (let i = 0; i < 4; i++) box(a, x - Math.sin(q) * (.8 + i * .3), 1.2 - i * .32, z - Math.cos(q) * (.8 + i * .3), .8, .07, .24, q, C(0xff5a4f)); const steps = Math.ceil(len / 1.5); for (let i = 0; i < steps; i++) { const t0 = (i + .5) / steps; box(a, x + (ex - x) * t0, 3.1 - .55 * t0, z + (ez - z) * t0, .07, .07, len / steps, q, C(0x555b63)); } break; }
+    case 'bubbler': { cyl(a, x, 0, z, .16, .2, .85, C(0x8a9aa8), 8); cyl(a, x, .85, z, .3, .24, .14, C(0xb9c6d1), 10); disc(a, x, 1.0, z, .2, C(0x7fd6f0), 10); break; }
+    case 'fountain': { cyl(a, x, 0, z, 2.3, 2.4, .55, C(0xd8d4c8), 18); disc(a, x, .5, z, 2.05, C(0x7fd6f0), 18); cyl(a, x, .5, z, .25, .2, 1.1, C(0xd8d4c8), 8); cyl(a, x, 1.6, z, .8, .5, .2, C(0xd8d4c8), 12); disc(a, x, 1.81, z, .7, C(0xa8e6f8), 12); cyl(a, x, 1.8, z, .06, .02, .9, C(0xcdf3ff), 6); break; }
+    case 'statue': { box(a, x, .6, z, 1.6, 1.2, 1.6, r, C(0xb9b1a3)); if (/horse/i.test(o.d || '')) { const br = C(0x8a6a3f), dk = C(0x5a4128);   // a rearing horse, drawn facing +z
+      blob(a, x, 2.05, z - .35, .42, .45, .55, br, 8); blob(a, x, 2.65, z + .3, .4, .55, .45, br, 8);
+      blob(a, x, 3.35, z + .58, .2, .45, .24, br, 7); blob(a, x, 3.62, z + .86, .15, .16, .3, br, 7); blob(a, x, 3.35, z + .4, .08, .5, .12, dk, 6);
+      for (const s of [-.11, .11]) blob(a, x + s, 3.85, z + .58, .05, .12, .05, br, 5);
+      for (const s of [-.22, .22]) { cyl(a, x + s, 1.2, z - .5, .1, .09, 1.0, br, 6); box(a, x + s, 2.75, z + .78, .13, .62, .13, -.6, br); }
+      cyl(a, x, 1.25, z - .95, .05, .12, .85, dk, 6); } else { const m = C(0x9aa8b4); blob(a, x, 2.2, z, .35, 1.0, .35, m, 8); blob(a, x, 3.4, z, .4, .4, .4, m, 8); blob(a, x + .5, 2.6, z, .7, .12, .12, m, 6); } break; }
+    case 'bleachers': { const al = C(0xc9ced4), dk = C(0x7d858e); for (let i = 0; i < 4; i++) { const [sx, sz] = L(0, -i * .75); box(a, sx, .45 + i * .5, sz, 6, .08, .45, r, al); box(a, sx, .2 + i * .5, sz + 0, 6, .06, .3, r, dk); } for (const s of [-2.9, 2.9]) { const [lx, lz] = L(s, -1.1); box(a, lx, 1.05, lz, .1, 2.1, 3, r, dk); } break; }
+    case 'bikefix': { cyl(a, x, 0, z, .07, .07, 1.5, C(0x3f8fe0), 6); box(a, x, 1.5, z, .6, .08, .08, r, C(0x3f8fe0)); cyl(a, x + .35, 0, z, .1, .1, .9, C(0x555b63), 6); blob(a, x + .35, .95, z, .14, .1, .14, C(0xffd23f), 6); break; }
+    case 'tower': { const w = C(0xe9eef2); for (let i = 0; i < 4; i++) { const q = r + i * Math.PI / 2; cyl(a, x + Math.cos(q) * 3, 0, z + Math.sin(q) * 3, .25, .2, 22, C(0xb9c1c8), 6); } cyl(a, x, 0, z, 1.2, 1.2, 24, C(0xb9c1c8), 10); cyl(a, x, 22, z, 4.6, 5, 5, w, 20); blob(a, x, 27, z, 5, 2.4, 5, w, 16); break; }
     default: drawPlaceProp(a, o, lod, boards) || drawSchoolProp(a, o) || drawHomeProp(a, o);
   }
 }

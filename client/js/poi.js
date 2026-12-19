@@ -65,7 +65,7 @@ export function playSpots(world) {
   const raw = Object.fromEntries(Object.keys(KINDS).map(k => [k, []]));
   const parks = world.namedParks || [];
   const inPark = ({ x, z }) => parks.some(park => inside(park.p, x, z));
-  const spotKind = { hoop: 'hoops', disc: 'disc', ramp: 'skate', fitness: 'fitness', hopscotch: 'school', foursquare: 'school', tether: 'school' };
+  const spotKind = { hoop: 'hoops', disc: 'disc', ramp: 'skate', fitness: 'fitness', hopscotch: 'school', foursquare: 'school', tether: 'school', slide: 'playground', zip: 'playground', merry: 'playground', climb: 'playground' };
   for (const s of world.spots || []) if (spotKind[s.k]) raw[spotKind[s.k]].push(s);
   for (const c of world.courts || []) raw[c.t === 'goal' ? 'soccer' : 'nets'].push(c);
   const zoneKind = { ball: 'baseball', track: 'track', golf: 'golf', play: 'playground', recess: 'school' };

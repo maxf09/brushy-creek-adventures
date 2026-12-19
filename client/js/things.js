@@ -56,6 +56,25 @@ export const THINGS = {
   spring: { where: 'at a spring rider in a playground', list: [
     ['Bounce', '🐴', 16, 'Boing, boing, boing!'],
     ['Giddy up', '🤠', 7, 'Yeehaw! Fastest spring horse in Texas.']] },
+  // ----- real park things people mapped on OpenStreetMap -----
+  merry: { where: 'at the merry-go-round in a playground', list: [
+    ['Spin the merry-go-round', '🌀', 12, 'Round and round! The whole park is a blur.'],
+    ['Hop on for a ride', '😄', 12, 'Hold on tight… wheee!']] },
+  climb: { where: 'at the spiderweb climber in a playground', list: [
+    ['Climb the spiderweb', '🕸️', 16, 'You made it all the way to the top!'],
+    ['Wave from the top', '👋', 6, 'Hello down there!']] },
+  bubbler: { where: 'at a drinking fountain in a park', list: [
+    ['Take a sip', '💧', 8, 'Ahh, cool water. Just right on a hot day.'],
+    ['Fill your water bottle', '🚰', 8, 'Full to the top for the trail.']] },
+  fountain: { where: 'at a fountain', list: [
+    ['Make a wish', '🪙', 8, 'Plink! Your wish is a secret.'],
+    ['Listen to the water', '👂', 0, 'Splish, splash, trickle. So calm.']] },
+  statue: { where: 'at a statue', list: [
+    ['Look up at the statue', '🗿', 0, 'Someone made this by hand. Look at all the details!'],
+    ['Strike the same pose', '🤸', 7, 'Hold still… you look just like a statue!']] },
+  bleachers: { where: 'at the bleachers by a field', list: [
+    ['Cheer for the team', '📣', 7, 'Go, team, go!'],
+    ['Do the wave', '🙌', 7, 'The whole crowd joins in!']] },
   flagpole: { where: 'at a flagpole', list: [
     ['Salute the flag', '🫡', 6, 'The Lone Star flag waves back.'],
     ['Say the pledge', '🇺🇸', 0, 'Hand on your heart.']] },

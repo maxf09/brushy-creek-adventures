@@ -30,6 +30,25 @@ def rings(rel):
 M = collections.defaultdict(list)
 closed = lambda g: len(g) > 3 and g[0] == g[-1]
 def cen(p): xs, zs = p[0::2], p[1::2]; return round(sum(xs) / len(xs), 1), round(sum(zs) / len(zs), 1)
+# Real park things people mapped one by one: playground equipment, fountains, statues…
+PLAY = {'swing': 'swing', 'slide': 'slide', 'structure': 'slide', 'roundabout': 'merry', 'climbingframe': 'climb', 'zipwire': 'zip', 'splash_pad': 'splash'}
+def real_kind(t):
+    if t.get('playground') in PLAY: return PLAY[t['playground']]
+    if t.get('man_made') == 'flagpole': return 'flagpole'
+    if t.get('man_made') == 'water_tower': return 'tower'
+    if t.get('tourism') == 'artwork' and t.get('artwork_type') in ('statue', 'sculpture'): return 'statue'
+    if t.get('amenity') == 'drinking_water': return 'bubbler'
+    if t.get('amenity') == 'fountain' and t.get('fountain') != 'splash_pad': return 'bubbler' if t.get('fountain') == 'bubbler' else 'fountain'
+    if t.get('amenity') == 'bicycle_repair_station': return 'bikefix'
+    if t.get('leisure') == 'bleachers': return 'bleachers'
+    return None
+def heading(p):                                             # direction of the longest side
+    best, ang = 0, 0
+    for i in range(0, len(p) - 2, 2):
+        dx, dz = p[i + 2] - p[i], p[i + 3] - p[i + 1]; L = math.hypot(dx, dz)
+        if L > best: best, ang = L, math.atan2(dz, dx)
+    return round(-ang, 2)
+plaques = []
 for e in els:
     t = e.get('tags', {})
     if e['type'] == 'node':
@@ -43,6 +62,9 @@ for e in els:
         elif t.get('leisure') == 'fitness_station': M['fitness'] += [x, z]
         if t.get('tourism') == 'information' and t.get('name'): M['markers'].append(dict(n=t['name'].replace(' Sign', '').replace('State historical marker:', '').strip(), x=x, z=z, h=1 if 'historical' in t['name'] else 0))
         if t.get('name') and (t.get('leisure') in ('playground', 'park') or t.get('amenity') == 'community_centre'): M['labels'].append(dict(n=t['name'], x=x, z=z, k='place'))
+        if t.get('historic') == 'memorial' and t.get('memorial') == 'plaque' and t.get('name'): plaques.append(dict(n=t['name'], x=x, z=z, h=1))
+        k = real_kind(t)
+        if k: M['real'].append(dict(k=k, x=x, z=z, **({'d': t['description']} if t.get('description') else {})))
         continue
     if e['type'] == 'relation':
         for r in rings(e):
@@ -53,6 +75,15 @@ for e in els:
     g = e.get('geometry')
     if not g: continue
     p = P(g); name = t.get('name', '')
+    k = real_kind(t)
+    if k:                                                   # real park things drawn as areas or lines
+        x, z = cen(p[:-2] if closed(g) else p); thing = dict(k=k, x=x, z=z, r=heading(p))
+        if k == 'zip':                                      # a line from end to end, or the long side of a mapped area
+            if closed(g):
+                L = max(16, max(math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) for i in range(0, len(p) - 2, 2))); a = -thing['r']
+                thing.update(x=round(x - math.cos(a) * L / 2, 1), z=round(z - math.sin(a) * L / 2, 1), e=[round(x + math.cos(a) * L / 2, 1), round(z + math.sin(a) * L / 2, 1)])
+            else: thing.update(x=p[0], z=p[1], e=[p[-2], p[-1]])
+        M['real'].append(thing)
     if 'highway' in t:
         if t.get('area') == 'yes' or t['highway'] in ('proposed', 'construction', 'corridor', 'elevator'): continue
         lanes = t.get('lanes', '')
@@ -79,6 +110,10 @@ for e in els:
     if name and closed(g) and t.get('amenity') in ('school', 'kindergarten') and 'building' not in t: M['grounds'].append(dict(n=name, k=t['amenity'], p=p))
     if name and closed(g) and (t.get('amenity') in ('community_centre', 'school', 'library', 'fire_station', 'place_of_worship', 'kindergarten') or t.get('leisure') in ('sports_centre', 'fitness_centre')) and 'building' not in t:
         x, z = cen(p); M['labels'].append(dict(n=name, x=x, z=z, k='place'))
+known = {m['n'] for m in M['markers']}
+M['markers'] += [m for m in plaques if m['n'] not in known]
+# Name the trails and creeks only where people really named them.
+M['trails'] = sorted({r['n'] for r in M['roads'] if r['n'] and r['k'] in ('footway', 'path', 'cycleway', 'track', 'bridleway')})
 seen = set()
 for k in ('parks', 'water', 'playgrounds', 'pools'):
     for o in M[k]:

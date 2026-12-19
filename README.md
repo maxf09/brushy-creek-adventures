@@ -142,6 +142,7 @@ Then open `http://localhost:8080`. The server also prints a Wi-Fi address (`http
 
 - `client/` is the whole game: plain JavaScript and three.js, no build step. Edit a file, reload the page.
 - `client/data/map.json` is the world, generated from OpenStreetMap by the scripts in `tools/`.
+- Real park things come straight from what neighbors mapped: playground swings, slides, the zipline and spiderweb climber, drinking fountains, statues, flagpoles, bleachers, the splash pad and the trail and creek names. **Something missing?** Add it on [openstreetmap.org](https://www.openstreetmap.org) (for example a bench, a slide or a fountain), then run `tools/fetch_map.sh` and `python3 tools/build_map.py` and send a pull request with the new `map.json`.
 - `server/server.js` is the small server that connects players in the online world.
 - `client/sw.js` keeps a copy of the published game on each device (about 6 MB) so it opens with no internet.
 

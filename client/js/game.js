@@ -47,7 +47,7 @@ export const DISCOVERIES = { dig: FINDS, bug: BUGS, bird: [...BIRDS, ...WET_BIRD
 const firstTry = kind => !DISCOVERIES[kind].some(name => G.journal[name]);
 // Things you can get at the door of a real place, and the button label for each kind of spot (spots are set out in places.js).
 const TREATS = { sample: ['Cheese Cube', 'Tortilla Chip', 'Slice of Peach', 'Tiny Cookie', 'Cup of Lemonade', 'Strawberry'], lunch: ['Chicken Taco', 'Mac and Cheese', 'Cheese Quesadilla', 'Turkey Sandwich', 'Bean Burrito', 'Fruit Cup'], treat: ['Ice Cream Cone', 'Taco', 'French Fries', 'Lemonade', 'Cookie', 'Slice of Pizza', 'Hot Cocoa'], lolly: ['Lollipop'], sticker: ['Star Sticker', 'Armadillo Sticker', 'Rainbow Sticker', 'Bluebonnet Sticker', 'Smiley Sticker', 'Rocket Sticker'] };
-const SPOT = { lunch: 'Pick a lunch', sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!' };
+const SPOT = { lunch: 'Pick a lunch', sample: 'Try a sample', treat: 'Get a treat', lolly: 'Say hello', sticker: 'Get a sticker', bell: 'Ring the bell', horn: 'Honk the horn', bus: 'Honk the bus', wash: 'Car wash!', air: 'Pump the tires', read: 'Read the sign', hoop: 'Shoot!', disc: 'Throw disc', slide: 'Slide!', zip: 'Ride the zipline' };
 const TINY = ['Ant Trail', 'Dewdrop', 'Tiny Mushroom', 'Snail', 'Spider Web', 'Sparkly Pebble', 'Blue Feather', 'Four Ants Carrying a Crumb', 'Seed Pod', 'Tiny Frog'];
 const SWIM = 2.6, B = BOUNDS;
 
@@ -240,10 +240,10 @@ function doSpot(s) {
     case 'bus': G.sfx('horn'); bubble(me, '🚌'); G.toast('Beep beep! All aboard.'); break;
     case 'wash': for (let i = 0; i < 5; i++) { me.h += 1.26; blow(me); } G.toast('Squeaky clean!'); G.net && G.net.send({ t: 'fx', k: 3, d: 0 }); break;
     case 'air': me.boost = G.t + 60; G.sfx('pop'); G.toast('Tires pumped up! Your rides go faster for a minute.'); break;
-    case 'read': G.toast('Long ago, trains came by here carrying pink granite to build the Texas State Capitol.'); note('History Marker'); break;
+    case 'read': if (/Granite/.test(s.n || '')) { G.toast('Long ago, trains came by here carrying pink granite to build the Texas State Capitol.'); note('History Marker'); } else G.toast(`A Texas historical marker: ${s.n}. It helps us remember the families who lived here long ago.`); break;
     case 'hoop': hoopTap(s); break;
     case 'disc': hoopTap(s); break;
-    case 'slide': me.slide = { s, t: 0 }; me.sit = null; G.sfx('jump'); break;
+    case 'slide': case 'zip': me.slide = { s, t: 0 }; me.sit = null; G.sfx('jump'); break;
   }
 }
 function throwAt(s) {
@@ -344,7 +344,7 @@ function birds() {
   };
 }
 // the passport: walking up to a real place for the first time adds it to the scrapbook
-function found(n) { const k = '📍 ' + n; if (!n || G.journal[k] || !W.placeNames.has(n)) return; note(k); G.toast(`New place found: ${n}! (${Object.keys(G.journal).filter(v => v.startsWith('📍')).length} of ${W.placeNames.size})`); G.sfx('win'); }
+function found(n) { const k = '📍 ' + n; if (!n || G.journal[k] || !W.placeNames.has(n)) return; note(k); G.toast(`New place found: ${n}!`); G.sfx('win'); }
 function lookAround() { const me = G.me; for (const l of W.labels) { const r = l.k === 'building' ? 60 : 75; if (Math.abs(l.x - me.x) < r && Math.abs(l.z - me.z) < r) found(l.n); } found(parkAt(me.x, me.z)); }
 // Cues travel with the selected action. A ride or door can temporarily
 // take priority over the item in hand, even if the item never changed.
@@ -725,10 +725,11 @@ function updateMe(dt) {
   if (me.slide || me.ride) me.runTime = 0;
   if (me.slide) {                                             // climb the ladder, then whoosh down
     if (me.emote?.toy) me.emote = null;
-    const q = me.slide, s = q.s; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / 1.1, 0, 1);
-    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = 1.95 * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = 1.95 - 1.75 * dn; me.anim = 3; }
+    // a zipline (s.top, s.long) climbs higher and rides longer, hanging below the cable
+    const q = me.slide, s = q.s, top = s.top || 1.95, long = s.long || 1.1; q.t += dt; const up = Math.min(1, q.t / .7), dn = clamp((q.t - .9) / long, 0, 1);
+    if (q.t < .9) { me.x = s.x + (s.ax - s.x) * up; me.z = s.z + (s.az - s.z) * up; me.y = (s.top ? 1.5 : 1.95) * up; me.anim = 0; } else { me.x = s.ax + (s.bx - s.ax) * dn; me.z = s.az + (s.bz - s.az) * dn; me.y = s.top ? 1.5 - .4 * dn : 1.95 - 1.75 * dn; me.anim = s.top ? 0 : 3; }
     me.h = Math.atan2(s.bx - s.ax, s.bz - s.az); me.speed = q.t < .9 ? 3 : 0; me.vy = 0; inp.jump = false;
-    if (q.t > 2.05) { me.slide = null; G.toast('Wheee!'); note('Slide Ride'); G.sfx('win'); }
+    if (q.t > .95 + long) { me.slide = null; if (s.top) { me.y = 0; G.toast('Zoom! What a ride!'); note('Zipline Ride'); } else { G.toast('Wheee!'); note('Slide Ride'); } G.sfx('win'); }
     me.model.position.set(me.x, me.y, me.z); me.model.rotation.y = me.h; poseKid(me.model, me.anim, G.t, me.speed); share(dt); return;
   }
   if (me.ride) { rideAlong(dt); share(dt); return; }
