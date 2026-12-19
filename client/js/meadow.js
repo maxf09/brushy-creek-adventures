@@ -166,7 +166,7 @@ export function meadowSamples(px, pz, limit, accepts, put) {
   }
 }
 
-export function createMeadow(scene, cell, map, streamWidths) {
+export function createMeadow(scene, cell, map, streamWidths, monarchs) {
   const time = { value: 0 }, accepts = plantable(cell, map, streamWidths);
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
@@ -196,7 +196,9 @@ export function createMeadow(scene, cell, map, streamWidths) {
     if (limit === lastLimit && Math.hypot(x - lastX, z - lastZ) < 17) return;
     lastX = x; lastZ = z; lastLimit = limit;
     plants.forEach(plant => { plant.count = 0; });
+    monarchs?.reset();
     meadowSamples(x, z, limit, accepts, (species, x, z, size, angle, hex) => {
+      if (species >= 0) monarchs?.perch(species, x, z, size);
       const plant = plants[species + 1];
       dummy.position.set(x, .05, z); dummy.rotation.y = angle; dummy.scale.setScalar(size);
       dummy.updateMatrix();

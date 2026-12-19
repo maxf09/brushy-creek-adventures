@@ -28,7 +28,7 @@ import { showFieldCard, developPrint } from './fieldcard.js';
 import { initSports, sportBusy, sportAction, updateSports, sportFx, hoopTap, kicked, zoneGame, cancelSports } from './sports.js';
 
 export const EMOTES = [
-  { icon: '👋', label: 'Wave', anim: 6 }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
+  { icon: '👋', label: 'Wave', gesture: 'wave' }, { icon: '💃', label: 'Dance', anim: 5 }, { icon: '🎉', label: 'Cheer', anim: 7 }, { icon: '😀', label: 'Hi!', say: 'Hi!', gesture: 'hello' },
   { icon: '🧭', label: 'Follow me', say: 'Follow me!', gesture: 'beckon' }, { icon: '👀', label: 'Look!', say: 'Look at this!', gesture: 'point' }, { icon: '🏁', label: 'Race you', say: 'Race you!', gesture: 'ready' }, { icon: '💛', label: 'Thanks', say: 'Thank you!', gesture: 'bow' },
 ];
 export const ITEMS = [
@@ -275,16 +275,21 @@ function waterPlants() {
   ticked(TOOLS[2], 'Watch your plant grow!', true);
   G.sfx('plop');
 }
-function bugs() {
+function bugs(monarch) {
   const me = G.me;
   if (cell(me.x, me.z) !== 0) return G.toast('Bugs hide in the grass. Try a lawn or a park.');
   if (me.busy > 0) return;
   me.busy = 1;
+  if (monarch) W.monarchs.sweep(monarch, me.hand, G.t);
   me.emote = { fromTool: true, anim: SWEEP, until: G.t + 1 };
   me.then = () => {
-    if (!firstTry('bug') && Math.random() >= .65) return G.toast('It flew away. Try again!');
-    const i = Math.floor(Math.random() * Math.random() * BUGS.length);
-    G.toast(`You caught ${aOrAn(BUGS[i])}! You let it go again.`);
+    if (!monarch && !firstTry('bug') && Math.random() >= .65) return G.toast('It flew away. Try again!');
+    const i = monarch ? BUGS.indexOf('Monarch Butterfly') : Math.floor(Math.random() * Math.random() * BUGS.length);
+    if (monarch) monarch.away = G.t + 5; // The catch sticker shows the release.
+    if (BUGS[i] === 'Monarch Butterfly') {
+      const fact = (G.journal[BUGS[i]] || 0) % 2 ? 'Monarch caterpillars eat milkweed.' : 'Monarchs sip nectar from flowers.';
+      G.toast(`Off it goes! ${fact}`);
+    } else G.toast(`You caught ${aOrAn(BUGS[i])}! You let it go again.`);
     showFind(me, BUGS[i], G.t, true);
     note(BUGS[i]);
     G.sfx('win');
@@ -400,7 +405,10 @@ export function currentAction() {
 
 function itemAction(me) {
   if (me.item >= 8) return { label: TOOLS[me.item - 8], fn: () => useTool(me.item - 8) };
-  if (me.item === 6) return { label: 'Catch a bug', fn: bugs };
+  if (me.item === 6) {
+    const monarch = !G.in && cell(me.x, me.z) === 0 && W.monarchs?.near(me);
+    return { label: 'Catch a bug', status: monarch ? 'Monarch!' : '', fn: () => bugs(monarch) };
+  }
   if (me.item === 7) return G.in ? { label: 'Find birds outside', fn: () => G.toast('Go outside to look for birds. Try the lake!') } : { label: 'Look for birds', fn: birds };
   if (me.item === 2) { const w = nearest(me.x + Math.sin(me.h) * 4, me.z + Math.cos(me.h) * 4, c => c === 2, 7); if (w) return { label: 'Cast line', fn: () => cast(w) }; return { label: 'Find water', fn: () => G.toast('Walk up to the lake or creek to fish.') }; }
   if (me.item === 3) return { label: 'Dig', fn: dig };
@@ -455,7 +463,15 @@ function dismount(silent) {
   if (land) { me.x = land[0]; me.z = land[1]; } else { const off = VEH[e.type].long ? 2.7 : VEH[e.type].big ? 2.2 : 1.1, sx = me.x + Math.cos(me.h) * off, sz = me.z - Math.sin(me.h) * off; if (walkable(cell(sx, sz))) { me.x = sx; me.z = sz; } }
   me.speed = 0; G.net && G.net.send({ t: 'drop', id: e.id, x: e.x, z: e.z, h: e.h }); return true;
 }
-export function emote(k) { const me = G.me, e = EMOTES[k]; if (!e) return; showEmote(me, k); G.net && G.net.send({ t: 'e', k }); }
+export function emote(k) {
+  const me = G.me, e = EMOTES[k];
+  if (!e) return;
+  // Keep the finishing timer for a toy. Don't start a dance on a friend's
+  // screen while this player is still catching the yo-yo or skipping.
+  if (e.anim && me.emote?.toy) return G.toast('Finish your trick first!');
+  showEmote(me, k);
+  G.net?.send({ t: 'e', k });
+}
 function showEmote(p, k) {
   const e = EMOTES[k];
   if (!e) return;

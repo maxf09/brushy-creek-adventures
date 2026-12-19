@@ -160,6 +160,15 @@ function poseGesture(u, anim, t, moving) {
   const turn = ease * (1 - moving) * (calm ? .45 : 1);
   let lift = 0, spread = 0;
   switch (u.gesture.name) {
+    case 'wave':
+      // A wide sweep for friends further down the trail. Leave the stride
+      // and the hand holding the backpack tool alone, even at a sprint.
+      spread = 2.14 + .54 * beat;
+      palm.rotation.z = -.5 * beat;
+      palm.rotation.y = .4 * beat;
+      u.head.rotation.z = -.12 * ease;
+      u.inner.rotation.z = -.13 * turn;
+      break;
     case 'hello':
       spread = 2.26 + beat * .28;
       palm.rotation.z = -beat * .34;
