@@ -24,6 +24,7 @@ import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
 import { randomName, nameOk } from './names.js';
+import { initThumbTaps } from './thumb.js';
 import { initSums } from './sums.js';
 import { initFossils } from './fossils.js';
 import { hyp, clamp, angDiff } from './util.js';
@@ -456,7 +457,11 @@ cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!
   G.cam.yaw -= (e.clientX - p.x) * .006; G.cam.pitch = clamp(G.cam.pitch + (e.clientY - p.y) * .004, .06, 1.25); p.x = e.clientX; p.y = e.clientY; lastDrag = G.t; });
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
   cv.addEventListener(type, e => { ptrs.delete(e.pointerId); pinch = 0; });
+const cancelThumbTap = initThumbTaps(document, () => joy.id !== null);
+// The pocket can open while the first thumb is still pressing an arrow.
+$('pocket').addEventListener('click', resetControls);
 function resetControls() {
+  cancelThumbTap();
   releaseStick(); ptrs.clear(); pinch = 0;
   for (const key in keys) keys[key] = false;
   G.input.x = G.input.y = 0; G.input.jump = false;
