@@ -1,7 +1,7 @@
 # Brushy Creek Adventures
 
 A gentle open-world game for kids, set on the real map of Brushy Creek (Austin / Round Rock, Texas).
-Explore freely without fighting. Walk, ride, paddle, fish, dig and fly a kite — alone, or in the one online world everyone shares. Optional adventures give you ideas for what to try next.
+No tasks, no story, no fighting. Walk, ride, paddle, fish, dig and fly a kite — alone, or in the one online world everyone shares.
 
 **▶ Play now: https://orzelig.github.io/brushy-creek-adventures/**
 
@@ -69,7 +69,7 @@ Things to try:
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
-- Join the Adventure Club: tap **Backpack → Missions** for four optional adventures. Earn Lake Ranger, Toy Lab, Ride Rally and Good Neighbor badges by trying activities around the map. Tap **Follow mission** to keep the next step above the controls. Your past discoveries count, and your badges stay on your device.
+- Find the play boards: little wooden boards stand near the treasure hunts, each with a few mini games to try nearby, in any order (spot a bird, fly your paper plane, hop your scooter, water the school garden…). Each game you try gets a tick, and a board with every tick gets its stamp. Games you already played count. Boards you have found are under **Backpack → Play boards**. Thanks to maxf09 for the idea.
 - Work through the list of 199 different things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (ring the bell, then tap Wheelie), have a picnic at a table… The scrapbook counts each activity once, even if you can do it in several places, and suggests what to try next.
 - Also in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo. The big action button shows a picture of what it will do next.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.
