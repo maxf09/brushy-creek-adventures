@@ -222,6 +222,17 @@
   </div>
   <p id="birdIntro"></p>
   <div id="birdPages"></div>
+  <div id="birdLens" hidden>
+    <h3 id="birdAsk" tabindex="-1"><span id="birdName"></span><span id="birdQuestion"></span></h3>
+    <div id="birdPrint" role="group" aria-labelledby="birdAsk"></div>
+    <div class="birdPrompt">
+      <p id="birdAnswer" role="status"></p>
+      <div class="birdNav">
+        <button id="birdBack">← My pages</button>
+        <button id="birdNext">Next →</button>
+      </div>
+    </div>
+  </div>
 </dialog>
 <dialog id="patchBook" aria-labelledby="patchTitle" aria-describedby="patchIntro">
   <div class="packHead">
