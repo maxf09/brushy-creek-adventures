@@ -1,7 +1,6 @@
 // A little independent tabletop world. Only a 5 × 5 grid of block codes and
 // three earned stars belong in this browser. No player or world state is sent.
 import { landscape, tileArt, toolArt, turtle, stars } from './builderart.js';
-import { initMirror } from './mirror.js';
 
 const size = 5, cells = size * size, start = 10, finish = 14;
 const tools = { w: 'Wood', s: 'Stone', g: 'Grass', f: 'Flower', '-': 'Remove' };
@@ -229,8 +228,6 @@ export function initBuilder(resetControls, sound) {
     }
   }
 
-  const openMirror = initMirror(sound);
-  $('mirrorStart').onclick = () => { confirming = false; status(); openMirror(); };
   $('creekBuilder').onclick = () => {
     resetControls();
     if (!state) setup();
