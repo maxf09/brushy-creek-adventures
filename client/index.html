@@ -212,8 +212,22 @@
     <button id="undoBuild">↶ Undo</button>
     <button id="viewBuild">Top view</button>
     <button id="clearBuild">Clear</button>
+    <button id="mirrorStart" aria-haspopup="dialog">Mirror</button>
   </div>
   <p id="buildOffline" hidden>This creek lasts until you leave this page.</p>
+</dialog>
+<dialog id="mirrorBook" aria-labelledby="mirrorTitle" aria-describedby="mirrorHint mirrorPosition">
+  <header>
+    <h2 id="mirrorTitle">Mirror Lake</h2>
+    <svg id="mirrorPip" viewBox="-40 -50 80 80" aria-hidden="true" hidden></svg>
+    <span id="mirrorStars" role="img"></span>
+    <button id="mirrorClose" aria-label="Back to Creek Builder">✕</button>
+  </header>
+  <div class="buildGoal">
+    <div role="status"><strong id="mirrorTask"></strong><p id="mirrorHint"></p><span id="mirrorPosition"></span></div>
+    <button id="mirrorHelp">Hint</button>
+  </div>
+  <div id="mirrorGrid" role="group" aria-label="Mirror tiles" aria-describedby="mirrorHint"></div>
 </dialog>
 <dialog id="birdBook" aria-labelledby="birdTitle" aria-describedby="birdIntro">
   <div class="packHead">
