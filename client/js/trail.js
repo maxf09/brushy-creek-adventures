@@ -134,6 +134,9 @@ export function initTrails(scene, resetControls, equip) {
     $('trailStart').textContent = 'Keep hunting';
     $('trailHint').hidden = !q.moreHints; $('trailPause').hidden = false; $('trailPause').textContent = 'Stop for now';
     const here = q.here(me) && (s.x === undefined || outside());
+    // One tap to get the right thing out, like on the play boards.
+    const tool = s.kind === 'use' ? s.item : s.hints.some(h => h.startsWith('Empty your hands')) ? 0 : -1;
+    if (tool >= 0 && me.item !== tool) box.append(button(tool ? `${ITEMS[tool].icon} Take out ${ITEMS[tool].label.toLowerCase()}` : '✋ Free my hands', () => { card.close(); equip(tool); }));
     if (s.kind === 'ask') {
       const ask = document.createElement('p');
       ask.textContent = here ? s.q : 'Go there to answer.';

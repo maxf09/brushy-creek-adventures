@@ -16,6 +16,7 @@ import { initTreasures } from './treasures.js';
 import { RUN_DELAY } from './sprint.js';
 import { initBirdQuiz } from './birds.js';
 import { initBuilder } from './builder.js';
+import { initBoards, boardBook } from './boards.js';
 import { SKIN, HAIR, SHIRT, PANTS, HATS } from './models.js';
 import { explorerLook, initOutfit, previewCamera } from './outfit.js';
 import { Net } from './net.js';
@@ -125,7 +126,7 @@ function ambience(dt) { const me = G.me, drive = !!(me.veh && (me.veh.type === '
 G.toast = text => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3800); };
 
 // ---------- lobby ----------
-let trails;
+let trails, boards;
 const parts = { skin: SKIN, hair: HAIR, shirt: SHIRT, pants: PANTS, hat: HATS };
 const look = explorerLook(store('bca_look'), parts);
 const portrait = previewCamera(camera);
@@ -239,7 +240,9 @@ $('packBtn').onclick = () => {
   chip(`Treasure hunts: ${hunts.found} of ${hunts.total}`, 'head');
   if (hunts.found < hunts.total) chip('Try: Look for a treasure chest out in the world. Walk up to it!', 'hint');
   for (const text of [...hunts.going, ...hunts.treasures]) chip(text);
-  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !/^(📍|✅|🧭|💎 )/u.test(k));
+  const played = boardBook(G.journal, DISCOVERIES);
+  if (played.length) { chip('Play boards', 'head'); for (const text of played) chip(text); }
+  const found = all.filter(k => k.startsWith('📍')), keys = all.filter(k => !/^(📍|✅|🧭|💎 |🪧 )/u.test(k));
   chip(`Places found: ${found.length} of ${W.placeNames.size}`, 'head');
   if (!keys.length) chip('Go fishing, digging or exploring to fill your scrapbook.');
   for (const k of keys) chip(`${k} × ${G.journal[k]}`);
@@ -534,7 +537,7 @@ function loop() {
   }
   if (playing && (!lastPlace || frame % 30 === 0)) { const p = G.in ? G.in.name : whereAmI(me.x, me.z); if (p !== lastPlace) { lastPlace = p; $('place').textContent = p; }
     if (!G.in && (me.x < BOUNDS[0] + 12 || me.x > BOUNDS[2] - 12 || me.z < BOUNDS[1] + 12 || me.z > BOUNDS[3] - 12)) G.toast('This is the edge of the map. Turn around to keep exploring.'); }
-  if (playing && frame % 3 === 0) { trails.update(); drawMinimap(mctx, me, at); }
+  if (playing && frame % 3 === 0) { trails.update(); boards.update(); drawMinimap(mctx, me, at); }
   renderer.render(scene, camera);
   G.shutter?.(renderer.domElement);
   // step graphics down automatically on slower tablets
@@ -552,6 +555,7 @@ function loop() {
     updateEvening = initEvening({ scene, sky, sun, sunDir, ambient, world: W });
     initCab({ W, places: PLACES, getPin: () => pin });
     trails = initTrails(scene, resetControls, i => $('items').children[i].click());
+    boards = initBoards(G, scene, DISCOVERIES, ITEMS, resetControls, i => $('items').children[i].click());
     window.BCA = { G, W, teleport, renderer, scene, camera, updateGame, updateWorld, trails };
     $('loadmsg').hidden = true; $('turn').hidden = false;
     renderer.setAnimationLoop(loop);

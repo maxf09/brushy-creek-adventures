@@ -69,6 +69,7 @@ Things to try:
 - Things are solid: cars, bikes, trees, lamp posts, mailboxes and other people stop you instead of letting you pass through. Traffic keeps its distance and steers round parked cars.
 - Neighbours walk the paths and sidewalks, some with a dog, and say hi when you come close.
 - Sound works on phones even with the ring switch off: steps, the hum of the car, bumps and birds, all made by the page with no audio files.
+- Find the play boards: little wooden boards stand near the treasure hunts, each with a few mini games to try nearby, in any order (spot a bird, fly your paper plane, hop your scooter, water the school garden…). Each game you try gets a tick, and a board with every tick gets its stamp. Games you already played count. Boards you have found are under **Backpack → Play boards**. Thanks to maxf09 for the idea.
 - Work through the list of 199 different things to do: check a mailbox, skip a stone, do a cartwheel in a park, cannonball into a pool, pop a wheelie (ring the bell, then tap Wheelie), have a picnic at a table… The scrapbook counts each activity once, even if you can do it in several places, and suggests what to try next.
 - Also in the backpack: chalk, a camera, a watering can, a magnifier, a harmonica, a jump rope, a paper plane and a yo-yo. The big action button shows a picture of what it will do next.
 - Visit Marsala Springs Drive, rebuilt to look like the real street, with a backyard pool you can swim in.

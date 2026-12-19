@@ -146,6 +146,7 @@
   <div class="packActions">
     <button id="callCab">🚕 Call a Cybercab</button>
     <button id="birdQuiz" aria-haspopup="dialog">🪶 Bird quiz</button>
+    <button id="playBtn" aria-haspopup="dialog" hidden>🪧 Play boards</button>
     <button id="creekBuilder" aria-haspopup="dialog">
       <svg viewBox="0 0 40 36" width="35" aria-hidden="true">
         <path fill="#ac5824" d="M3 11 20 2l17 9v14l-17 9-17-9z"/>
@@ -168,6 +169,27 @@
     <div class="clue">
       <div aria-live="polite"><strong id="clueTitle"></strong><p id="clueText"></p></div>
       <button id="tryClue"></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="playBook" aria-labelledby="playTitle">
+  <header>
+    <button id="playBack" aria-label="All play boards" hidden>‹</button>
+    <h2 id="playTitle">Play boards</h2>
+    <button id="playClose" aria-label="Close play boards">✕</button>
+  </header>
+  <div id="playScroll">
+    <div id="playIntro">
+      <p>Boards you found. Each one has games to try nearby, in any order.</p>
+      <p id="playMore">More boards stand near the treasure hunts. Keep exploring!</p>
+    </div>
+    <div id="playList"></div>
+    <div id="playDetail" hidden>
+      <div class="playHero">
+        <div id="playHero"></div>
+        <div><h3 id="playName" tabindex="-1"></h3><p id="playStory"></p><strong id="playStepCount" role="status"></strong></div>
+      </div>
+      <ol id="playSteps"></ol>
     </div>
   </div>
 </dialog>

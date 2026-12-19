@@ -366,9 +366,12 @@ export function currentAction() {
   { const sb = sportBusy(); if (sb) return sb; }
   if (!G.gear && !me.veh && hyp(me.x - G.gearAt.x, me.z - G.gearAt.z) < 2.8) return { label: 'Take the diving gear', icon: '🤿', hot: true, fn: takeGear };
   { const hunt = G.trailAction?.(); if (hunt) return hunt; }                       // a treasure chest or a clue (trail.js)
+  { const board = G.boardAction?.(); if (board) return board; }                   // a play board (boards.js)
   if (G.in) { const a = indoorAction(); if (a) return a; } else { const en = nearEntry(); if (en) return { label: 'Go inside', icon: '🚪', hot: true, fn: () => enterRoom(en) }; }
   { const rd = G.online && nearRide(); if (rd) return { label: 'Ride with ' + rd.name, passenger: true, cue: 'ride', icon: rideIcons[G.ents.get(rd.v)?.type], hot: true, fn: () => board(rd) }; }
-  const e = nearEnt(); if (e) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, cue: 'ride', icon: rideIcons[e.type], fn: () => mount(e) };
+  // A big parked bus is wide: by its side, the little library or garden next to it comes first.
+  const e = nearEnt(), beside = e && VEH[e.type].big && !me.item && nearAct();
+  if (e && !(beside && beside.k !== e.type && THINGS[beside.k] && hyp(me.x - beside.x, me.z - beside.z) < hyp(me.x - e.x, me.z - e.z))) return { label: e.type === 'car' ? 'Drive ' + TESLA[e.n % 5] : VEH[e.type].label, cue: 'ride', icon: rideIcons[e.type], fn: () => mount(e) };
   const s = nearSpot(); if (s) return { label: s.k === 'swing' ? 'Swing' : 'Sit', fn: () => { me.sit = s; me.x = s.x; me.z = s.z; me.h = s.r; me.speed = 0; if (!G.sat) { G.sat = 1; G.toast('Tap the button for things to do here. Move to stand up.'); } } };
   { const sp = sportAction(); if (sp) return sp; }
   const act = nearAct();
